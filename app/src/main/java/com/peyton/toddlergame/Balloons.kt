@@ -54,6 +54,8 @@ internal enum class BKind { ROUND, ANIMAL, BIG }
 internal class Balloon(var x: Float, var y: Float, val r: Float, val color: Color, val phase: Float, var vx: Float, var vy: Float,
                        val kind: BKind = BKind.ROUND, val critter: Critter = Critter.CAT) {
   var born = 0f; var leaving = false
+  /** When a neighbour's pop last bumped it (it wobbles for a moment). */
+  var bumpAt = -10f
   /** Time the squash started (tap), -1 while intact. It bursts [BalloonModel.SQUASH] s later. */
   var popAt = -1f
   val live get() = !leaving && popAt < 0f
@@ -83,6 +85,10 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     const val REWARD_EVERY = 10
     /** Every this-many rising balloons is a BIG one (count-based, so it never touches [rnd]); popping it lets out [SPLIT] small ones. */
     const val BIG_EVERY = 12; const val BIG_R = 0.24f; const val SPLIT = 3
+    /** Tap reach in balloon radii (a small finger lands near, not on); the string just under the knot counts too. */
+    const val TAP_REACH = 1.45f; const val STRING_LEN = 2.3f
+    /** A pop nudges balloons within this many of its radii away, a little, and they wobble. */
+    const val BUMP_RANGE = 3.2f; const val BUMP_SPEED = 0.07f
     /** One gentle color theme per visit: rainbow, candy, sunset, sea. Each balloon still differs from the one before. */
     val THEMES = listOf(Pal.vivid,
       listOf(Color(0xFFFF8FC7), Color(0xFFC59BFF), Color(0xFF7FE3C9), Color(0xFFFFB3D9), Color(0xFF9FC6FF), Color(0xFFFFD27A)),
@@ -105,6 +111,8 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
   private var squeaks = 0
   /** Looks only (pop pitch wobble), kept apart from [rnd] so it can't change what spawns. */
   private val fx = Random(7)
+  /** The pop pitch step used last ([Samples.POP_STEPS]); the next pop never repeats it, so a run of pops never sounds identical. */
+  var lastPopStep = -1; private set
   var rewards = 0; private set
   var cheerAt = -10f; private set
   private var colorIdx = rnd.nextInt(9) % colors.size
@@ -209,7 +217,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     if (!b.live) return
     b.popAt = t; pops++
     val m = min(w, h)
-    sink.play(popSound((((b.r / m - R_MIN) / R_SPAN) + (fx.nextFloat() - 0.5f) * 0.35f).coerceIn(0f, 1f)), 0.85f)   // a BIG one clamps to the deepest pop
+    sink.play(popSound(popPitch((((b.r / m - R_MIN) / R_SPAN) + (fx.nextFloat() - 0.5f) * 0.35f).coerceIn(0f, 1f))), 0.85f)   // a BIG one clamps to the deepest pop
     if (b.kind == BKind.BIG) sink.play(Sfx.boing, 0.4f)   // size sets the pitch, a little wobble keeps every pop fresh
     streak = if (t - lastPopT <= COMBO_GAP) streak + 1 else 1
     lastPopT = t
@@ -218,6 +226,15 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     if (pops % REWARD_EVERY == 0) reward()
     if (b.kind == BKind.ANIMAL) sink.animal(b.critter, 0.9f)
     else if (Photos.images.isNotEmpty() && pops % 4 == 3 && photos.size < 2) { photos += PhotoFloat(b.x, b.y, Photos.images.random(rnd).second, t, m * 0.3f); sink.play(Sfx.chime, 0.4f) }
+  }
+
+  /** Size 0..1 (1 = biggest) to one of the [Samples.POP_STEPS] pitch steps, never the same step as the pop before. */
+  private fun popPitch(size01: Float): Float {
+    val top = Samples.POP_STEPS - 1
+    var step = ((1f - size01) * top).roundToInt()
+    if (step == lastPopStep) step = if (step == 0 || (step < top && fx.nextBoolean())) step + 1 else step - 1
+    lastPopStep = step
+    return 1f - step.toFloat() / top
   }
 
   /** Every [REWARD_EVERY] pops: a soft chime, a few stars drifting down from the top, and the balloons give a happy wiggle. */
@@ -238,8 +255,19 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     parts.burst(b.x, b.y, n(10), listOf(b.color.lighten(0.35f), b.color, Color.White), kind = 0, speed = b.r * 7f, size = b.r * 0.07f, up = 0f, decay = 1.9f)   // quick round droplets in its own color
     parts.burst(b.x, b.y, n(30), Pal.vivid, kind = 4, speed = b.r * 11f, size = min(b.r, m * 0.13f) * 0.1f, up = b.r * 3f, decay = 0.55f)
     parts.burst(b.x, b.y, n(8), listOf(Color.White, Pal.sun), kind = 1, speed = b.r * 6f, size = min(b.r, m * 0.13f) * 0.13f, up = 100f, decay = 1.2f)
+    bump(b)
     if (b.kind == BKind.BIG) split(b)
     if (b.kind == BKind.ANIMAL) { parachutes += Parachute(b.x, b.y, b.critter, t, b.r * 0.5f, Pal.vivid[(colorIdx + 4) % Pal.vivid.size]); if (parachutes.size > MAX_PARACHUTES) parachutes.removeAt(0) }
+  }
+
+  /** The pop's puff of air: balloons close by drift a little away from it (sideways and up) and wobble (closer = more). Never pops anything. */
+  private fun bump(b: Balloon) {
+    val m = min(w, h)
+    for (o in balloons) { if (!o.live || o === b) continue
+      val dx = o.x - b.x; val dy = o.y - b.y; val d = hypot(dx, dy); val range = (b.r + o.r) * BUMP_RANGE / 2f
+      if (d < 0.01f || d > range || o.y > h - o.r) continue   // (a riser still coming up from below is left alone)
+      // sideways and up only: a push down could sink a balloon off the bottom
+      val k = 1f - d / range; o.vx += dx / d * m * BUMP_SPEED * k; o.vy += min(0f, dy / d) * m * BUMP_SPEED * 0.6f * k; o.bumpAt = t }
   }
 
   /** Three small balloons fan out of a popped BIG one; the oldest plain balloon drifts off so the sky stays as calm as before. */
@@ -257,7 +285,9 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
 
   fun touched() { lastTouch = t; squeaks = 0; wiggle = null }
 
-  fun hit(p: Offset, reach: Float = 1.3f) = balloons.filter { it.live && hypot(it.x - p.x, (it.y - p.y) * 0.85f) < it.r * reach }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+  /** The balloon under [p]: within [reach] radii of its middle, or (for taps) on its string just under the knot. Nearest wins. */
+  fun hit(p: Offset, reach: Float = TAP_REACH, string: Boolean = true) = balloons.filter { it.live && (hypot(it.x - p.x, (it.y - p.y) * 0.85f) < it.r * reach ||
+    (string && abs(p.x - it.x) < it.r * 0.45f && p.y - it.y in it.r * 1.1f..it.r * (1.1f + STRING_LEN))) }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
 
   fun tap(p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite()) return
@@ -271,7 +301,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     if (rnd.nextInt(3) == 0) repeat(1 + rnd.nextInt(2)) { bubble(p.x, p.y) }
   }
   /** A finger sliding across the sky pops what it touches (but doesn't inflate). */
-  fun drag(p: Offset) { if (!p.x.isFinite() || !p.y.isFinite()) return; touched(); hit(p, 0.9f)?.let { pop(it) } }
+  fun drag(p: Offset) { if (!p.x.isFinite() || !p.y.isFinite()) return; touched(); hit(p, 0.9f, string = false)?.let { pop(it) } }
 }
 
 private fun DrawScope.drawParachute(p: Parachute, t: Float) {
@@ -322,7 +352,7 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
       val sq = 0.025f * sin(t * 2.4f + b.phase)
       // squash before the burst: wider and flatter, like it's about to give
       val pk = if (b.popAt >= 0f) ((t - b.popAt) / BalloonModel.SQUASH).coerceIn(0f, 1f) else 0f
-      val wig = (if (b === m.wiggle) (t - m.wiggleAt).let { a -> if (a < 0.8f) sin(a * 28f) * 9f * (1f - a / 0.8f) else 0f } else 0f) +
+      val wig = (t - b.bumpAt).let { a -> if (a in 0f..0.6f) sin(a * 22f + b.phase) * 7f * (1f - a / 0.6f) else 0f } + (if (b === m.wiggle) (t - m.wiggleAt).let { a -> if (a < 0.8f) sin(a * 28f) * 9f * (1f - a / 0.8f) else 0f } else 0f) +
         (t - m.cheerAt).let { a -> if (a in 0f..1.1f) sin(a * 18f + b.phase) * 5f * (1f - a / 1.1f) else 0f }
       val pivot = Offset(b.x, b.y + b.r)
       rotate(sin(t * 0.9f + b.phase) * 6f + wig, pivot) { scale((1 + sq + 0.22f * pk) * grow, (1 - sq - 0.16f * pk) * grow, pivot) {
