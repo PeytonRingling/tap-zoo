@@ -46,7 +46,10 @@ internal class PianoModel(private val sink: SoundSink = GameSound) {
 
   /** Tall screens (Fold folded) stack the keys bottom (low) to top (high); otherwise they run left (low) to right (high). */
   fun vertical() = h > w * 1.3f
-  fun keys(): List<Rect> { val m = min(w, h); val gap = m * 0.015f; val pad = m * 0.03f; val top = max(m * 0.12f, inset)
+  private var kw = -1f; private var kh = -1f; private var ki = -1f; private var keysCache: List<Rect> = emptyList()
+  /** Cached per size: asked for every frame and on every finger move. */
+  fun keys(): List<Rect> { if (w != kw || h != kh || inset != ki) { keysCache = layoutKeys(); kw = w; kh = h; ki = inset }; return keysCache }
+  private fun layoutKeys(): List<Rect> { val m = min(w, h); val gap = m * 0.015f; val pad = m * 0.03f; val top = max(m * 0.12f, inset)
     return List(KEYS) { i ->
       if (vertical()) { val kh = (h - top - pad - gap * (KEYS - 1)) / KEYS; val y = h - pad - (i + 1) * kh - i * gap; Rect(pad, y, w - pad, y + kh) }
       else { val kw = (w - pad * 2 - gap * (KEYS - 1)) / KEYS; val x = pad + i * (kw + gap); Rect(x, top, x + kw, h - pad) }

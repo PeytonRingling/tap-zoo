@@ -3,6 +3,7 @@ package com.peyton.toddlergame
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +17,8 @@ import java.nio.ByteOrder
 @Config(sdk = [34])
 class SamplesTest {
   private val c = ApplicationProvider.getApplicationContext<Context>()
+  /** An earlier test that started the app leaves its "sfx-prewarm" thread (it loads [Samples]); let it finish, then start clean. */
+  @Before fun clean() { Thread.getAllStackTraces().keys.filter { it.name == "sfx-prewarm" }.forEach { it.join(20_000) }; Samples.reset() }
   @After fun tearDown() = Samples.reset()
 
   private fun wav(samples: ShortArray, ch: Int = 1, rate: Int = 44100, bits: Int = 16, fmt: Int = 1, extra: ByteArray = ByteArray(0)): ByteArray {

@@ -48,9 +48,11 @@ class BgMusicTest {
     Prefs.volume = 5; assertEquals("changing SFX volume must not move music", 2, Prefs.musicVolume)
     Prefs.musicSlots = setOf(MusicSlot.BUBBLES); assertEquals(setOf(MusicSlot.BUBBLES), Prefs.musicSlots)
     sp.edit().clear().putStringSet("musslots", setOf("BUBBLES")).commit()   // saved by v11, before Wash existed
-    assertEquals("a new mode's music starts on after the update", setOf(MusicSlot.BUBBLES, MusicSlot.WASH, MusicSlot.POND), Prefs.musicSlots)
+    assertEquals("a new mode's music starts on after the update", setOf(MusicSlot.BUBBLES, MusicSlot.WASH, MusicSlot.POND, MusicSlot.BALLPIT), Prefs.musicSlots)
     sp.edit().clear().putStringSet("musslots", setOf("WASH")).putStringSet("musknown", setOf("MENU", "BALLOONS", "BUBBLES", "WASH")).commit()   // saved by v12
-    assertEquals("Pond's music starts on after the v13 update", setOf(MusicSlot.WASH, MusicSlot.POND), Prefs.musicSlots)
+    assertEquals("Pond's (and Ball pit's) music starts on after the update", setOf(MusicSlot.WASH, MusicSlot.POND, MusicSlot.BALLPIT), Prefs.musicSlots)
+    sp.edit().clear().putStringSet("musslots", setOf("MENU")).putStringSet("musknown", setOf("MENU", "BALLOONS", "BUBBLES", "WASH", "POND")).commit()   // saved by v13.4
+    assertEquals("v13.5: Ball pit's music starts on, the parent's other choices stay", setOf(MusicSlot.MENU, MusicSlot.BALLPIT), Prefs.musicSlots)
     sp.edit().clear().commit()
   }
 }

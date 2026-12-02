@@ -49,8 +49,9 @@ internal class FlapModel(private val sink: SoundSink = GameSound, private val rn
 
   /** The barn's front wall (the grid sits on it), leaving sky for the roof. */
   fun barn(): Rect { val m = min(w, h); val top = h * (if (w > h) 0.2f else 0.16f); return Rect(m * 0.06f, top, w - m * 0.06f, h - m * 0.04f) }
-  fun rects(): List<Rect> { val b = barn(); val m = min(w, h)
-    return Layout.grid(flaps.size, b.width, b.height, m * 0.05f).map { it.translate(b.topLeft) } }
+  private var kw = -1f; private var kh = -1f; private var rectsCache: List<Rect> = emptyList()
+  /** Cached per size: asked for every frame and every tap. */
+  fun rects(): List<Rect> { if (w != kw || h != kh) { val b = barn(); rectsCache = Layout.grid(flaps.size, b.width, b.height, min(w, h) * 0.05f).map { it.translate(b.topLeft) }; kw = w; kh = h }; return rectsCache }
   fun isOpen(f: Flap) = t >= f.openAt && t < f.closeAt + SWING
   /** 0 shut .. 1 wide open. */
   fun openness(f: Flap): Float = when {

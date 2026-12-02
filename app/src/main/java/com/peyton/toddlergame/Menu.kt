@@ -125,12 +125,11 @@ internal class MenuModel {
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var px = 0f; var py = 0f; var tx = 0f; var ty = 0f
   val hit = HashMap<Int, Float>(); val parts = Particles()
   var picking: Mode? = null; var pickAt = 0f
-  private var cacheKey = ""; private var cache: List<Rect> = emptyList()
-  /** Featured (first) mode gets a big hero card; the rest flow into a grid. Computed once per size (it tries 9 layouts) and cached:
-   *  it's asked for every frame by the drawing and on every tap. */
+  private var cn = -1; private var cw = -1f; private var ch = -1f; private var cg = -1f; private var cache: List<Rect> = emptyList()
+  /** Featured (first) mode gets a big hero card; the rest flow into a grid. Computed once per size (it tries 15 layouts) and cached:
+   *  it's asked for every frame by the drawing and on every tap (plain number compare, no key string per frame). */
   fun rects(n: Int): List<Rect> {
-    val key = "$n $w $h $gear"
-    if (key != cacheKey) { cache = layoutRects(n); cacheKey = key }
+    if (n != cn || w != cw || h != ch || gear != cg) { cache = layoutRects(n); cn = n; cw = w; ch = h; cg = gear }
     return cache
   }
   private fun layoutRects(n: Int): List<Rect> {
