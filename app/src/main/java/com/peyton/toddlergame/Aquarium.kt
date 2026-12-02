@@ -140,7 +140,8 @@ internal class AquaModel(private val sink: SoundSink = GameSound, private val rn
     if (hypot(p.x - crab.x, p.y - crab.y) < m * 0.09f) { crabHop = t; crabDir = -crabDir; sink.play(Sfx.snap); sink.haptic(); parts.burst(crab.x, crab.y - m * 0.05f, 8, listOf(Color.White), speed = 300f, size = 8f); return }
     val f = fish.filter { hypot(it.x - p.x, it.y - p.y) < it.s * 1.5f }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
     if (f != null) { f.fear = 1f; f.fleeX = p.x; f.fleeY = p.y; f.tapT = t; f.seek = null
-      sink.play(Sfx.blubs[f.voice], 0.7f); sink.haptic(); blow(f, 3); return }
+      sink.play(Sfx.blubs[f.voice], 0.7f); sink.haptic(); blow(f, 3)
+      parts.burst(f.x, f.y - f.s * 0.7f, 2, listOf(Pal.pink, Pal.coral), kind = 2, speed = 60f, size = f.s * 0.22f, up = m * 0.18f, decay = 1.1f); return }   // a little heart: "you touched me!"
     val b = bubs.filter { it.r >= m * 0.012f && hypot(it.x - p.x, it.y - p.y) < max(it.r * 2.5f, m * 0.04f) }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
     if (b != null) { bubs.remove(b); sink.play(Sfx.bubblePop, 0.5f); sink.haptic(); parts.burst(b.x, b.y, 8, listOf(Color.White), speed = 200f, size = b.r * 0.4f, up = 50f); return }
     feeds++; val treat = feeds % TREAT_EVERY == 0

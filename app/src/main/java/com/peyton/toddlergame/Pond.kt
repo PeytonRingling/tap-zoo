@@ -71,9 +71,12 @@ internal class PondModel(private val sink: SoundSink = GameSound, private val rn
   }
   private fun droplets(x: Float, y: Float, n: Int) = parts.burst(x, y, n, listOf(Color(0xFFBFEFFF), Color.White, Color(0xFF8FD8F8)),
     speed = m * 0.9f, size = m * 0.012f, up = m * 0.8f, decay = 1.6f)
+  /** Left of the pond plops low, the right high: the same spot always sounds the same. */
+  fun plopIndex(x: Float) = ((x / w) * Sfx.plops.size).toInt().coerceIn(0, Sfx.plops.size - 1)
   private fun plop(x: Float, y: Float, gain: Float = 0.7f) {
     ripple(x, y, 1f); droplets(x, y, 10)
-    if (t - lastPlop >= PLOP_GAP) { lastPlop = t; sink.play(Sfx.plops[rnd.nextInt(Sfx.plops.size)], gain) }
+    if (t - lastPlop >= PLOP_GAP) { lastPlop = t; rnd.nextInt(Sfx.plops.size)   // still drawn, so a seeded pond plays out exactly as before
+      sink.play(Sfx.plops[plopIndex(x)], gain) }
   }
   private fun call(f: PondFriend) {
     if (t - f.reactAt < CALL_GAP) return

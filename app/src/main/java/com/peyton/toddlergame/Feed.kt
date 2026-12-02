@@ -48,7 +48,7 @@ internal class Food(val kind: FoodKind, val slot: Int) {
 internal class FeedModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default) {
   companion object {
     const val FLY = 0.45f; const val RESPAWN = 1.0f; const val BURP_EVERY = 5; const val FULL = 10
-    const val CHOMP_GAP = 0.12f; const val IDLE_HINT = 7f
+    const val CHOMP_GAP = 0.12f; const val LADDER_GAP = 2f; const val IDLE_HINT = 7f
     const val REACT = 0.9f; const val DANCE = 3f; const val TINT = 0.2f
     /** Within this many monster radii the mouth opens extra wide and the monster leans toward the food. */
     const val NEAR = 1.6f
@@ -63,6 +63,9 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
   var chompAt = -10f; private set
   private val fingers = HashSet<Long>()
   private var lastChomp = -10f; private var placed = false
+  /** Bites in a quick run (resets after [LADDER_GAP] s); each one adds a note higher up the ladder. */
+  var run = 0; private set
+  private var lastBite = -10f
   var reaction = Reaction.NONE; private set
   var reactAt = -10f; private set
   /** Body colour: each bite moves it [TINT] of the way toward the food's colour; back to purple after the dance. */
@@ -114,6 +117,8 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
   private fun eat(f: Food) {
     f.state = FoodState.EATEN; f.eatenAt = t; f.x = mouth.x; f.y = mouth.y
     bites++; eaten++; chompAt = t
+    run = if (t - lastBite <= LADDER_GAP) run + 1 else 0; lastBite = t
+    sink.play(Sfx.comboNotes[run % Sfx.comboNotes.size], 0.16f)   // feeding fast climbs a little tune
     reaction = when (f.kind) { FoodKind.LEMON -> Reaction.PUCKER; FoodKind.CARROT -> Reaction.CRUNCH; FoodKind.CAKE -> Reaction.WIGGLE; else -> Reaction.YUM }
     reactAt = t
     if (t - lastChomp >= CHOMP_GAP) { lastChomp = t

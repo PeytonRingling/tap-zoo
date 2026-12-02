@@ -46,6 +46,8 @@ internal class WashModel(private val sink: SoundSink = GameSound, private val rn
   var phaseAt = 0f; private set
   var animalStart = 0f; private set
   var washed = 0; private set
+  /** Splats scrubbed fully clean, each with a ting (tests). */
+  var spotless = 0; private set
   var rubAt = -10f; private set
   var giggleAt = -10f; private set
   var popped = 0; private set
@@ -111,7 +113,9 @@ internal class WashModel(private val sink: SoundSink = GameSound, private val rn
     var hit = false
     if (phase == WashPhase.DIRTY) {
       val power = if (t - animalStart > STALL) 2 else 1
-      for (s in splats) if (s.dirt > 0 && (splatAt(s) - p).getDistance() < (s.r + 0.22f) * radius) { s.dirt = max(0, s.dirt - power); hit = true }
+      for (s in splats) if (s.dirt > 0 && (splatAt(s) - p).getDistance() < (s.r + 0.22f) * radius) { s.dirt = max(0, s.dirt - power); hit = true
+        if (s.dirt == 0) { spotless++; val c = splatAt(s); sink.play(Sfx.twinkle, 0.3f)   // that spot is clean: a bright ting and a sparkle
+          parts.burst(c.x, c.y, 6, listOf(Color.White, Pal.sun, Pal.sky), kind = 1, speed = radius * 1.2f, size = radius * 0.06f, up = radius * 0.4f, decay = 1.3f) } }
     }
     if (phase != WashPhase.ENTERING && (p - belly).getDistance() < bellyR * 1.5f && t - giggleAt >= GIGGLE_GAP) { giggleAt = t; sink.play(Sfx.giggle, 0.55f) }
     if (phase == WashPhase.DRY && (p - center).getDistance() < radius * 1.3f) { dryness = min(1f, dryness + 0.12f)

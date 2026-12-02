@@ -88,6 +88,11 @@ object Sfx {
   internal fun rms(a: FloatArray) = sqrt(a.sumOf { it.toDouble() * it } / a.size.coerceAtLeast(1))
 
   val peekaboo by lazy { seq(tone(1046.5, 1046.5, 0.14, decay = 1.5), tone(1318.5, 1318.5, 0.14, decay = 1.5), tone(784.0, 1568.0, 0.45, vib = 25.0, decay = 1.2)) }
+  /** A soft cartoon spring: a sine that bends up with a wobble. [f] = start pitch. */
+  fun boing(f: Double, secs: Double = 0.28) = tone(f, f * 1.9, secs, vib = f * 0.08, vibRate = 14.0, decay = 2.4, gain = 0.8)
+  val boing by lazy { boing(260.0) }
+  /** Five boings, low (big things) to high (small things). */
+  val boings: List<FloatArray> by lazy { List(5) { boing(150.0 * 1.3.pow(it), 0.3 - it * 0.03) } }
   val giggle by lazy { seq(*(0 until 5).flatMap { listOf(tone(700.0 + it * 80, 900.0 + it * 80, 0.07, decay = 2.0), silence(0.03)) }.toTypedArray()) }
   val chime by lazy { seq(bell(783.99, 0.18), bell(1046.5, 0.5)) }
   val boom by lazy { mix(tone(90.0, 40.0, 0.8, noise = 0.85, decay = 4.0), tone(2000.0, 400.0, 0.25, noise = 0.5, decay = 6.0, gain = 0.4)) }
@@ -160,8 +165,8 @@ object Sfx {
   /** Synthesizes every lazy sound up front (call off the main thread at startup) so the first tap in a mode doesn't stall
    *  the UI while its sounds are generated. `by lazy` is synchronized, so racing a tap is safe. Returns them for tests. */
   fun prewarm(): List<FloatArray> = animal.values + bells + xylo +
-    listOf(peekaboo, giggle, chime, boom, balloonPop, wheee, blub, inflate, bubblePop, plip, snap, kick, tom, snare, cymbal, march, whoosh) +
-    comboNotes + blubs + listOf(squeak, crackle, chomp, burp, scrub, shower, twinkle, bigBoom, pucker, crunch, splash, blowDry, trumpet, baa, swish) + plops
+    listOf(peekaboo, boing, giggle, chime, boom, balloonPop, wheee, blub, inflate, bubblePop, plip, snap, kick, tom, snare, cymbal, march, whoosh) +
+    comboNotes + blubs + boings + listOf(squeak, crackle, chomp, burp, scrub, shower, twinkle, bigBoom, pucker, crunch, splash, blowDry, trumpet, baa, swish) + plops
 }
 
 /** Pure software mixer (no Android types, unit-tested). Voices are capped so chaos stays pleasant; when a new sound would
