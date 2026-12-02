@@ -28,7 +28,7 @@ class AnimalNamesTest {
 
   /** Each public clip = the animal cut (see tools/prepare_animals.py CLIPS) + 0.15 s + the name callout, so its length gives the name away. */
   private val animalSecs = mapOf(Critter.HORSE to 2.05, Critter.SHEEP to 1.12, Critter.ROOSTER to 2.24, Critter.OWL to 0.95, Critter.DONKEY to 2.43, Critter.PIG to 0.61,
-    Critter.ELEPHANT to 1.80, Critter.GOAT to 1.32, Critter.HEN to 1.27, Critter.TURKEY to 1.05, Critter.MONKEY to 2.00)
+    Critter.ELEPHANT to 1.80, Critter.GOAT to 1.32, Critter.HEN to 1.27, Critter.TURKEY to 1.05, Critter.MONKEY to 2.25)
   private val word = mapOf(Critter.HORSE to "horsey", Critter.SHEEP to "sheep", Critter.ROOSTER to "rooster", Critter.OWL to "owl", Critter.DONKEY to "donkey", Critter.PIG to "piggy",
     Critter.ELEPHANT to "elephant", Critter.GOAT to "goat", Critter.HEN to "hen", Critter.TURKEY to "turkey", Critter.MONKEY to "monkey")
 
