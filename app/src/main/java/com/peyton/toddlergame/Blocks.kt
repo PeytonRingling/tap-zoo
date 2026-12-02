@@ -19,7 +19,7 @@ import kotlin.random.Random
 
 /** One toy block. While [falling] it drops into its [slot] on the tower; while [loose] it tumbles after a knock-over. */
 internal class Block(var x: Float, var y: Float, val color: Color, val symbol: Int, val slot: Int, val born: Float) {
-  var vy = 0f; var vx = 0f; var rot = 0f; var vrot = 0f
+  var vy = 0f; var vx = 0f; var rot = 0f; var vrot = 0f; var g = 0f
   var falling = true; var loose = false; var landedAt = -10f
 }
 
@@ -29,7 +29,8 @@ internal class Block(var x: Float, var y: Float, val color: Color, val symbol: I
 internal class BlocksModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default) {
   companion object {
     const val SIZE = 0.13f; const val MAX_HEIGHT = 8; const val KNOCK_MIN = 3
-    const val FALL_G = 40f; const val CLEAR_AFTER = 2.6f; const val CLATTER_GAP = 0.09f; const val IDLE_HINT = 6f
+    /** Every drop takes [DROP_SECS] from above the screen to its slot, on any screen; a knocked block falls with [TUMBLE_G] (sizes/s²). */
+    const val DROP_SECS = 0.5f; const val TUMBLE_G = 12f; const val CLEAR_AFTER = 2.6f; const val CLATTER_GAP = 0.09f; const val IDLE_HINT = 6f
   }
   val tower = ArrayList<Block>(MAX_HEIGHT); val loose = ArrayList<Block>(MAX_HEIGHT)
   val parts = Particles(220)
@@ -67,7 +68,8 @@ internal class BlocksModel(private val sink: SoundSink = GameSound, private val 
   private fun drop() {
     val s = size(); colorIdx = (colorIdx + 1 + rnd.nextInt(2)) % Pal.vivid.size
     val b = Block(towerX() + (rnd.nextFloat() - 0.5f) * s * 0.16f, -s, Pal.vivid[colorIdx], tower.size % 3, tower.size, t)
-    b.vy = s * 2f; tower += b
+    val v0 = s * 2f; val dist = slotY(b.slot) - b.y
+    b.vy = v0; b.g = (2f * (dist - v0 * DROP_SECS) / (DROP_SECS * DROP_SECS)).coerceAtLeast(0f); tower += b
     sink.play(Sfx.swish, 0.2f); sink.haptic()
   }
 
@@ -94,9 +96,9 @@ internal class BlocksModel(private val sink: SoundSink = GameSound, private val 
   fun step(dtIn: Float) {
     if (w < 2f || h < 2f) return
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.05f); val s = size()
-    tower.lastOrNull()?.takeIf { it.falling }?.let { b -> b.vy += FALL_G * s * dt; b.y += b.vy * dt; if (b.y >= slotY(b.slot)) land(b) }   // only the top one ever falls
+    tower.lastOrNull()?.takeIf { it.falling }?.let { b -> b.vy += b.g * dt; b.y += b.vy * dt; if (b.y >= slotY(b.slot)) land(b) }   // only the top one ever falls
     for (b in loose) {
-      b.vy += FALL_G * s * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vrot * dt
+      b.vy += TUMBLE_G * s * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vrot * dt
       val half = s * 0.5f
       if (b.y > floor() - half) { b.y = floor() - half
         if (b.vy > s * 1.2f) { clatter(b); b.vy = -b.vy * 0.35f; b.vrot *= 0.6f } else { b.vy = 0f; b.vrot *= 0.85f }
