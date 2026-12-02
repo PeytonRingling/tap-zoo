@@ -15,7 +15,7 @@ object AnimalSounds {
   private var pool: SoundPool? = null
   private val ids = HashMap<Critter, Int>(); private val ready = HashSet<Int>()
   private val main by lazy { Handler(Looper.getMainLooper()) }
-  private var lastPlay = 0L
+  private var lastPlay = 0L; private var lastStream = 0
   /** Resource name of each critter's clip. The pig's is `animal_piggy` (real grunt + "Piggy!"), not the private `animal_pig`. */
   internal val clipName: Map<Critter, String> = Critter.entries.associateWith { if (it == Critter.PIG) "animal_piggy" else "animal_${it.name.lowercase()}" }
   /** The clips that live in the public repo (always in the build); the other 7 come from the private submodule. */
@@ -52,15 +52,17 @@ object AnimalSounds {
   fun resume() { foreground = true; pool?.autoResume() }
   fun release() { pool?.release(); pool = null; ids.clear(); ids2.clear(); synchronized(ready) { ready.clear() } }
 
-  /** [variant] odd = the second call where there is one ([VARIANTS]), else the usual clip. */
-  fun play(k: Critter, gain: Float = 1f, delayMs: Long = 0, variant: Int = 0) {
+  /** [variant] odd = the second call where there is one ([VARIANTS]), else the usual clip. [cut]: stop the clip playing now and
+   *  skip the 350 ms pile-up guard (the soundboard, where each tap is one deliberate animal); other modes keep the guard. */
+  fun play(k: Critter, gain: Float = 1f, delayMs: Long = 0, variant: Int = 0, cut: Boolean = false) {
     if (!foreground) return
-    if (delayMs > 0) { main.postDelayed({ play(k, gain, 0, variant) }, delayMs); return }
+    if (delayMs > 0) { main.postDelayed({ play(k, gain, 0, variant, cut) }, delayMs); return }
     val vol = (Audio.volume * gain).coerceIn(0f, 1f); if (vol <= 0f) return
-    val now = System.currentTimeMillis(); if (now - lastPlay < 350) return; lastPlay = now
+    val now = System.currentTimeMillis(); if (!cut && now - lastPlay < 350) return; lastPlay = now
     val p = pool; val id = (if (variant % 2 == 1) ids2[k] else null) ?: ids[k]
     BgMusic.duck()
-    if (p != null && id != null && synchronized(ready) { id in ready }) p.play(id, vol, vol, 1, 0, 1f)
+    if (cut && lastStream != 0) p?.stop(lastStream)
+    if (p != null && id != null && synchronized(ready) { id in ready }) lastStream = p.play(id, vol, vol, 1, 0, 1f)
     else Audio.play(Sfx.animal.getValue(k), 0.7f * gain)
   }
 }

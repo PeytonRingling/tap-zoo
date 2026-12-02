@@ -70,4 +70,24 @@ class AnimalsModelTest {
     repeat(60 * 15) { m.t += 1 / 60f; m.step(1 / 60f) }
     assertTrue("everyone has blinked and wiggled in 15 s", m.friends.all { it.blinkAt > 0f && it.wiggleAt > 0f })
   }
+
+  @Test fun everyTapIsHeardEvenQuickOnesOnDifferentAnimalsAndTheSecondCallIsAskedFor() {
+    val s = FakeSink(); val m = AnimalsModel(s); m.w = W; m.h = H; m.t = 5f
+    val rs = m.rects(); val page = m.pageFriends()
+    for (i in rs.indices) { m.t += 0.1f; m.tap(rs[i].center) }   // six animals in 0.6 s
+    assertEquals("each one plays, none dropped", page.map { it.k to 0 }, s.taps); assertEquals(6, s.haptics.size)
+    s.clear(); m.t += 0.05f; m.tap(rs[5].center); assertTrue("a doubled touch inside 0.25 s doesn't restart it", s.taps.isEmpty())
+    m.tap(m.arrows().second); val goat = m.pageFriends().indexOfFirst { it.k == Critter.GOAT }
+    s.clear(); m.t += 1f; m.tap(m.rects()[goat].center); m.t += 1f; m.tap(m.rects()[goat].center)
+    assertEquals("the second quick tap asks for the goat's second call", listOf(Critter.GOAT to 0, Critter.GOAT to 1), s.taps)
+  }
+
+  @Test fun aTapInTheGapBetweenTilesGoesToTheNearestAnimalButFarMissesDont() {
+    for ((w, h) in listOf(W to H, FW to FH)) { val s = FakeSink(); val m = AnimalsModel(s); m.w = w; m.h = h; m.t = 5f
+      val rs = m.rects(); val a = rs[0]; val b = rs[1]
+      val gapPoint = if (b.left > a.right) androidx.compose.ui.geometry.Offset((a.right + b.left) / 2f - 1f, a.center.y) else androidx.compose.ui.geometry.Offset(a.center.x, (a.bottom + b.top) / 2f - 1f)
+      assertEquals("between tile 0 and 1, nearer 0", 0, m.tileAt(gapPoint))
+      m.tap(gapPoint); assertEquals(listOf(m.pageFriends()[0].k to 0), s.taps)
+      assertEquals("a far miss", -1, m.tileAt(androidx.compose.ui.geometry.Offset(2f, 2f))); assertEquals(-1, m.tileAt(androidx.compose.ui.geometry.Offset(Float.NaN, 5f))) }
+  }
 }

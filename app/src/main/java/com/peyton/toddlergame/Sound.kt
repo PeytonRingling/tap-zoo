@@ -285,10 +285,13 @@ private fun audioTrackOut(rate: Int): PcmOut {
 interface SoundSink {
   fun play(data: FloatArray, gain: Float = 0.7f)
   fun animal(k: Critter, gain: Float = 1f, delayMs: Long = 0)
+  /** The soundboard's tap: [variant] picks the second call, and it cuts off the clip before it instead of being dropped, so every tap is heard. */
+  fun animalTap(k: Critter, variant: Int) = animal(k)
   fun haptic(strong: Boolean = false)
 }
 object GameSound : SoundSink {
   override fun play(data: FloatArray, gain: Float) = Audio.play(data, gain)
   override fun animal(k: Critter, gain: Float, delayMs: Long) = AnimalSounds.play(k, gain, delayMs)
+  override fun animalTap(k: Critter, variant: Int) = AnimalSounds.play(k, variant = variant, cut = true)
   override fun haptic(strong: Boolean) = Fx.tap(strong)
 }
