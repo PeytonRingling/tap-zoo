@@ -48,7 +48,8 @@ fun DrawScope.drawBalloon(c: Offset, r: Float, color: Color, t: Float, phase: Fl
   }
 }
 
-internal enum class BKind { ROUND, ANIMAL }
+/** BIG: a rare big balloon with a star that splits into 3 when popped. */
+internal enum class BKind { ROUND, ANIMAL, BIG }
 
 internal class Balloon(var x: Float, var y: Float, val r: Float, val color: Color, val phase: Float, var vx: Float, var vy: Float,
                        val kind: BKind = BKind.ROUND, val critter: Critter = Critter.CAT) {
@@ -71,7 +72,7 @@ private val BY_SIZE = Comparator<Balloon> { a, b -> a.r.compareTo(b.r) }
  *  the scale. About one balloon in [ANIMAL_ODDS] has an animal inside that parachutes down. Nothing to win or lose. */
 internal class BalloonModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default,
                             private val popSound: (Float) -> FloatArray = Samples::balloonPop,
-                            val stream: Boolean = Prefs.balloonStream) {
+                            val stream: Boolean = Prefs.balloonStream, val theme: Int = 0) {
   companion object {
     const val SQUASH = 0.06f; const val COMBO_GAP = 1.2f; const val COMBO_GAIN = 0.15f
     const val MIN_LIVE = 5; const val MAX_LIVE = 7; const val HARD_CAP = 10
@@ -80,7 +81,16 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     const val IDLE_HINT = 5f; const val IDLE_GIVE_UP = 90f
     /** A gentle reward (sparkle shower, chime, every balloon does a little wiggle) after this many pops. Never a score, never shown as a number. */
     const val REWARD_EVERY = 10
+    /** Every this-many rising balloons is a BIG one (count-based, so it never touches [rnd]); popping it lets out [SPLIT] small ones. */
+    const val BIG_EVERY = 12; const val BIG_R = 0.24f; const val SPLIT = 3
+    /** One gentle color theme per visit: rainbow, candy, sunset, sea. Each balloon still differs from the one before. */
+    val THEMES = listOf(Pal.vivid,
+      listOf(Color(0xFFFF8FC7), Color(0xFFC59BFF), Color(0xFF7FE3C9), Color(0xFFFFB3D9), Color(0xFF9FC6FF), Color(0xFFFFD27A)),
+      listOf(Color(0xFFFF8A5B), Color(0xFFFFC23D), Color(0xFFFF5E8A), Color(0xFFFFA07A), Color(0xFFE86AD0), Color(0xFFFFE066)),
+      listOf(Color(0xFF3FC1E8), Color(0xFF4DD9A6), Color(0xFF6C8CFF), Color(0xFF9BE86A), Color(0xFF30D5D0), Color(0xFFA98BFF)))
   }
+  private val colors = THEMES[theme.mod(THEMES.size)]
+  private var risers = 0
   val balloons = ArrayList<Balloon>(); internal val drawOrder = ArrayList<Balloon>(); val bubbles = ArrayList<SoapBubble>(); val parachutes = ArrayList<Parachute>()
   val photos = ArrayList<PhotoFloat>(); val flashes = ArrayList<Flash>()
   val parts = Particles(600).apply { gravity = 700f }
@@ -97,21 +107,22 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
   private val fx = Random(7)
   var rewards = 0; private set
   var cheerAt = -10f; private set
-  private var colorIdx = rnd.nextInt(9)
+  private var colorIdx = rnd.nextInt(9) % colors.size
   /** Room for big balloons: Fold inner (squarish) 6, folded (tall) 9, never under [MIN_LIVE] or over [HARD_CAP]. */
   val cap get() = (w * h / (min(w, h) * min(w, h) * 0.2f)).toInt().coerceIn(MIN_LIVE, HARD_CAP)
   /** Most the stream keeps on screen. */
   val targetMax get() = min(MAX_LIVE, cap)
   fun liveCount() = balloons.count { it.live }
 
+  private fun riserKind(): BKind { val k = pickKind(); return if (++risers % BIG_EVERY == 0 && k == BKind.ROUND && balloons.none { it.live && it.kind == BKind.BIG }) BKind.BIG else k }
   private fun pickKind() =
     if (rnd.nextInt(ANIMAL_ODDS) == 0 && balloons.none { it.live && it.kind == BKind.ANIMAL }) BKind.ANIMAL else BKind.ROUND
 
   fun make(x: Float, y: Float, rising: Boolean = false, kind: BKind = pickKind()): Balloon {
     val m = min(w, h)
-    val r = m * (R_MIN + rnd.nextFloat() * R_SPAN)
-    colorIdx = (colorIdx + 1 + rnd.nextInt(3)) % Pal.vivid.size   // never the same color twice in a row
-    val color = if (kind == BKind.ANIMAL) Color(0xFFBFE6FF) else Pal.vivid[colorIdx]
+    val r = m * (R_MIN + rnd.nextFloat() * R_SPAN).let { if (kind == BKind.BIG) BIG_R else it }
+    colorIdx = (colorIdx + 1 + rnd.nextInt(3)) % colors.size   // never the same color twice in a row
+    val color = if (kind == BKind.ANIMAL) Color(0xFFBFE6FF) else colors[colorIdx]
     val cx = x.coerceIn(r, max(r, w - r)); val cy = y.coerceIn(r * 1.2f, max(r * 1.2f, h - r * 1.3f))
     val b = Balloon(cx, if (rising) h + r * 1.5f else cy, r, color, rnd.nextFloat() * 6f,
       (rnd.nextFloat() - 0.5f) * m * 0.035f, if (rising) -h * 0.23f else -m * (0.007f + rnd.nextFloat() * 0.013f),
@@ -150,7 +161,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     if (stream) {
       val live = liveCount()
       if ((live < MIN_LIVE && t - lastStream > 0.4f) || (live < targetMax && t - lastStream > streamGap)) {
-        make(w * (0.12f + rnd.nextFloat() * 0.76f), h * 0.5f, rising = true); lastStream = t; streamGap = 1.8f + rnd.nextFloat() * 1.2f
+        make(w * (0.12f + rnd.nextFloat() * 0.76f), h * 0.5f, rising = true, kind = riserKind()); lastStream = t; streamGap = 1.8f + rnd.nextFloat() * 1.2f
       }
     } else {
       // Classic: never leave the toddler staring at an empty sky: a fresh balloon floats up and settles.
@@ -198,7 +209,8 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     if (!b.live) return
     b.popAt = t; pops++
     val m = min(w, h)
-    sink.play(popSound((((b.r / m - R_MIN) / R_SPAN) + (fx.nextFloat() - 0.5f) * 0.35f).coerceIn(0f, 1f)), 0.85f)   // size sets the pitch, a little wobble keeps every pop fresh
+    sink.play(popSound((((b.r / m - R_MIN) / R_SPAN) + (fx.nextFloat() - 0.5f) * 0.35f).coerceIn(0f, 1f)), 0.85f)   // a BIG one clamps to the deepest pop
+    if (b.kind == BKind.BIG) sink.play(Sfx.boing, 0.4f)   // size sets the pitch, a little wobble keeps every pop fresh
     streak = if (t - lastPopT <= COMBO_GAP) streak + 1 else 1
     lastPopT = t
     sink.play(Sfx.comboNotes[(streak - 1) % Sfx.comboNotes.size], COMBO_GAIN)
@@ -226,7 +238,18 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     parts.burst(b.x, b.y, n(10), listOf(b.color.lighten(0.35f), b.color, Color.White), kind = 0, speed = b.r * 7f, size = b.r * 0.07f, up = 0f, decay = 1.9f)   // quick round droplets in its own color
     parts.burst(b.x, b.y, n(30), Pal.vivid, kind = 4, speed = b.r * 11f, size = min(b.r, m * 0.13f) * 0.1f, up = b.r * 3f, decay = 0.55f)
     parts.burst(b.x, b.y, n(8), listOf(Color.White, Pal.sun), kind = 1, speed = b.r * 6f, size = min(b.r, m * 0.13f) * 0.13f, up = 100f, decay = 1.2f)
+    if (b.kind == BKind.BIG) split(b)
     if (b.kind == BKind.ANIMAL) { parachutes += Parachute(b.x, b.y, b.critter, t, b.r * 0.5f, Pal.vivid[(colorIdx + 4) % Pal.vivid.size]); if (parachutes.size > MAX_PARACHUTES) parachutes.removeAt(0) }
+  }
+
+  /** Three small balloons fan out of a popped BIG one; the oldest plain balloon drifts off so the sky stays as calm as before. */
+  private fun split(b: Balloon) {
+    val m = min(w, h)
+    for (i in 0 until SPLIT) {
+      val a = (-0.5f + i * 0.5f)   // left, up, right
+      make(b.x + a * b.r, b.y, kind = BKind.ROUND).apply { vx = a * m * 0.07f; vy = -m * (0.03f + 0.01f * (1 - abs(a))); born = t }
+    }
+    trim(if (stream) targetMax + 1 else cap)
   }
 
   fun popBubble(u: SoapBubble) { bubbles.remove(u); sink.play(Sfx.bubblePop, 0.45f); sink.haptic()
@@ -274,7 +297,7 @@ private fun DrawScope.drawStarburst(c: Offset, r: Float, k: Float) {
 }
 
 @Composable
-fun BalloonsScreen() { BalloonsScreenFor(remember { BalloonModel() }) }
+fun BalloonsScreen() { BalloonsScreenFor(remember { BalloonModel(theme = Random.nextInt(BalloonModel.THEMES.size)) }) }
 
 @Composable
 internal fun BalloonsScreenFor(m: BalloonModel) {
@@ -306,6 +329,8 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
         val c = Offset(b.x, b.y)
         if (b.kind == BKind.ANIMAL) { drawCritter(b.critter, c + Offset(0f, b.r * 0.05f), b.r * 0.52f, Offset(sin(t + b.phase) * 0.6f, 0f), 0f, 0.3f)
           drawBalloon(c, b.r, b.color.copy(alpha = 0.38f), t, b.phase) }
+        else if (b.kind == BKind.BIG) { drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f + 0.1f * sin(t * 3f)), Color.Transparent), c, b.r * 1.7f), b.r * 1.7f, c)
+          drawBalloon(c, b.r, b.color, t, b.phase, symbol = 1) }
         else drawBalloon(c, b.r, b.color, t, b.phase)
       } }
     }

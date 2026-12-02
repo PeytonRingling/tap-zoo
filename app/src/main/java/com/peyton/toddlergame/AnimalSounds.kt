@@ -24,14 +24,18 @@ object AnimalSounds {
   internal val CLIP_SECS = mapOf(Critter.DOG to 1.38f, Critter.CAT to 1.31f, Critter.COW to 1.33f, Critter.FROG to 1.26f, Critter.LION to 1.40f, Critter.CHICK to 1.17f,
     Critter.DUCK to 1.24f, Critter.PIG to 1.41f, Critter.HORSE to 2.62f, Critter.SHEEP to 1.74f, Critter.ROOSTER to 3.03f, Critter.OWL to 1.44f, Critter.DONKEY to 3.10f,
     Critter.ELEPHANT to 2.51f, Critter.GOAT to 1.96f, Critter.HEN to 1.92f, Critter.TURKEY to 1.69f, Critter.MONKEY to 2.71f)
-  fun talkSecs(k: Critter): Float = CLIP_SECS[k] ?: 1.3f
+  fun talkSecs(k: Critter, variant: Int = 0): Float = (if (variant % 2 == 1) VARIANT_SECS[k] else null) ?: CLIP_SECS[k] ?: 1.3f
+  /** A second real call from the same recording (+ the same name), played on a quick second tap. Only where the recording had a clear one. */
+  internal val VARIANTS = mapOf(Critter.SHEEP to "animal_sheep_2", Critter.GOAT to "animal_goat_2", Critter.ELEPHANT to "animal_elephant_2", Critter.MONKEY to "animal_monkey_2")
+  internal val VARIANT_SECS = mapOf(Critter.SHEEP to 2.06f, Critter.GOAT to 2.52f, Critter.ELEPHANT to 2.51f, Critter.MONKEY to 2.01f)
+  private val ids2 = HashMap<Critter, Int>()
 
   /** Raw resource id for [name], or 0 if this build doesn't include it (public clone without the sounds submodule). */
   @android.annotation.SuppressLint("DiscouragedApi")
   private fun rawId(c: Context, name: String): Int = c.resources.getIdentifier(name, "raw", c.packageName)
 
   /** How many animal clips this build uses: 18 with the sounds submodule, the 11 public ones without. */
-  internal fun available(c: Context): Int = clipName.values.count { rawId(c, it) != 0 }
+  internal fun available(c: Context): Int = (clipName.values + VARIANTS.values).count { rawId(c, it) != 0 }
 
   fun init(c: Context) {
     if (pool != null) return
@@ -39,20 +43,22 @@ object AnimalSounds {
       .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     p.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(ready) { ready += id } }
     clipName.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids[k] = p.load(c, r, 1) } }
+    VARIANTS.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids2[k] = p.load(c, r, 1) } }
     pool = p
   }
   /** False between onPause and onResume: no clip starts (a delayed one is dropped) and playing ones are paused. */
   @Volatile var foreground = true; private set
   fun pause() { foreground = false; main.removeCallbacksAndMessages(null); pool?.autoPause() }
   fun resume() { foreground = true; pool?.autoResume() }
-  fun release() { pool?.release(); pool = null; ids.clear(); synchronized(ready) { ready.clear() } }
+  fun release() { pool?.release(); pool = null; ids.clear(); ids2.clear(); synchronized(ready) { ready.clear() } }
 
-  fun play(k: Critter, gain: Float = 1f, delayMs: Long = 0) {
+  /** [variant] odd = the second call where there is one ([VARIANTS]), else the usual clip. */
+  fun play(k: Critter, gain: Float = 1f, delayMs: Long = 0, variant: Int = 0) {
     if (!foreground) return
-    if (delayMs > 0) { main.postDelayed({ play(k, gain) }, delayMs); return }
+    if (delayMs > 0) { main.postDelayed({ play(k, gain, 0, variant) }, delayMs); return }
     val vol = (Audio.volume * gain).coerceIn(0f, 1f); if (vol <= 0f) return
     val now = System.currentTimeMillis(); if (now - lastPlay < 350) return; lastPlay = now
-    val p = pool; val id = ids[k]
+    val p = pool; val id = (if (variant % 2 == 1) ids2[k] else null) ?: ids[k]
     BgMusic.duck()
     if (p != null && id != null && synchronized(ready) { id in ready }) p.play(id, vol, vol, 1, 0, 1f)
     else Audio.play(Sfx.animal.getValue(k), 0.7f * gain)

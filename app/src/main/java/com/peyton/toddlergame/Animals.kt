@@ -133,40 +133,85 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
   }
 }
 
-internal class Friend(val k: Critter) { var hit = -10f; var talkUntil = -10f; var nextBlink = 1f + Random.nextFloat() * 3f; var blinkAt = -10f }
+internal class Friend(val k: Critter) { var hit = -10f; var talkUntil = -10f; var nextBlink = 1f + Random.nextFloat() * 3f; var blinkAt = -10f
+  var nextWiggle = 3f + Random.nextFloat() * 5f; var wiggleAt = -10f; var variant = 0 }
 
+/** Three habitats of six big tiles: the old favourites first. Every animal is on exactly one page. */
+internal enum class Habitat(val animals: List<Critter>, val sky: Color, val ground: Color) {
+  HOME(listOf(Critter.DOG, Critter.CAT, Critter.COW, Critter.PIG, Critter.DUCK, Critter.CHICK), Color(0xFFC4E8FF), Color(0xFFB4E3A0)),
+  FARM(listOf(Critter.HORSE, Critter.SHEEP, Critter.GOAT, Critter.DONKEY, Critter.ROOSTER, Critter.HEN), Color(0xFFFFE7C2), Color(0xFFD9C27A)),
+  WILD(listOf(Critter.LION, Critter.ELEPHANT, Critter.MONKEY, Critter.FROG, Critter.OWL, Critter.TURKEY), Color(0xFFCFF5E0), Color(0xFF6FC27A))
+}
+
+/** Animals soundboard: one habitat of 6 big tiles at a time. Big arrow buttons at the sides (or a swipe) go to the next habitat, round
+ *  and round. A tap plays the animal's clip (sound + name); tapping it again soon plays its second call where it has one. */
 internal class AnimalsModel {
+  companion object { const val SECOND_TAP = 3f; const val SWIPE = 0.12f; const val ARROW = 0.12f; const val SLIDE = 0.35f }
   val friends = Critter.entries.map { Friend(it) }
   val parts = Particles()
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f
-  val touches = HashMap<Long, Offset>()
-  fun rects() = Layout.grid(friends.size, w, h, min(w, h) * 0.04f, square = true, tidy = true)
+  var page = 0; private set
+  /** When the last page change happened and from which side (for the slide-in). */
+  var pageAt = -10f; private set
+  var pageDir = 0; private set
+  val touches = HashMap<Long, Offset>(); private val downAt = HashMap<Long, Offset>()
+  fun habitat() = Habitat.entries[page]
+  fun pageFriends() = habitat().animals.map { k -> friends.first { it.k == k } }
+  fun arrowW() = w * ARROW
+  /** The left/right arrow buttons (centres + radius). */
+  fun arrows(): Pair<Offset, Offset> = Offset(arrowW() * 0.5f, h * 0.55f) to Offset(w - arrowW() * 0.5f, h * 0.55f)
+  fun arrowR() = min(max(arrowW() * 0.4f, min(w, h) * 0.07f), arrowW() * 0.48f)
+  fun rects() = Layout.grid(6, w - arrowW() * 2, h, min(w, h) * 0.05f, square = true, tidy = true).map { it.translate(Offset(arrowW(), 0f)) }
+  fun turn(dir: Int) { page = (page + dir).mod(Habitat.entries.size); pageAt = t; pageDir = dir; Audio.play(Sfx.whoosh, 0.35f); Fx.tap() }
+  fun down(id: Long, p: Offset) { touches[id] = p; downAt[id] = p; tap(p) }
+  fun move(id: Long, p: Offset) { touches[id] = p; lastTouch = t }
+  /** A finger that travelled far sideways is a swipe: the page follows it. */
+  fun up(id: Long) {
+    val b = touches.remove(id); val a = downAt.remove(id); if (a == null || b == null) return
+    val dx = b.x - a.x; val dy = b.y - a.y
+    if (abs(dx) > w * SWIPE && abs(dx) > abs(dy) * 1.5f) turn(if (dx < 0) 1 else -1)
+  }
   fun tap(p: Offset) {
+    if (!p.x.isFinite() || !p.y.isFinite()) return
     lastTouch = t
-    val i = rects().indexOfFirst { it.contains(p) }
+    val (l, r) = arrows(); val ar = arrowR() * 1.3f
+    if ((p - l).getDistance() < ar) { turn(-1); return }
+    if ((p - r).getDistance() < ar) { turn(1); return }
+    val rs = rects(); val i = rs.indexOfFirst { it.contains(p) }
     if (i < 0) { parts.burst(p.x, p.y, 6, kind = 1, speed = 300f, size = 12f); return }
-    val f = friends[i]; val r = rects()[i]
-    if (t - f.hit > 0.25f) { AnimalSounds.play(f.k); Fx.tap(); f.talkUntil = t + AnimalSounds.talkSecs(f.k) }
+    val f = pageFriends()[i]; val rc = rs[i]
+    if (t - f.hit > 0.25f) {
+      f.variant = if (t - f.hit < SECOND_TAP && f.k in AnimalSounds.VARIANTS) f.variant + 1 else 0
+      AnimalSounds.play(f.k, variant = f.variant); Fx.tap(); f.talkUntil = t + AnimalSounds.talkSecs(f.k, f.variant)
+    }
     f.hit = t
-    parts.burst(r.center.x, r.center.y - r.height * 0.2f, 18, kind = if (i % 2 == 0) 2 else 1, speed = 900f, size = r.width * 0.04f)
+    parts.burst(rc.center.x, rc.center.y - rc.height * 0.2f, 18, kind = if (i % 2 == 0) 2 else 1, speed = 900f, size = rc.width * 0.04f)
+  }
+  /** Idle life: blinks and a little head-tilt now and then, at random times per animal. */
+  fun step(dt: Float) {
+    for (f in friends) { if (t > f.nextBlink) { f.blinkAt = t; f.nextBlink = t + 2f + Random.nextFloat() * 4f }
+      if (t > f.nextWiggle) { f.wiggleAt = t; f.nextWiggle = t + 4f + Random.nextFloat() * 6f } }
+    parts.step(dt)
   }
 }
 
 @Composable
 fun AnimalsScreen() {
   val m = remember { AnimalsModel() }
-  val time = rememberTicker { dt, t -> m.t = t; m.parts.step(dt) }
-  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { id, p -> m.touches[id] = p; m.tap(p) }, onMove = { id, p -> m.touches[id] = p; m.lastTouch = m.t }, onUp = { m.touches.remove(it) })) {
+  val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
+  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height
-    meshBg(Color(0xFFC4E8FF), Color(0xFFE6F8DA), listOf(Pal.blush to Offset(0.1f, 0.2f), Color(0xFFFFF3C4) to Offset(0.9f, 0.05f)), t)
+    val hab = m.habitat()
+    meshBg(hab.sky, hab.ground.lighten(0.45f), listOf(Pal.blush to Offset(0.1f, 0.2f), Color(0xFFFFF3C4) to Offset(0.9f, 0.05f)), t)
     for (i in 0 until 3) softCloud(Offset(((t * 12f + i * size.width / 2.3f) % (size.width * 1.5f)) - size.width * 0.25f, size.height * (0.06f + 0.05f * i)), size.minDimension * 0.06f, 0.7f)
-    hills(Color(0xFFC6EBB8), size.height * 0.62f, size.height * 0.06f, 0f)
-    drawRect(Brush.verticalGradient(listOf(Color(0xFFB4E3A0), Color(0xFF94D486)), size.height * 0.62f, size.height), Offset(0f, size.height * 0.62f), Size(size.width, size.height * 0.38f))
+    hills(hab.ground.lighten(0.25f), size.height * 0.62f, size.height * 0.06f, 0f)
+    drawRect(Brush.verticalGradient(listOf(hab.ground, hab.ground.darken(0.1f)), size.height * 0.62f, size.height), Offset(0f, size.height * 0.62f), Size(size.width, size.height * 0.38f))
     val finger = m.touches.values.lastOrNull()
-    val rects = m.rects(); val idle = t - m.lastTouch > 7f; val attract = ((t / 2.5f).toInt()) % m.friends.size
-    m.friends.forEachIndexed { i, f ->
-      val rc = rects[i]; val r = rc.width * 0.34f; var c = Offset(rc.center.x, rc.center.y + rc.height * 0.04f)
-      if (t > f.nextBlink) { f.blinkAt = t; f.nextBlink = t + 2f + Random.nextFloat() * 4f }
+    val rects = m.rects(); val idle = t - m.lastTouch > 7f; val page = m.pageFriends(); val attract = ((t / 2.5f).toInt()) % page.size
+    // a new page slides in from the side it was asked for
+    val slide = ((t - m.pageAt) / AnimalsModel.SLIDE).coerceIn(0f, 1f); val shift = (1 - slide) * (1 - slide) * size.width * 0.4f * m.pageDir
+    page.forEachIndexed { i, f ->
+      val rc = rects[i]; val r = rc.width * 0.34f; var c = Offset(rc.center.x + shift, rc.center.y + rc.height * 0.04f)
       val bt = t - f.blinkAt; val blink = if (bt < 0.18f) sin(bt / 0.18f * PI.toFloat()) else 0f
       val since = t - f.hit; val react = (1 - since / 0.9f).coerceIn(0f, 1f)
       // bouncy tap: a damped spring hop with a squash on every landing, then a soft idle breathing
@@ -174,19 +219,32 @@ fun AnimalsScreen() {
       val talking = t < f.talkUntil && since < 4f; val syl = abs(sin(since * 11f))   // the animal "talks" for as long as its clip plays
       val sq = if (since < 1.2f) 0.2f * exp(-since * 5f) * sin(since * 26f) + (if (talking) 0.035f * syl else 0f) else if (talking) 0.035f * syl else 0.025f * sin(t * 2.2f + i)
       val mouthOpen = if (talking) (0.15f + 0.85f * syl) else if (since < 0.8f) react else 0f
-      val wig = if (idle && i == attract) 8f * sin(t * 14f) else 0f
+      val wt = t - f.wiggleAt; val tilt = if (wt < 0.7f) 9f * sin(wt * 18f) * (1 - wt / 0.7f) else 0f   // idle head tilt / ear wiggle
+      val wig = (if (idle && i == attract) 8f * sin(t * 14f) else 0f) + tilt
       val target = finger ?: Offset(c.x + cos(t * 0.6f + i) * r * 3, c.y + sin(t * 0.8f + i * 2) * r * 2)
       val d = target - c; val len = max(d.getDistance(), r)
       softShadow(Rect(c.x - r * 0.75f * (1 + hop / r * 0.3f), c.y + r * 0.98f, c.x + r * 0.75f * (1 + hop / r * 0.3f), c.y + r * 1.22f), r * 0.2f, r * 0.12f, Pal.shadow.copy(alpha = 0.2f))
       c += Offset(0f, hop)
-      if (react > 0f) { val gc = Pal.vivid[i % Pal.vivid.size]
+      if (react > 0f) { val gc = Pal.vivid[(Habitat.entries.indexOf(m.habitat()) * 6 + i) % Pal.vivid.size]
         drawCircle(Brush.radialGradient(listOf(gc.copy(alpha = 0.45f * react), Color.Transparent), c, r * 1.6f), r * 1.6f, c)
         val ring = (since / 0.6f).coerceIn(0f, 1f); if (ring < 1f) drawCircle(gc.copy(alpha = 0.5f * (1 - ring)), r * (1.1f + 0.7f * ring), c, style = Stroke(r * 0.07f * (1 - ring) + 1f)) }
-      rotate(wig, c) { scale(1 + sq, 1 - sq, c) {
+      rotate(wig, Offset(c.x, c.y + r)) { scale(1 + sq, 1 - sq, c) {
         drawCritter(f.k, c, r, Offset(d.x / len, d.y / len), if (since < 0.6f) 0.75f else blink, mouthOpen)
       } }
       if (idle && i == attract) drawHand(c + Offset(r * 0.4f, r * 0.4f), r * 0.35f, abs(sin(t * 3f)))
     }
+    // big round arrows with a peek at the next habitat's first animal; dots show where we are
+    val (la, ra) = m.arrows(); val ar = m.arrowR()
+    for ((dir, c) in listOf(-1 to la, 1 to ra)) {
+      val pulse = 1f + 0.04f * sin(t * 3f + dir)
+      drawCircle(Color.White.copy(alpha = 0.85f), ar * pulse, c); drawCircle(Pal.ink.copy(alpha = 0.08f), ar * pulse, c, style = Stroke(ar * 0.06f))
+      val next = Habitat.entries[(Habitat.entries.indexOf(m.habitat()) + dir).mod(Habitat.entries.size)].animals[0]
+      drawCritter(next, c + Offset(0f, -ar * 0.12f), ar * 0.42f, Offset(-dir * 0.5f, 0f), 0f, 0f)
+      val tip = c + Offset(dir * ar * 0.62f, ar * 0.45f)
+      drawPath(tmpPath().apply { moveTo(tip.x, tip.y); lineTo(tip.x - dir * ar * 0.32f, tip.y - ar * 0.22f); lineTo(tip.x - dir * ar * 0.32f, tip.y + ar * 0.22f); close() }, Pal.coral)
+    }
+    for (i in Habitat.entries.indices) drawCircle(if (i == Habitat.entries.indexOf(m.habitat())) Pal.coral else Color.White.copy(alpha = 0.7f), size.minDimension * 0.012f,
+      Offset(size.width / 2 + (i - 1) * size.minDimension * 0.045f, size.height - size.minDimension * 0.035f))
     m.parts.draw(this)
   }
 }

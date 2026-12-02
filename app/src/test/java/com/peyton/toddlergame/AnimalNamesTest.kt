@@ -83,6 +83,14 @@ class AnimalNamesTest {
     assertFalse("only free licences (no NC, ND or share-alike)", Regex("animal_\\w+\\.ogg.*(CC BY-NC|CC BY-ND|BY-SA)").containsMatchIn(credits))
   }
 
+  @Test fun secondCallsAreRealClipsCreditedAndAboutAsLongAsTheTalk() {
+    val credits = File("../SOUND_CREDITS.md").readText()
+    for ((k, n) in AnimalSounds.VARIANTS) { val f = File(raw, "$n.ogg"); assertTrue("$n exists", f.exists())
+      assertTrue("$n credited", credits.contains("$n.ogg")); assertNotEquals(AnimalSounds.clipName[k], n)
+      val secs = oggSeconds(f)!!; assertEquals("$n talk length", AnimalSounds.VARIANT_SECS.getValue(k).toDouble(), secs, 0.08) }
+    assertFalse("dog and cat stay as they are", AnimalSounds.VARIANTS.keys.any { it == Critter.DOG || it == Critter.CAT })
+  }
+
   @Test fun everyAnimalStillHasASynthFallbackVoice() {
     for (k in Critter.entries) { val s = Sfx.animal.getValue(k); assertTrue("$k fallback", s.size > Sfx.RATE / 5 && s.all { it.isFinite() && kotlin.math.abs(it) <= 1.5f }) }
   }
