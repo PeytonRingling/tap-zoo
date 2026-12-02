@@ -260,13 +260,14 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     if (b.kind == BKind.ANIMAL) { parachutes += Parachute(b.x, b.y, b.critter, t, b.r * 0.5f, Pal.vivid[(colorIdx + 4) % Pal.vivid.size]); if (parachutes.size > MAX_PARACHUTES) parachutes.removeAt(0) }
   }
 
-  /** The pop's puff of air: balloons close by drift a little away from it and wobble (closer = more). Never pops anything. */
+  /** The pop's puff of air: balloons close by drift a little away from it (sideways and up) and wobble (closer = more). Never pops anything. */
   private fun bump(b: Balloon) {
     val m = min(w, h)
     for (o in balloons) { if (!o.live || o === b) continue
       val dx = o.x - b.x; val dy = o.y - b.y; val d = hypot(dx, dy); val range = (b.r + o.r) * BUMP_RANGE / 2f
-      if (d < 0.01f || d > range) continue
-      val k = 1f - d / range; o.vx += dx / d * m * BUMP_SPEED * k; o.vy += dy / d * m * BUMP_SPEED * 0.6f * k; o.bumpAt = t }
+      if (d < 0.01f || d > range || o.y > h - o.r) continue   // (a riser still coming up from below is left alone)
+      // sideways and up only: a push down could sink a balloon off the bottom
+      val k = 1f - d / range; o.vx += dx / d * m * BUMP_SPEED * k; o.vy += min(0f, dy / d) * m * BUMP_SPEED * 0.6f * k; o.bumpAt = t }
   }
 
   /** Three small balloons fan out of a popped BIG one; the oldest plain balloon drifts off so the sky stays as calm as before. */
