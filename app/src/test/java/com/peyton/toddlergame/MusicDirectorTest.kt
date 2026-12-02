@@ -22,17 +22,21 @@ class MusicDirectorTest {
     assertEquals("music_bubbles", pick(Mode.WASH, files = shipped + "music_bubbles")?.name)
     assertEquals("Pond plays the gentle Balloons track", "music_balloons", pick(Mode.POND)?.name)
     assertEquals("music_bubbles", pick(Mode.POND, files = setOf("music_bubbles"))?.name)
-    val silent = Mode.entries - setOf(Mode.BALLOONS, Mode.BUBBLES, Mode.WASH, Mode.POND, Mode.BEDTIME)
+    assertEquals("Ball pit: the bouncy track, quiet", "music_bubbles", pick(Mode.BALLPIT, files = shipped + "music_bubbles")?.name)
+    assertEquals("music_balloons", pick(Mode.BALLPIT)?.name)
+    val silent = Mode.entries - setOf(Mode.BALLOONS, Mode.BUBBLES, Mode.WASH, Mode.POND, Mode.BALLPIT, Mode.BEDTIME)
     silent.forEach { assertNull("$it", pick(it)) }
   }
+
+  private fun screenOf(sl: MusicSlot): Mode? = if (sl == MusicSlot.MENU) null else Mode.entries.single { MusicDirector.slotFor(it) == sl }
 
   @Test fun switchesOffSilenceOnlyTheirSlot() {
     for (off in MusicSlot.entries) {
       val on = all - off
-      val screen = when (off) { MusicSlot.MENU -> null; MusicSlot.BALLOONS -> Mode.BALLOONS; MusicSlot.BUBBLES -> Mode.BUBBLES; MusicSlot.WASH -> Mode.WASH; MusicSlot.POND -> Mode.POND }
+      val screen = screenOf(off)
       assertNull("$off", pick(screen, on))
       (MusicSlot.entries - off).forEach { other ->
-        val s = when (other) { MusicSlot.MENU -> null; MusicSlot.BALLOONS -> Mode.BALLOONS; MusicSlot.BUBBLES -> Mode.BUBBLES; MusicSlot.WASH -> Mode.WASH; MusicSlot.POND -> Mode.POND }
+        val s = screenOf(other)
         assertTrue("$other with $off off", pick(s, on) != null)
       }
     }
@@ -62,15 +66,18 @@ class MusicDirectorTest {
     assertEquals(all, MusicDirector.migrate(null, true, true))
     assertEquals(all - MusicSlot.MENU, MusicDirector.migrate(null, false, true))
     assertEquals(all - MusicSlot.BALLOONS, MusicDirector.migrate(null, true, false))
-    assertEquals(setOf(MusicSlot.BUBBLES, MusicSlot.WASH, MusicSlot.POND), MusicDirector.migrate(null, false, false))
+    assertEquals(setOf(MusicSlot.BUBBLES, MusicSlot.WASH, MusicSlot.POND, MusicSlot.BALLPIT), MusicDirector.migrate(null, false, false))
     // Once the new set is saved it wins, even over old keys; junk names are ignored; empty means all off (for slots it knew).
     // Saved by v10/v11 (no "known" list): Wash and Pond didn't exist yet, so they start on.
-    assertEquals(setOf(MusicSlot.MENU, MusicSlot.WASH, MusicSlot.POND), MusicDirector.migrate(setOf("MENU", "NOPE"), false, false))
-    assertEquals(setOf(MusicSlot.WASH, MusicSlot.POND), MusicDirector.migrate(emptySet(), true, true))
+    assertEquals(setOf(MusicSlot.MENU, MusicSlot.WASH, MusicSlot.POND, MusicSlot.BALLPIT), MusicDirector.migrate(setOf("MENU", "NOPE"), false, false))
+    assertEquals(setOf(MusicSlot.WASH, MusicSlot.POND, MusicSlot.BALLPIT), MusicDirector.migrate(emptySet(), true, true))
     // Saved by v12 (knew Wash, not Pond): Wash stays as the parent left it, Pond starts on.
     val v12 = setOf("MENU", "BALLOONS", "BUBBLES", "WASH")
-    assertEquals(setOf(MusicSlot.MENU, MusicSlot.POND), MusicDirector.migrate(setOf("MENU"), null, null, v12))
-    assertEquals(setOf(MusicSlot.POND), MusicDirector.migrate(emptySet(), null, null, v12))
+    assertEquals(setOf(MusicSlot.MENU, MusicSlot.POND, MusicSlot.BALLPIT), MusicDirector.migrate(setOf("MENU"), null, null, v12))
+    assertEquals(setOf(MusicSlot.POND, MusicSlot.BALLPIT), MusicDirector.migrate(emptySet(), null, null, v12))
+    // Saved by v13.4 (knew Pond, not Ball pit): Pond left off stays off, Ball pit's music starts on.
+    val v134 = setOf("MENU", "BALLOONS", "BUBBLES", "WASH", "POND")
+    assertEquals(setOf(MusicSlot.MENU, MusicSlot.BALLPIT), MusicDirector.migrate(setOf("MENU"), null, null, v134))
     // Saved by this version: a parent who switched Wash off keeps it off.
     val now = MusicSlot.entries.map { it.name }.toSet()
     assertEquals(setOf(MusicSlot.MENU), MusicDirector.migrate(setOf("MENU"), null, null, now))

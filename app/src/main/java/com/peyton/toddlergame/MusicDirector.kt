@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Where background music can be switched on/off by a parent. Bedtime's lullaby isn't here: it's part of that mode. */
-enum class MusicSlot(val label: String) { MENU("Menu"), BALLOONS("Balloons"), BUBBLES("Bubbles"), WASH("Wash"), POND("Pond") }
+enum class MusicSlot(val label: String) { MENU("Menu"), BALLOONS("Balloons"), BUBBLES("Bubbles"), WASH("Wash"), POND("Pond"), BALLPIT("Ball pit") }
 
 /** A background track: resource names in preference order (first one packaged wins), loudness, and how far it ducks under SFX. */
 internal data class Track(val names: List<String>, val level: Float, val duckDepth: Float)
@@ -24,6 +24,8 @@ internal object MusicDirector {
     MusicSlot.WASH to Track(listOf("music_bubbles", "music_balloons"), 0.38f, 0.75f),
     // Splash pond: the gentle Monkeys Spinning Monkeys, quiet, so the plops and quacks stay on top.
     MusicSlot.POND to Track(listOf("music_balloons", "music_bubbles"), 0.32f, 0.7f),
+    // Ball pit: the bouncy Beachfront Celebration, quiet under the boings.
+    MusicSlot.BALLPIT to Track(listOf("music_bubbles", "music_balloons"), 0.3f, 0.75f),
   )
   val LULLABY = Track(listOf("music_lullaby"), 0.55f, 0.35f)
   private val V10_SLOTS = setOf("MENU", "BALLOONS", "BUBBLES")
@@ -34,6 +36,7 @@ internal object MusicDirector {
     Mode.BUBBLES -> MusicSlot.BUBBLES
     Mode.WASH -> MusicSlot.WASH
     Mode.POND -> MusicSlot.POND
+    Mode.BALLPIT -> MusicSlot.BALLPIT
     else -> null
   }
 

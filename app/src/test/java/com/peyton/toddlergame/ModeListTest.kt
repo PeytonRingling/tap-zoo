@@ -12,13 +12,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** The menu after the round-2 cuts: 8 kept tiles plus the new ones, Bedtime only from Parent settings, and old saved settings never break it. */
+/** The v13.5 modes, newest last: they go after the old default order (Favorites first moves them up once played). */
+internal val V13_5_NEW = listOf(Mode.BALLPIT)
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ModeListTest {
   private val c = ApplicationProvider.getApplicationContext<Context>()
 
   @Test fun tilesAndBedtimeIsNotOne() {
-    assertEquals(listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND), Mode.TILES)
+    assertEquals(listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW, Mode.TILES)
     assertFalse(Mode.BEDTIME in Mode.TILES)
     assertEquals(Mode.TILES + Mode.BEDTIME, Mode.entries)
   }
@@ -26,17 +29,18 @@ class ModeListTest {
   /** Cars & trains (v13.4) is gone: a saved menu that had it, or a start name for it, just loses it. */
   @Test fun carsAndTrainsIsGoneAndSavedSettingsDropIt() {
     assertTrue(Mode.entries.none { it.name == "VEHICLES" })
-    assertEquals("only the 11 tiles are left", 11, Mode.TILES.size)
+    assertEquals("only the 11 old tiles + the v13.5 ones", 11 + V13_5_NEW.size, Mode.TILES.size)
     val v13 = setOf("BALLOONS", "ANIMALS", "AQUARIUM", "BUBBLES", "VEHICLES", "DRUMS", "PEEKABOO", "PAINT", "FIREWORKS", "FEED", "WASH", "POND")
-    assertEquals("a v13 menu with every tile keeps the other 11", Mode.TILES.toSet(), enabledFrom(v13, v13))
-    assertEquals(setOf(Mode.PAINT, Mode.BALLOONS), enabledFrom(setOf("VEHICLES", "PAINT", "BALLOONS"), v13))
+    assertEquals("a v13 menu with every tile keeps the other 11 and shows the new ones", Mode.TILES.toSet(), enabledFrom(v13, v13))
+    assertEquals("a parent's v13.4 custom menu keeps its choice, and the new v13.5 modes start on", setOf(Mode.PAINT) + V13_5_NEW, enabledFrom(setOf("PAINT"), v13 - "VEHICLES"))
+    assertEquals(setOf(Mode.PAINT, Mode.BALLOONS) + V13_5_NEW, enabledFrom(setOf("VEHICLES", "PAINT", "BALLOONS"), v13))
     assertEquals("only the dropped tile saved: everything shows", Mode.TILES.toSet(), enabledFrom(setOf("VEHICLES"), v13))
     assertNull("a saved/starting screen name for it opens the menu", runCatching { Mode.valueOf("VEHICLES") }.getOrNull())
     assertTrue("no vehicle honks or sounds left", Sfx::class.java.declaredMethods.none { it.name.contains("honks") })
   }
 
   @Test fun savedTilesKeepTheOnesThatStillExist() {
-    assertEquals("Pond is new since that set was saved, so it's on", setOf(Mode.BUBBLES, Mode.PAINT, Mode.POND),
+    assertEquals("Pond (and the v13.5 modes) are new since that set was saved, so they're on", setOf(Mode.BUBBLES, Mode.PAINT, Mode.POND) + V13_5_NEW,
       enabledFrom(setOf("BUBBLES", "GARDEN", "PAINT", "SKY", "MUSIC", "STICKERS")))
     val now = Mode.TILES.map { it.name }.toSet()
     assertEquals("saved by v13: a parent who hid Pond keeps it hidden", setOf(Mode.BUBBLES, Mode.PAINT), enabledFrom(setOf("BUBBLES", "PAINT"), now))
@@ -55,7 +59,7 @@ class ModeListTest {
     val sp = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
     sp.edit().clear().putStringSet("modes", setOf("BALLOONS", "GARDEN", "MUSIC", "SKY", "BEDTIME", "STICKERS")).putBoolean("bsym", false).commit()
     Prefs.init(c)
-    assertEquals("old tiles kept, Stickers dropped, new Pond tile on", setOf(Mode.BALLOONS, Mode.POND), Prefs.enabled)
+    assertEquals("old tiles kept, Stickers dropped, new Pond (and v13.5) tiles on", setOf(Mode.BALLOONS, Mode.POND) + V13_5_NEW, Prefs.enabled)
     Prefs.enabled = setOf(Mode.BALLOONS, Mode.PAINT)
     assertEquals(setOf("BALLOONS", "PAINT"), sp.getStringSet("modes", null))
     assertEquals("after saving, Pond stays hidden", setOf(Mode.BALLOONS, Mode.PAINT), Prefs.enabled)

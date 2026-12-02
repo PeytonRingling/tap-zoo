@@ -34,7 +34,7 @@ val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9,
 /** Every screen a child can be in. [tile] = shown on the menu; Bedtime is started by a parent from Parent settings instead. */
 enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
-  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BEDTIME(tile = false);
+  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, BEDTIME(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
 }
 
@@ -64,6 +64,8 @@ object Prefs {
   var bedtimeMinutes: Int get() = sp?.getInt("bedmin", 15) ?: 15; set(v) { sp?.edit()?.putInt("bedmin", v)?.apply() }
   var kidLock: Boolean get() = sp?.getBoolean("klock", true) ?: true; set(v) { sp?.edit()?.putBoolean("klock", v)?.apply() }
   /** Balloons: a gentle stream keeps 5-7 on screen (default) vs classic "only what you make, they stay until popped". */
+  /** Ball pit: gravity follows the phone's tilt (default) vs always straight down. */
+  var ballTilt: Boolean get() = sp?.getBoolean("btilt", true) ?: true; set(v) { sp?.edit()?.putBoolean("btilt", v)?.apply() }
   var balloonStream: Boolean get() = sp?.getBoolean("bstream", true) ?: true; set(v) { sp?.edit()?.putBoolean("bstream", v)?.apply() }
   /** Times each mode was opened from the menu ("BALLOONS=12,..."), see [Favorites]. Local only; bad or missing data reads as empty. */
   var playCounts: Map<Mode, Int>
