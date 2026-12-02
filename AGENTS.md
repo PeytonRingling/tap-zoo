@@ -81,9 +81,10 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   family. Caps: 48 ripples, 2 fish, 300 particles. Music: the `POND` slot (Monkeys Spinning Monkeys, quiet), on after update.
 * Ball pit tilt (BallPitTest): in-plane tilt under `DEAD_ZONE` (~10°) is "flat": no pull; above it the pull ramps smoothly to full.
   Flat adds `FLAT_FRICTION` and stops balls under `REST_SPEED`, so a phone on a table keeps the pile still. Held up, tilt rolls as before.
-* Block tower (`BlocksModel`, BlocksTest, v13.6): a tap drops a block on the middle tower (lands < 0.6 s, xylophone note climbs);
-  taps during a fall queue (max 2). Full tower (`height()`, max 8, fewer on short screens) or a tap on a 3+ tower tumbles it (giggle +
-  the top friend's call), the floor clears after `CLEAR_AFTER` s. No music slot. No fail state.
+* Block tower (`BlocksModel`, BlocksTest, v13.7): a tap on empty space drops a block on the middle tower (lands < 0.6 s, xylophone
+  note climbs); taps during a fall queue (max 2). Full tower (`height()`, max 8, fewer on short screens) or a tap or sideways swipe
+  on a 2+ tower tumbles it (giggle + the top friend's call). Blocks stay on the floor to drag, fling and restack; at `MAX_BLOCKS`
+  (12) the oldest loose block fades. No music slot. No fail state.
 * Menu layout (`MenuModel.rects`, MenuLayoutTest): 15 tiles (v13.6) must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
   clear of the parent gear corner.
 * Audio: one output thread at a time (generation counter in `Audio`); the `Mixer` fades a stolen voice over 5 ms instead of cutting it.
