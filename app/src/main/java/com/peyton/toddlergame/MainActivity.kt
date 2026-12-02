@@ -114,6 +114,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.BALLPIT -> BallPitScreen()
         Mode.FLAP -> LiftFlapScreen()
         Mode.PIANO -> PianoScreen()
+        Mode.BLOCKS -> BlocksScreen()
       }
     }
     if (screen != null && screen != Mode.BEDTIME) ParadeOverlay()

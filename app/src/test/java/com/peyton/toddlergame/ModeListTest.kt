@@ -13,7 +13,8 @@ import org.robolectric.annotation.Config
 
 /** The menu after the round-2 cuts: 8 kept tiles plus the new ones, Bedtime only from Parent settings, and old saved settings never break it. */
 /** The v13.5 modes, newest last: they go after the old default order (Favorites first moves them up once played). */
-internal val V13_5_NEW = listOf(Mode.BALLPIT, Mode.FLAP, Mode.PIANO)
+/** Tiles added since v13.4 (v13.5: ball pit, flap, piano; v13.6: block tower): all start on after an update. */
+internal val V13_5_NEW = listOf(Mode.BALLPIT, Mode.FLAP, Mode.PIANO, Mode.BLOCKS)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
