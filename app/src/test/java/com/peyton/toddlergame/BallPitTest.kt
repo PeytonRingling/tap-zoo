@@ -71,8 +71,39 @@ class BallPitTest {
     repeat(30) { m.tilt(9.81f, 0f) }   // phone on its side: "down" is the right edge
     m.run(6f); assertTrue("rolled right", m.balls.all { it.x > W * 0.6f })
     m.tiltOff(); m.run(6f); assertTrue("back down", m.balls.all { it.y > H * 0.4f })
-    repeat(30) { m.tilt(0f, 0f) }; m.run(2f); assertTrue("flat on a table: they just roll gently", m.onScreen())
+    repeat(30) { m.tilt(0f, 0f) }; m.run(2f); assertTrue("flat on a table: they stay on screen", m.onScreen())
     m.tilt(Float.NaN, 1f); m.tilt(Float.POSITIVE_INFINITY, 0f); m.tilt(1e9f, -1e9f); m.run(1f); assertTrue(m.balls.all { it.x.isFinite() && it.y.isFinite() })
+  }
+
+  private fun BallPitModel.still(secs: Float, each: () -> Unit = {}): Float { val start = balls.map { it.x to it.y }; run(secs, each)
+    return balls.zip(start).maxOf { (b, p) -> hypot(b.x - p.first, b.y - p.second) } }
+
+  @Test fun lyingFlatTheBallsSettleAndStayPutEvenWithSensorBiasAndJitter() {
+    val (m, s) = model(); m.run(4f)
+    val rnd = Random(3)
+    // a phone on a table: a small bias (0.6 m/s², about 3.5°) plus hand/table jitter
+    val flat = { m.tilt(0.6f + (rnd.nextFloat() - 0.5f) * 0.8f, -0.4f + (rnd.nextFloat() - 0.5f) * 0.8f) }
+    repeat(30) { flat() }; assertEquals("inside the dead zone: no pull", 0f, hypot(m.gx, m.gy), 1e-6f)
+    m.balls.forEach { it.vx = m.m() * 2f; it.vy = -m.m() * 1.5f }   // set them rolling
+    m.run(2f, flat)
+    assertTrue("rolling stops within 2 s", m.balls.all { it.vx == 0f && it.vy == 0f })
+    s.clear(); val moved = m.still(5f, flat)
+    assertTrue("then nothing drifts: moved $moved px in 5 s", moved < 1f); assertTrue("and it's quiet", s.plays.isEmpty())
+    // a tap still works on a flat phone: the ball hops and slides to a stop
+    val b = m.balls.first { it.critter == null }; val p0 = b.x to b.y; m.down(1L, Offset(b.x, b.y)); m.up(1L)
+    m.run(3f, flat); assertTrue("it moved", hypot(b.x - p0.first, b.y - p0.second) > m.m() * 0.05f); assertTrue("and stopped", b.vx == 0f && b.vy == 0f)
+  }
+
+  @Test fun heldUpTiltStillRollsAndTheDeadZoneHasNoJump() {
+    val (m, _) = model(); m.run(4f)
+    repeat(40) { m.tilt(9.81f * 0.866f, 9.81f * 0.5f) }   // held up and tipped well over to the right
+    assertTrue("held up: strong pull (${hypot(m.gx, m.gy)})", hypot(m.gx, m.gy) > 0.9f); assertTrue(m.gx > 0.8f)
+    m.run(6f); assertTrue("rolled right", m.balls.count { it.x > W * 0.5f } >= m.balls.size - 1)
+    // gentle tilt just past the dead zone: a gentle, continuous pull (no step at the edge)
+    val (n, _) = model(); n.run(1f)
+    val pulls = listOf(0.15f, 0.18f, 0.2f, 0.25f, 0.4f).map { f -> repeat(60) { n.tilt(9.81f * f, 0f) }; n.gx }
+    assertEquals(0f, pulls[0], 1e-6f); assertTrue("ramps up: $pulls", pulls.zipWithNext().all { (a, b) -> b > a && b - a < 0.2f })
+    n.tiltOff(); assertEquals(0f, n.gx, 0f); assertEquals(1f, n.gy, 0f); assertEquals(0f, n.flatness(), 0f)
   }
 
   @Test fun tiltAxesFollowTheScreenRotation() {
