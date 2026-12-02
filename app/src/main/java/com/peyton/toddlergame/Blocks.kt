@@ -29,7 +29,7 @@ internal class Block(var x: Float, var y: Float, val color: Color, val symbol: I
 internal class BlocksModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default) {
   companion object {
     const val SIZE = 0.13f; const val MAX_HEIGHT = 8; const val KNOCK_MIN = 3
-    const val FALL_G = 9f; const val CLEAR_AFTER = 2.6f; const val CLATTER_GAP = 0.09f; const val IDLE_HINT = 6f
+    const val FALL_G = 40f; const val CLEAR_AFTER = 2.6f; const val CLATTER_GAP = 0.09f; const val IDLE_HINT = 6f
   }
   val tower = ArrayList<Block>(MAX_HEIGHT); val loose = ArrayList<Block>(MAX_HEIGHT)
   val parts = Particles(220)

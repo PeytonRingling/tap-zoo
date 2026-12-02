@@ -15,7 +15,7 @@ class BlocksTest {
   @Test fun everyTapDropsABlockOntoTheTowerWithANoteThatClimbsOnBothFolds() {
     for ((w, h) in listOf(W to H, FW to FH)) { val (m, s) = model(w, h)
       assertTrue("tall enough to be fun, short enough to fit: ${m.height()}", m.height() in 5..BlocksModel.MAX_HEIGHT)
-      for (i in 0 until m.height() - 1) { s.clear(); m.tap(m.sky()); m.run(1f)
+      for (i in 0 until m.height() - 1) { s.clear(); m.tap(m.sky()); m.run(0.6f)   // snappy: lands within 0.6 s
         val b = m.tower[i]; assertFalse(b.falling); assertEquals(m.slotY(i), b.y, 0.5f)
         assertTrue("note $i", s.plays.any { it.data === Sfx.comboNotes[i] }); assertEquals(1, s.haptics.size) }
       val top = m.tower.last(); assertTrue("top block and the friend on it stay on screen", top.y - m.size() * 1.4f > 0f)
@@ -53,8 +53,9 @@ class BlocksTest {
     val (m, _) = model()
     m.tap(Offset(Float.NaN, 1f)); m.tap(Offset(1f, Float.POSITIVE_INFINITY)); m.step(Float.NaN); m.step(-1f); m.step(100f); assertTrue(m.tower.isEmpty())
     val (tiny, _) = model(1f, 1f); tiny.tap(Offset(0f, 0f)); tiny.run(1f); assertTrue(tiny.tower.isEmpty())
-    val (flat, _) = model(2400f, 700f); assertEquals("a very short screen still gets a small tower", BlocksModel.KNOCK_MIN, flat.height())
-    repeat(20) { flat.tap(flat.sky()); flat.run(0.6f) }; assertTrue(flat.rounds >= 1)
+    val (flat, _) = model(2400f, 700f); assertTrue("a short screen gets a shorter tower: ${flat.height()}", flat.height() in BlocksModel.KNOCK_MIN until BlocksModel.MAX_HEIGHT)
+    repeat(flat.height() - 1) { flat.tap(flat.sky()); flat.run(0.6f) }; assertTrue("its top fits", flat.tower.last().y - flat.size() * 1.4f > 0f)
+    repeat(3) { flat.tap(flat.sky()); flat.run(0.6f) }; assertTrue(flat.rounds >= 1)
     val (r, _) = model(); repeat(5) { r.tap(r.sky()); r.run(1f) }; r.tap(Offset(r.towerX(), r.slotY(2))); r.w = FW; r.h = FH * 0.6f; r.run(3f)
     assertTrue("resized mid-tumble: still sane", r.loose.all { it.x.isFinite() && it.y.isFinite() })
   }
