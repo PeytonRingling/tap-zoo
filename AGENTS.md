@@ -32,7 +32,9 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   (`Samples`) are 16-bit WAV loaded by name with a synthesized fallback.
 * Balloons is tuned for an 18-month-old: plain round balloons only, 5-7 on screen (hard cap 10), an animal balloon about 1 in 15,
   a soft combo note, an idle wiggle at 5 s that never pops anything, quiet after 90 s. `BalloonModel`
-  constants are pinned in BalloonsTest; the classic "only what you make" behaviour (`Prefs.balloonStream` off) stays pinned in GameModelsTest.
+  constants are pinned in BalloonsTest; v13.6 (BalloonsPolishTest): a tap within `TAP_REACH` radii or on the string under the knot pops
+  (drags don't pop by the string), the pop pitch step never repeats twice in a row, and a pop's puff nudges close neighbours sideways/up
+  (never down, never pops, risers left alone); the classic "only what you make" behaviour (`Prefs.balloonStream` off) stays pinned in GameModelsTest.
 * Modes: `Mode` in Common.kt; `Mode.TILES` are the menu tiles. Bedtime has `tile = false` and is started from Parent settings â€º
   Start bedtime. Saved tile sets go through `enabledFrom`, which drops names from older versions (Garden, Music pads, Night sky were
   removed in round 2; Stickers in v13) and never returns an empty menu (ModeListTest). `modeknown` records which tiles existed
@@ -52,6 +54,9 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   CC0/PD/CC BY recordings + a Piper-spoken name, built by tools/prepare_animals.py (SOUND_CREDITS.md). Every clip is animal + 0.15 s + name,
   and a tap makes the animal bounce, glow (ring in its own colour, wraps) and "talk" for `AnimalSounds.CLIP_SECS`. Critter.entries also feeds
   Peekaboo, Balloons and the parade, so a new critter needs art in `drawCritter`, a clip name, `CLIP_SECS` and an `Sfx.animal` fallback.
+  v13.6: `AnimalsModel` plays through `SoundSink.animalTap` (variant + cut): a tap stops the clip before it instead of being dropped by the
+  350 ms guard (other modes keep the guard). A tap in the gap between tiles goes to the nearest tile (`tileAt`). Sound-wave arcs while talking.
+  Monkey (both calls) and goat_2 are CC0 freesound recordings (v13.6); check any new clip with an audio classifier + spectrogram, not by name.
 * Menu order (`Favorites.kt`, FavoritesTest): per-mode play counts kept on the device (`Prefs.playCounts`); most played first, ties and
   never-played in the default `Mode.TILES` order (Balloons, Animals, Bubbles, Paint first on a fresh install). `MenuOrder` snapshots the order
   when the menu is entered, so tiles never move under a finger. Parent settings: "Favorites first" (default on) and "Reset favorites".
@@ -73,7 +78,12 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   quacks/ribbits (0.35 s gap); tapping a pad bobs it and seats a frog. Drags leave wake ripples every 6% of the short side
   (`Sfx.swish`, 0.18 s gap). Every 5th splash a fish jumps; every 12th (or after 9 s idle) a surprise: big frog leap / duck
   family. Caps: 48 ripples, 2 fish, 300 particles. Music: the `POND` slot (Monkeys Spinning Monkeys, quiet), on after update.
-* Menu layout (`MenuModel.rects`, MenuLayoutTest): 12 tiles must fit phone, phone landscape and both Fold screens, â‰¥ 90 dp each and
+* Ball pit tilt (BallPitTest): in-plane tilt under `DEAD_ZONE` (~10Â°) is "flat": no pull; above it the pull ramps smoothly to full.
+  Flat adds `FLAT_FRICTION` and stops balls under `REST_SPEED`, so a phone on a table keeps the pile still. Held up, tilt rolls as before.
+* Block tower (`BlocksModel`, BlocksTest, v13.6): a tap drops a block on the middle tower (lands < 0.6 s, xylophone note climbs);
+  taps during a fall queue (max 2). Full tower (`height()`, max 8, fewer on short screens) or a tap on a 3+ tower tumbles it (giggle +
+  the top friend's call), the floor clears after `CLEAR_AFTER` s. No music slot. No fail state.
+* Menu layout (`MenuModel.rects`, MenuLayoutTest): 15 tiles (v13.6) must fit phone, phone landscape and both Fold screens, â‰¥ 90 dp each and
   clear of the parent gear corner.
 * Audio: one output thread at a time (generation counter in `Audio`); the `Mixer` fades a stolen voice over 5 ms instead of cutting it.
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.
