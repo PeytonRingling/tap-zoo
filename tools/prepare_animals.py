@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the public-domain / CC animal clips in app/src/main/res/raw (animal_<name>.ogg) from Wikimedia Commons.
 
-  tools/prepare_animals.py [download dir]
+  tools/prepare_animals.py [download dir] [clip names to rebuild, default all]
 
 Each clip = the animal sound + 0.15 s of silence + the spoken name, like the private ElevenLabs clips (animal noise, then "Piggy!").
  * Animal sound: one or more cuts from a recording (start, length in s, gap before in s; gap None = 50 ms crossfade into the
@@ -33,6 +33,11 @@ CLIPS = {
     "hen":      ("Hen announcing shes lain an egg.ogg", [(4.18, 1.27, 0)], "hen"),
     "turkey":   ("Gobbler.ogg", [(0.00, 1.05, 0)], "turkey"),
     "monkey":   ("Pant-hoot call made by a male chimpanzee.ogg", [(5.55, 2.00, 0)], "monkey"),
+    # second variants (v13.5): a different call from the same recording, played on a quick second tap
+    "sheep_2":    ("Sheep bleating.ogg", [(5.62, 1.44, 0)], "sheep"),
+    "goat_2":     ("Herd of goats bleating.ogg", [(13.60, 0.84, 0), (39.28, 0.92, 0.12)], "goat"),
+    "elephant_2": ("Elephant sound effect.wav", [(8.18, 1.80, 0)], "elephant"),
+    "monkey_2":   ("Pant-hoot call made by a male chimpanzee.ogg", [(1.64, 1.30, 0)], "monkey"),
 }
 ANIMAL_RMS_DB = -19.0
 NAME_RMS_DB = -17.5
@@ -81,7 +86,9 @@ def callout(word):
 
 def main():
     d = sys.argv[1] if len(sys.argv) > 1 else "/tmp/tapzoo-animals"; os.makedirs(d, exist_ok=True)
+    only = set(sys.argv[2:])
     for name, (title, pieces, word) in CLIPS.items():
+        if only and name not in only: continue
         animal, gdb = shape(cut(fetch(title, d), pieces))
         y = np.concatenate([animal, np.zeros(int(NAME_GAP * RATE)), callout(word)])
         out = f"{RAW}/animal_{name}.ogg"

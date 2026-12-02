@@ -41,6 +41,12 @@ All 18 animals now say their name after the sound; the 7 private ElevenLabs clip
   **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). It is a chimpanzee (an ape) used for the monkey tile: the hooting and
   screech are what a child knows as a monkey call. Edited: trimmed, filtered, loudness-matched.
   https://commons.wikimedia.org/wiki/File:Pant-hoot_call_made_by_a_male_chimpanzee.ogg
+Second calls (v13.5; a quick second tap on the tile plays these): cut from the same recordings as above, same licence, same edit chain + name.
+- animal_sheep_2.ogg (a longer baa, 1.44 s from 5.62 s; "Sheep!"): "Sheep bleating" by earthcalling (PDSounds), **public domain**.
+- animal_goat_2.ogg (two bleats, 0.84 s from 13.60 s and 0.92 s from 39.28 s; "Goat!"): "Herd of goats bleating" by stephan (PDSounds), **public domain**.
+- animal_elephant_2.ogg (another trumpet, 1.80 s from 8.18 s; "Elephant!"): "Elephant sound effect.wav" by Zagzav12, **CC0 1.0**.
+- animal_monkey_2.ogg (pant-hoots, 1.30 s from 1.64 s; "Monkey!"): "Pant-hoot call made by a male chimpanzee" by Pawel Fedurek et al., **CC BY 4.0**.
+No second call for the other animals: their recordings had no second clean call (or, for dog, cat, cow, frog, lion, chick and duck, they stay as they are).
 Not used: wolf ("Wolf howls", public domain: a noisy pack recording) and bear ("Bear growl", CC BY 3.0: a cub), as neither was convincing enough.
 
 ### Spoken names (tools/name_callouts/*.wav, tools/make_name_callouts.py)

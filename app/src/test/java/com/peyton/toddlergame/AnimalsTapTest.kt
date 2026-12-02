@@ -32,12 +32,17 @@ class AnimalsTapTest {
     rule.setContent { Box(Modifier.fillMaxSize()) { AnimalsScreen() } }
     rule.mainClock.advanceTimeBy(500)
     var tiles = 0
-    rule.onRoot().performTouchInput {
-      val r = Layout.grid(Critter.entries.size, width.toFloat(), height.toFloat(), min(width, height) * 0.04f, square = true, tidy = true)
-      tiles = r.size
-      r.forEach { down(it.center); up() }
+    repeat(Habitat.entries.size) {
+      rule.onRoot().performTouchInput {
+        val m = AnimalsModel(); m.w = width.toFloat(); m.h = height.toFloat()
+        val r = m.rects(); tiles += r.size
+        r.forEach { down(it.center); up() }
+        down(m.arrows().second); up()   // next habitat
+      }
+      rule.mainClock.advanceTimeBy(400)
     }
     assertEquals(Critter.entries.size, tiles)
+    rule.onRoot().performTouchInput { val m = AnimalsModel(); m.w = width.toFloat(); m.h = height.toFloat(); m.rects().forEach { down(it.center); up() } }
     repeat(20) { rule.mainClock.advanceTimeBy(16) }   // draw the hop/glow reaction for all of them
     rule.onRoot().captureRoboImage("build/animals-tapped-${Critter.entries.size}.png")   // force a real draw pass (the glow draws while the reaction is on)
     repeat(40) { rule.mainClock.advanceTimeBy(16) }
@@ -52,6 +57,7 @@ class AnimalsTapTest {
     val c = ApplicationProvider.getApplicationContext<Context>()
     AnimalSounds.init(c)
     try { for (k in Critter.entries) { GameSound.animal(k, 1f, 0); Thread.sleep(360) }   // past the 350 ms throttle, so each really plays
+      for (k in AnimalSounds.VARIANTS.keys) { AnimalSounds.play(k, variant = 1); Thread.sleep(360) }
       for (k in Critter.entries) assert(Sfx.animal.getValue(k).isNotEmpty())               // synth fallbacks too
       for (a in WashAnimal.entries) { val s = FakeSink(); val m = WashModel(s, kotlin.random.Random(1), a); m.w = 1000f; m.h = 800f } }
     finally { AnimalSounds.release() }
