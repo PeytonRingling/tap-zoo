@@ -3,26 +3,39 @@
 
   tools/prepare_animals.py [download dir]
 
-Each clip: one cut from the source recording (start, length in s below), mono 44.1 kHz, 80 Hz high-pass, 8 ms fade-in and
-60 ms fade-out, then loudness-matched to the private animal clips (RMS over the loud part about -19 dBFS, the same as
-animal_dog/cow/lion) with the peak held at -1 dBFS, and encoded as Ogg Vorbis q4. Sources and licences: SOUND_CREDITS.md.
-Needs ffmpeg and numpy.
+Each clip = the animal sound + 0.15 s of silence + the spoken name, like the private ElevenLabs clips (animal noise, then "Piggy!").
+ * Animal sound: one or more cuts from a recording (start, length in s, gap before in s; gap None = 50 ms crossfade into the
+   previous cut), mono 44.1 kHz, 80 Hz high-pass, 8 ms fade-in and 60 ms fade-out, loudness-matched to the private clips (RMS over the
+   loud part about -19 dBFS), peak at most -1 dBFS.
+ * Name: tools/name_callouts/<word>.wav (tools/make_name_callouts.py, Piper TTS), RMS about -17.5 dBFS like the private callouts
+   (which are about 2 dB louder than their animal noise), peak at most -1 dBFS.
+Encoded as Ogg Vorbis q4. Sources and licences: SOUND_CREDITS.md. Needs ffmpeg and numpy.
 """
-import os, subprocess, sys, urllib.parse, urllib.request
+import os, subprocess, sys, urllib.parse, urllib.request, wave
 import numpy as np
 
 RATE = 44100
 RAW = "app/src/main/res/raw"
+CALLOUTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "name_callouts")
 UA = {"User-Agent": "TapZoo-prepare-animals/1.0 (github.com/PeytonRingling/tap-zoo)"}
-# name: (Commons file, start s, length s)
+NAME_GAP = 0.15
+# clip name: (Commons file, [(start, length, gap before)], spoken name)
 CLIPS = {
-    "horse":   ("Mares-Prefer-the-Voices-of-Highly-Fertile-Stallions-pone.0118468.s002.oga", 0.66, 2.05),
-    "sheep":   ("Sheep bleating.ogg", 0.58, 1.12),
-    "rooster": ("Medium rooster crowing.ogg", 2.86, 2.25),
-    "owl":     ("Barred Owl, Yellowstone National Park.oga", 1.80, 0.95),
-    "donkey":  ("157763 felix-blume a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav", 6.30, 2.10),
+    "horse":    ("Mares-Prefer-the-Voices-of-Highly-Fertile-Stallions-pone.0118468.s002.oga", [(0.66, 2.05, 0)], "horsey"),
+    "sheep":    ("Sheep bleating.ogg", [(0.58, 1.12, 0)], "sheep"),
+    "rooster":  ("Medium rooster crowing.ogg", [(2.86, 2.25, 0)], "rooster"),
+    "owl":      ("Barred Owl, Yellowstone National Park.oga", [(1.80, 0.95, 0)], "owl"),
+    # the long "hee" with its steady middle cut short (crossfaded), then two honks: hee-haw haw
+    "donkey":   ("BremerLoch-Esel.ogg", [(0.10, 0.85, 0), (1.35, 0.53, None), (3.02, 1.00, 0.10)], "donkey"),
+    "piggy":    ("Pig grunt - Erdie.ogg", [(0.04, 0.60, 0)], "piggy"),
+    "elephant": ("Elephant sound effect.wav", [(12.18, 1.80, 0)], "elephant"),
+    "goat":     ("Herd of goats bleating.ogg", [(3.00, 0.50, 0), (4.30, 0.70, 0.12)], "goat"),
+    "hen":      ("Hen announcing shes lain an egg.ogg", [(4.18, 1.27, 0)], "hen"),
+    "turkey":   ("Gobbler.ogg", [(0.00, 1.05, 0)], "turkey"),
+    "monkey":   ("Pant-hoot call made by a male chimpanzee.ogg", [(5.55, 2.00, 0)], "monkey"),
 }
-TARGET_RMS_DB = -19.0
+ANIMAL_RMS_DB = -19.0
+NAME_RMS_DB = -17.5
 PEAK = 10 ** (-1 / 20)
 
 def fetch(title, d):
@@ -37,26 +50,43 @@ def decode(path, start, length):
                           "-af", "highpass=f=80", "-f", "f32le", "-"], check=True, capture_output=True).stdout
     return np.frombuffer(pcm, dtype=np.float32).astype(np.float64)
 
+def cut(path, pieces):
+    y = np.zeros(0)
+    for start, length, gap in pieces:
+        p = decode(path, start, length)
+        if gap is None:
+            n = int(0.05 * RATE); w = np.linspace(0, 1, n); y = np.concatenate([y[:-n], y[-n:] * (1 - w) + p[:n] * w, p[n:]])
+        else: y = np.concatenate([y, np.zeros(int(gap * RATE)), p])
+    return y
+
 def loud_rms(x):
     """RMS over the 10 ms windows within 30 dB of the loudest one (ignores the quiet gaps, like a person would)."""
     w = int(0.01 * RATE); r = np.sqrt([np.mean(x[i:i + w] ** 2) for i in range(0, len(x) - w, w)])
     return float(np.sqrt(np.mean(r[r > r.max() * 10 ** (-30 / 20)] ** 2)))
 
+def level(x, target_db):
+    g = 10 ** (target_db / 20) / loud_rms(x); g = min(g, PEAK / np.abs(x).max())
+    return x * g, 20 * np.log10(g)
+
 def shape(x):
     fi, fo = int(0.008 * RATE), int(0.06 * RATE)
     x = x.copy(); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
-    g = 10 ** (TARGET_RMS_DB / 20) / loud_rms(x)
-    g = min(g, PEAK / np.abs(x).max())
-    return x * g, 20 * np.log10(g)
+    return level(x, ANIMAL_RMS_DB)
+
+def callout(word):
+    with wave.open(os.path.join(CALLOUTS, word + ".wav")) as f:
+        assert f.getframerate() == RATE and f.getnchannels() == 1
+        x = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").astype(np.float64) / 32768
+    return level(x, NAME_RMS_DB)[0]
 
 def main():
     d = sys.argv[1] if len(sys.argv) > 1 else "/tmp/tapzoo-animals"; os.makedirs(d, exist_ok=True)
-    for name, (title, start, length) in CLIPS.items():
-        y, gdb = shape(decode(fetch(title, d), start, length))
+    for name, (title, pieces, word) in CLIPS.items():
+        animal, gdb = shape(cut(fetch(title, d), pieces))
+        y = np.concatenate([animal, np.zeros(int(NAME_GAP * RATE)), callout(word)])
         out = f"{RAW}/animal_{name}.ogg"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f64le", "-ac", "1", "-ar", str(RATE), "-i", "-", "-c:a", "libvorbis", "-q:a", "4",
                         "-map_metadata", "-1", out], input=y.tobytes(), check=True)
-        print(f"{out}: {len(y) / RATE:.2f} s, gain {gdb:+.1f} dB, loud RMS {20 * np.log10(loud_rms(y)):.1f} dBFS, peak {20 * np.log10(np.abs(y).max()):.1f} dBFS, {os.path.getsize(out)} B")
+        print(f"{out}: {len(y) / RATE:.2f} s (animal {len(animal) / RATE:.2f} s, gain {gdb:+.1f} dB), peak {20 * np.log10(np.abs(y).max()):.1f} dBFS, {os.path.getsize(out)} B")
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__": main()

@@ -83,6 +83,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var screen by remember { mutableStateOf(start?.let { runCatching { Mode.valueOf(it) }.getOrNull() }) }
   var settings by remember { mutableStateOf(start == "SETTINGS") }
   var enabled by remember { mutableStateOf(Prefs.enabled) }
+  val menuOrder = remember { MenuOrder() }
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
   var musicVol by remember { mutableIntStateOf(Prefs.musicVolume) }
   val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -97,10 +98,9 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         (fadeOut(tween(200)) + scaleOut(tween(220), targetScale = 1.06f))
     }, label = "screens") { scr ->
       when (scr) {
-        null -> MenuScreen(Mode.TILES.filter { it in enabled }) { screen = it; onLock(true) }
+        null -> MenuScreen(menuOrder.order.filter { it in enabled }) { Prefs.recordPlay(it); screen = it; onLock(true) }
         Mode.BALLOONS -> BalloonsScreen()
         Mode.AQUARIUM -> AquariumScreen()
-        Mode.VEHICLES -> VehiclesScreen()
         Mode.DRUMS -> DrumsScreen()
         Mode.BEDTIME -> BedtimeScreen()
         Mode.ANIMALS -> AnimalsScreen()
@@ -117,11 +117,11 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { settings = true }
-    else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { screen = null }
+    else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); screen = null }
     if (settings) SettingsPanel(enabled, onToggle = { mo ->
       val n = if (mo in enabled) enabled - mo else enabled + mo
       if (n.isNotEmpty()) { enabled = n; Prefs.enabled = n }
-    }, onClose = { settings = false; onLock(true) }, onExit = onExit, onKidLock = { on -> Prefs.kidLock = on; onLock(on) }, onMusicSlots = { musicSlots = it }, onMusicVolume = { musicVol = it },
+    }, onClose = { menuOrder.refresh(); settings = false; onLock(true) }, onExit = onExit, onKidLock = { on -> Prefs.kidLock = on; onLock(on) }, onMusicSlots = { musicSlots = it }, onMusicVolume = { musicVol = it },
       onBedtime = { settings = false; screen = Mode.BEDTIME; onLock(true) })
   }
 }

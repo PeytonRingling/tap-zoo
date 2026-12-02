@@ -12,19 +12,24 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.*
 import kotlin.random.Random
 
-internal class Bub(var x: Float, var y: Float, val r: Float, val color: Color, val phase: Float, val golden: Boolean, val speed: Float)
+internal class Bub(var x: Float, var y: Float, val r: Float, val color: Color, val phase: Float, val golden: Boolean, val speed: Float, val big: Boolean = false)
 internal class Ring(val x: Float, val y: Float, val r: Float, val t0: Float, val color: Color)
 internal class Pending(val b: Bub, val at: Float, val level: Int)
 
 internal class BubbleModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default) {
   val bubs = ArrayList<Bub>(); val rings = ArrayList<Ring>(); val pending = ArrayList<Pending>()
   val parts = Particles().apply { gravity = 600f }
+  /** Looks only (which bubble is the big one), apart from [rnd] so it can't change what else spawns. */
+  private val fx = Random(11)
+  companion object { const val BIG_ODDS = 0.045f; const val BIG_R = 0.21f }
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f
   fun spawn(atBottom: Boolean = true, x: Float? = null, y: Float? = null, rr: Float? = null) {
     val m = min(w, h); val golden = rr == null && rnd.nextFloat() < 0.07f
-    val r = rr ?: (if (golden) m * 0.13f else m * (0.05f + rnd.nextFloat() * rnd.nextFloat() * 0.13f))
+    // now and then one big, slow bubble drifts up (never two at once, never a golden one)
+    val big = rr == null && !golden && atBottom && bubs.none { it.big } && fx.nextFloat() < BIG_ODDS
+    val r = rr ?: (if (big) m * BIG_R else if (golden) m * 0.13f else m * (0.05f + rnd.nextFloat() * rnd.nextFloat() * 0.13f))
     bubs += Bub(x ?: (r + rnd.nextFloat() * (w - 2 * r)), y ?: (if (atBottom) h + r + rnd.nextFloat() * h * 0.3f else rnd.nextFloat() * h),
-      r, if (golden) Color(0xFFFFC83D) else RAINBOW.random(rnd), rnd.nextFloat() * 6f, golden, h * (0.06f + 0.1f * (1 - r / (m * 0.18f))))
+      r, if (golden) Color(0xFFFFC83D) else RAINBOW.random(rnd), rnd.nextFloat() * 6f, golden, if (big) h * 0.05f else h * (0.06f + 0.1f * (1 - r / (m * 0.18f))), big)
   }
   fun step(dt: Float) {
     if (w < 2f) return
@@ -43,6 +48,8 @@ internal class BubbleModel(private val sink: SoundSink = GameSound, private val 
     parts.burst(b.x, b.y, (8 + b.r / 8).toInt().coerceAtMost(30), listOf(b.color, Color.White), speed = b.r * 6f, size = b.r * 0.12f, up = 100f, decay = 1.8f)
     val m = min(w, h)
     sink.play(Sfx.pop(1500.0 * sqrt(m * 0.08 / b.r) * 1.12.pow(level)), 0.6f)
+    if (b.big) { parts.burst(b.x, b.y, 24, listOf(Color.White, Color(0xFFBFE6FF), Color(0xFFFFD6F5)), kind = 1, speed = b.r * 5f, size = b.r * 0.07f, up = 80f, decay = 1.2f)
+      rings += Ring(b.x, b.y, b.r * 1.3f, t + 0.06f, Color.White) }
     if (b.golden) {
       sink.play(Sfx.chime, 0.5f); parts.burst(b.x, b.y, 20, kind = 1, speed = 900f, size = m * 0.025f)
       repeat(7) { val a = it * 2 * PI / 7; spawn(x = b.x + (cos(a) * b.r).toFloat(), y = b.y + (sin(a) * b.r).toFloat(), rr = m * 0.045f) }
@@ -71,6 +78,9 @@ fun BubblesScreen() {
       val wob = 1f + 0.04f * sin(t * 3f + b.phase) + (if (pend) 0.1f else 0f); val r = b.r * wob; val c = Offset(b.x, b.y)
       drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.05f), b.color.copy(alpha = 0.18f), b.color.copy(alpha = 0.55f)), c, r), r, c)
       drawCircle(b.color.copy(alpha = 0.9f), r, c, style = Stroke(max(3f, r * 0.06f)))
+      // iridescent shimmer: a soft pastel rainbow slowly turning around the rim, like a real soap film
+      val h0 = t * 35f + b.phase * 57f
+      drawCircle(Brush.sweepGradient(List(8) { k -> Color.hsv((h0 + k * 45f) % 360f, 0.4f, 1f, if (k % 2 == 0) 0.55f else 0.2f) } + Color.hsv(h0 % 360f, 0.4f, 1f, 0.55f), c), r * 0.93f, c, style = Stroke(max(2.5f, r * 0.1f)))
       drawArc(Color.White.copy(alpha = 0.85f), 200f, 50f, false, Offset(c.x - r * 0.7f, c.y - r * 0.7f), androidx.compose.ui.geometry.Size(r * 1.4f, r * 1.4f), style = Stroke(r * 0.1f))
       drawCircle(Color.White.copy(alpha = 0.9f), r * 0.1f, c + Offset(r * 0.35f, -r * 0.45f))
       if (b.golden) drawStar(c, r * 0.5f, Color(0xFFFFE680), t * 40f)

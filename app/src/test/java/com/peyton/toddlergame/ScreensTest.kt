@@ -138,7 +138,6 @@ class ScreensTest {
   @Test fun balloons() = shot("03_balloons_unfolded", "BALLOONS", settle = 4000)
   @Test fun balloonsPop() = shot("04_balloons_pop_unfolded", "BALLOONS", grid, after = 140, settle = 4000)
   @Test fun aquarium() = shot("05_aquarium_unfolded", "AQUARIUM", listOf(0.5f to 0.4f))
-  @Test fun vehicles() = shot("06_vehicles_unfolded", "VEHICLES", settle = 3000)
   @Test fun drums() = shot("08_drums_unfolded", "DRUMS", listOf(0.3f to 0.3f, 0.6f to 0.8f))
   @Test fun animals() = shot("09_animals_unfolded", "ANIMALS", listOf(0.5f to 0.3f))
   @Test fun bubbles() {
@@ -189,7 +188,6 @@ class ScreensTest {
   @Config(qualifiers = "w393dp-h851dp-port-xxhdpi") @Test fun menuPhone() = shot("39_menu_phone", null)
   @Config(qualifiers = "w851dp-h393dp-land-xxhdpi") @Test fun menuPhoneLand() = shot("40_menu_phone_land", null)
   @Config(qualifiers = FOLDED) @Test fun balloonsFolded() = shot("16_balloons_pop_folded", "BALLOONS", grid, after = 140, settle = 4000)
-  @Config(qualifiers = FOLDED) @Test fun vehiclesFolded() = shot("17_vehicles_folded", "VEHICLES", settle = 3000)
   @Config(qualifiers = FOLDED) @Test fun aquariumFolded() = shot("18_aquarium_folded", "AQUARIUM")
   @Config(qualifiers = FOLDED) @Test fun drumsFolded() = shot("20_drums_folded", "DRUMS")
 

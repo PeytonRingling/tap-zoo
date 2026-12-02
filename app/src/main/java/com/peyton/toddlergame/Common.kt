@@ -30,7 +30,8 @@ val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9,
 
 /** Every screen a child can be in. [tile] = shown on the menu; Bedtime is started by a parent from Parent settings instead. */
 enum class Mode(val tile: Boolean = true) {
-  BALLOONS, ANIMALS, AQUARIUM, BUBBLES, VEHICLES, DRUMS, PEEKABOO, PAINT, FIREWORKS, FEED, WASH, POND, BEDTIME(tile = false);
+  // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
+  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BEDTIME(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
 }
 
@@ -61,6 +62,14 @@ object Prefs {
   var kidLock: Boolean get() = sp?.getBoolean("klock", true) ?: true; set(v) { sp?.edit()?.putBoolean("klock", v)?.apply() }
   /** Balloons: a gentle stream keeps 5-7 on screen (default) vs classic "only what you make, they stay until popped". */
   var balloonStream: Boolean get() = sp?.getBoolean("bstream", true) ?: true; set(v) { sp?.edit()?.putBoolean("bstream", v)?.apply() }
+  /** Times each mode was opened from the menu ("BALLOONS=12,..."), see [Favorites]. Local only; bad or missing data reads as empty. */
+  var playCounts: Map<Mode, Int>
+    get() = try { Favorites.parse(sp?.getString("plays", null)) } catch (_: Exception) { emptyMap() }
+    set(v) { sp?.edit()?.putString("plays", Favorites.format(v))?.apply() }
+  fun recordPlay(mode: Mode) { playCounts = Favorites.bump(playCounts, mode) }
+  fun resetFavorites() { sp?.edit()?.remove("plays")?.apply() }
+  /** Parent switch: menu ordered by most played (default) or always in the default order. */
+  var favoritesFirst: Boolean get() = try { sp?.getBoolean("favfirst", true) ?: true } catch (_: Exception) { true }; set(v) { sp?.edit()?.putBoolean("favfirst", v)?.apply() }
   fun volumeGain(v: Int) = v / 5f
 }
 
@@ -144,9 +153,12 @@ internal class FingerTracker(private val onDown: (Long, Offset) -> Unit, private
 
 object Layout {
   /** Lays out n cells in the grid that maximizes cell size for the given screen (folded or unfolded). */
-  fun grid(n: Int, w: Float, h: Float, gap: Float, square: Boolean = false): List<Rect> {
+  fun grid(n: Int, w: Float, h: Float, gap: Float, square: Boolean = false, tidy: Boolean = false): List<Rect> {
     var cols = 1; var best = 0f
-    for (c in 1..n) { val r = (n + c - 1) / c; val cell = min((w - gap * (c + 1)) / c, (h - gap * (r + 1)) / r); if (cell > best) { best = cell; cols = c } }
+    fun cell(c: Int): Float { val r = (n + c - 1) / c; return min((w - gap * (c + 1)) / c, (h - gap * (r + 1)) / r) }
+    for (c in 1..n) { val cell = cell(c); if (cell > best) { best = cell; cols = c } }
+    // tidy: a column count that fills every row (no short last row) wins when its tiles are within 25% of the biggest possible
+    if (tidy) (1..n).filter { n % it == 0 && cell(it) >= best * 0.75f }.maxByOrNull { cell(it) }?.let { cols = it }
     val rows = (n + cols - 1) / cols
     var cw = (w - gap * (cols + 1)) / cols; var ch = (h - gap * (rows + 1)) / rows
     if (square) { cw = min(cw, ch); ch = cw }

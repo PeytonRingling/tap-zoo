@@ -8,7 +8,7 @@ Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `Pe
 submodule at `sounds/` (`sounds/res/raw/`), which Gradle adds as an extra res dir. Clone with
 `git clone --recurse-submodules https://github.com/PeytonRingling/tap-zoo.git` (or run `git submodule update --init` after a plain clone).
 Without it (public clones, no access) the app still builds and plays the synthesized animal voices. Shipped APKs must be built
-WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c animal_` prints 13 (8 private + 5 public
+WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c animal_` prints 19 (8 private + 11 public
 recordings in app/src/main/res/raw, rebuilt by tools/prepare_animals.py, credited in SOUND_CREDITS.md and in-app `CREDITS`).
 Never copy the `.ogg` files into this repo or make tap-zoo-sounds public (ElevenLabs terms: no standalone distribution).
 Load sounds by name (`getIdentifier`), never `R.raw.animal_*`, so the build works without them.
@@ -41,14 +41,21 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   `onDown`, even if a release is lost or the gesture is cancelled. Don't hand-roll pointer loops in modes.
 * Animal parade (`Parade`/`ParadeGate` in Extras.kt, ParadeTest): every 45th real finger-down, at most once per 120 s. It's counted
   in `multiTouch`, never from `Fx.tap`/haptics (those fire on every rub step and auto-launch and made it run nonstop in Wash).
-* Pig voice: always the synthesized `Sfx.oinkOink` (`AnimalSounds.SYNTH_ONLY`, PigSoundTest); the generated `animal_pig` clip
-  squeals at ~500 Hz and is still packaged but unused. Synth animal voices target `Sfx.ANIMAL_RMS` to match the clips.
+* Pig voice: the public `animal_piggy` clip (real pig grunt + spoken "Piggy!"), in Animals and Wash alike; `Sfx.oinkOink` is only the
+  fallback before it loads (PigSoundTest, AnimalNamesTest). The generated private `animal_pig` clip squeals at ~500 Hz: still packaged, unused. Synth animal voices target `Sfx.ANIMAL_RMS` to match the clips.
 * Aquarium (`AquaModel`, AquariumTest): motion is velocity-based. Taps, food, wandering and walls only change the velocity a fish
   *wants* (`desired`); the real velocity eases toward it (`STEER`), and `face` eases through the turn (`TURN`). Never set a fish's
   x/y or direction directly: that was the old bumpiness. Tap a fish: own-pitch blub (`Sfx.blubs`), darts away, blows bubbles.
   Tap the water: food sinks, nearest 2 fish swim to it; every 5th sprinkle is a golden treat (chime + happy wiggle). Bubbles pop.
-* Animals soundboard: 13 `Critter`s. Horse, sheep, rooster, owl, donkey (v13.3) use real recordings; Critter.entries also feeds
-  Peekaboo, Balloons and the parade, so a new critter needs art in `drawCritter`, a clip name and an `Sfx.animal` fallback.
+* Animals soundboard: 18 `Critter`s in a tidy 6x3 / 3x6 grid (`Layout.grid(tidy = true)`). Dog, cat, cow, frog, lion, chick, duck are private
+  ElevenLabs clips (never touch dog/cat: Peyton likes them). Horse, sheep, rooster, owl, donkey, pig, elephant, goat, hen, turkey, monkey are
+  CC0/PD/CC BY recordings + a Piper-spoken name, built by tools/prepare_animals.py (SOUND_CREDITS.md). Every clip is animal + 0.15 s + name,
+  and a tap makes the animal bounce, glow (ring in its own colour, wraps) and "talk" for `AnimalSounds.CLIP_SECS`. Critter.entries also feeds
+  Peekaboo, Balloons and the parade, so a new critter needs art in `drawCritter`, a clip name, `CLIP_SECS` and an `Sfx.animal` fallback.
+* Menu order (`Favorites.kt`, FavoritesTest): per-mode play counts kept on the device (`Prefs.playCounts`); most played first, ties and
+  never-played in the default `Mode.TILES` order (Balloons, Animals, Bubbles, Paint first on a fresh install). `MenuOrder` snapshots the order
+  when the menu is entered, so tiles never move under a finger. Parent settings: "Favorites first" (default on) and "Reset favorites".
+  Bad stored data only ever means the default order. Cars & trains was removed in v13.4 (`modeknown` handles old saved settings).
 * Fireworks (`FireworksModel`, FireworksTest): any touch launches a rocket under the finger that bursts where it is; holding fires
   every 0.3 s, at most `HOLD_MAX` (8) times per touch, so a stuck finger can't fire forever. Caps: 6 rockets (the oldest bursts early), 900 sparks (the oldest drop), whoosh/boom throttled. No music.
   Each shape has its own sound (ring = `bigBoom`, heart = `twinkle`, star = loud crackle); quick taps on one spot build up to 3
@@ -59,7 +66,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   Each bite turns the tummy the food's colour and shifts the body hue 20% (`hueToward`, never grey); bite 10 = round belly + 3 s dance.
 * Wash the animal (`WashModel`, WashTest): rub or tap the mud (3 rubs a splat, twice as hard after 10 s); every touch foams and
   squeaks. At 20% mud left: RINSE (shower) → SHAKE (splash) → DRY (blow-dryer, rubbing speeds it, finishes alone in 1.6 s) →
-  FLUFFY (voice + sparkles) → next friend. Animals: `WashAnimal` (pig, dog, elephant, sheep + 4 critters; elephant/sheep drawn and
+  FLUFFY (voice + sparkles) → next friend. Animals: `WashAnimal` (pig, dog, elephant, sheep + 4 critters; each plays its Animals clip; elephant/sheep drawn and
   voiced in Wash.kt). Belly rub giggles (0.8 s gap); up to 6 soap bubbles float up and pop on tap. Music: the `WASH` slot.
 * Splash pond (`PondModel`, PondTest): every water tap = ripple + droplets + a plop (`Sfx.plops`, 0.05 s sound gap); every 2nd
   splash pops up a friend (duck on the water, then a frog on the nearest free lily pad, max 4, 9 s each); tapping a friend

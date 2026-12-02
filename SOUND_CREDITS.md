@@ -9,22 +9,47 @@ The noise and name were joined, trimmed to under 1.6 s, peak-normalized to -1 dB
 License note: ElevenLabs output from a free plan is non-commercial only and must be credited to "elevenlabs.io" when shared; paid plans allow
 commercial use. ElevenLabs' Sound Effects terms also say generated sound effects may be distributed as part of an app/production, not
 as standalone audio files or a sound library. That's why they're kept in a private repo and only ship inside the APK; do not reuse them separately.
-## Animal recordings in this repo (app/src/main/res/raw/animal_{horse,sheep,rooster,owl,donkey}.ogg)
-Real recordings under free licences (public domain, CC0 or CC BY 4.0), so they can live in this public repo. tools/prepare_animals.py
-downloads each from Wikimedia Commons and makes one short cut: mono 44.1 kHz, 80 Hz high-pass, short fades, then the loud part is
-loudness-matched to the private clips (about -19 dBFS RMS, peak at most -1 dBFS), saved as Ogg Vorbis q4. No spoken name is added.
-- animal_horse.ogg (whinny, 2.05 s from 0.66 s): S2 Sound from Lemasson A, Remeuf K, Trabalon M, Cuir F, Hausberger M (2015),
+## Animal clips in this repo (app/src/main/res/raw/animal_{horse,sheep,rooster,owl,donkey,piggy,elephant,goat,hen,turkey,monkey}.ogg)
+Real recordings under free licences (public domain, CC0, CC BY), so they can live in this public repo. tools/prepare_animals.py downloads each
+source from Wikimedia Commons and makes the clip: the animal sound (one or more cuts, mono 44.1 kHz, 80 Hz high-pass, short fades, loudness-matched
+to the private clips at about -19 dBFS RMS, peak at most -1 dBFS) + 0.15 s of silence + the spoken name (below), saved as Ogg Vorbis q4.
+All 18 animals now say their name after the sound; the 7 private ElevenLabs clips (dog, cat, cow, frog, lion, chick, duck) always did.
+- animal_horse.ogg (whinny, 2.05 s from 0.66 s; "Horsey!"): S2 Sound from Lemasson A, Remeuf K, Trabalon M, Cuir F, Hausberger M (2015),
   "Mares Prefer the Voices of Highly Fertile Stallions", PLOS ONE 10(2): e0118468. **CC BY 4.0**
   (https://creativecommons.org/licenses/by/4.0/). Edited: trimmed, filtered, loudness-matched.
   https://commons.wikimedia.org/wiki/File:Mares-Prefer-the-Voices-of-Highly-Fertile-Stallions-pone.0118468.s002.oga
-- animal_sheep.ogg (baa, 1.12 s from 0.58 s): "Sheep bleating" by earthcalling (PDSounds), **public domain**.
+- animal_sheep.ogg (baa, 1.12 s from 0.58 s; "Sheep!"): "Sheep bleating" by earthcalling (PDSounds), **public domain**.
   https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg
-- animal_rooster.ogg (cock-a-doodle-doo, 2.25 s from 2.86 s): "Medium rooster crowing" by alys (PDSounds), **public domain**.
+- animal_rooster.ogg (cock-a-doodle-doo, 2.25 s from 2.86 s; "Rooster!"): "Medium rooster crowing" by alys (PDSounds), **public domain**.
   https://commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg
-- animal_owl.ogg (two hoots, 0.95 s from 1.80 s): "Barred Owl, Yellowstone National Park", US National Park Service (a work of the
+- animal_owl.ogg (two hoots, 0.95 s from 1.80 s; "Owl!"): "Barred Owl, Yellowstone National Park", US National Park Service (a work of the
   US federal government), **public domain**. https://commons.wikimedia.org/wiki/File:Barred_Owl,_Yellowstone_National_Park.oga
-- animal_donkey.ogg (hee-haw, 2.10 s from 6.30 s): "A donkey is braying in his enclosure in south of France" by felix.blume
-  (freesound.org/s/157763), **CC0 1.0**. https://commons.wikimedia.org/wiki/File:157763_felix-blume_a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav
+- animal_donkey.ogg (hee-haw; "Donkey!"): "BremerLoch-Esel.ogg" by Jürgen Howaldt (own recording, released by the author), **public domain**. Cuts: the long "hee" 0.10-0.95 s crossfaded (50 ms) into 1.35-1.88 s, then two honks
+  3.02-4.02 s. https://commons.wikimedia.org/wiki/File:BremerLoch-Esel.ogg
+  (v13.3 used felix.blume's CC0 clip 157763 from freesound.org; Peyton said it didn't sound like a donkey, so it was replaced.)
+- animal_piggy.ogg (grunt, 0.60 s from 0.04 s; "Piggy!"): "Pig grunt" by erdie (originally from freesound.org), **CC BY 3.0**
+  (https://creativecommons.org/licenses/by/3.0/). Edited: trimmed, filtered, loudness-matched. https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg
+  The synthesized cartoon oink (Sound.kt) is only the fallback before this clip loads. The generated ElevenLabs `animal_pig.ogg` is not used.
+- animal_elephant.ogg (trumpet, 1.80 s from 12.18 s; "Elephant!"): "Elephant sound effect.wav" by Zagzav12, **CC0 1.0**.
+  https://commons.wikimedia.org/wiki/File:Elephant_sound_effect.wav
+- animal_goat.ogg (two bleats, 0.5 s from 3.0 s and 0.7 s from 4.3 s; "Goat!"): "Herd of goats bleating" by stephan (PDSounds), **public domain**.
+  https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg
+- animal_hen.ogg (cluck-cluck-cackle, 1.27 s from 4.18 s; "Hen!"): "Hen announcing she's lain an egg" by alys (PDSounds), **public domain**.
+  https://commons.wikimedia.org/wiki/File:Hen_announcing_shes_lain_an_egg.ogg
+- animal_turkey.ogg (gobble, 1.05 s from 0 s; "Turkey!"): "Gobbler" by bod (PDSounds), **public domain**. https://commons.wikimedia.org/wiki/File:Gobbler.ogg
+- animal_monkey.ogg (hoots into a screech, 2.0 s from 5.55 s; "Monkey!"): "Pant-hoot call made by a male chimpanzee" by Pawel Fedurek et al.,
+  **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). It is a chimpanzee (an ape) used for the monkey tile: the hooting and
+  screech are what a child knows as a monkey call. Edited: trimmed, filtered, loudness-matched.
+  https://commons.wikimedia.org/wiki/File:Pant-hoot_call_made_by_a_male_chimpanzee.ogg
+Not used: wolf ("Wolf howls", public domain: a noisy pack recording) and bear ("Bear growl", CC BY 3.0: a cub), as neither was convincing enough.
+
+### Spoken names (tools/name_callouts/*.wav, tools/make_name_callouts.py)
+"Piggy!", "Horsey!", "Sheep!", "Rooster!", "Owl!", "Donkey!", "Elephant!", "Goat!", "Hen!", "Turkey!", "Monkey!" are spoken offline by Piper
+(neural text-to-speech, https://github.com/OHF-Voice/piper1-gpl, used only as a build-time tool: none of its code is in the app) with the
+voice **en_US-ljspeech-high**, trained on the LJ Speech dataset (Keith Ito), which is **public domain** (https://keithito.com/LJ-Speech-Dataset/;
+model from huggingface.co/rhasspy/piper-voices). Each word is pitched up 3 semitones (about 220 Hz, like the ElevenLabs "Jessica" callouts it sits
+next to) and trimmed; every word was checked by a speech recogniser prompted with the animal names (a rough clarity check, not a listening test).
+The private ElevenLabs callouts are "Kitty!", "Chick!", "Cow!", "Doggy!", "Ducky!", "Froggy!", "Lion!" (heard by the same recogniser).
 
 ## Music
 ### music_balloons.ogg (Balloons, Splash pond) and music_bubbles.ogg (Bubbles, Wash): Kevin MacLeod, CC BY 4.0
@@ -56,4 +81,4 @@ Made from Freesound's public previews. It's one 119 ms hit, 16-bit mono 44.1 kHz
 it at 7 pitch steps (±8%, bigger balloon = lower). If the file is missing, the synthesized pop in Sound.kt is used.
 
 ## Other effects
-Synthesized in code at runtime (Sound.kt), including the bubble pops and the pig's oink (the generated pig clip isn't used).
+Synthesized in code at runtime (Sound.kt), including the bubble pops. The synthesized animal voices (including the pig's oink) only play as a fallback before a clip loads or if one is missing.

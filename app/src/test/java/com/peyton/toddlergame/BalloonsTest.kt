@@ -85,8 +85,9 @@ class BalloonsTest {
     val (m, s) = model(); m.busy(1f)
     s.clear()
     repeat(12) { m.t += 0.2f; m.pop(m.plain(W * (0.05f + it * 0.08f), H * 0.2f)) }
-    assertEquals("one pop + one note each, no jingle", 24, s.plays.size)
-    assertTrue(s.plays.all { it.data in Sfx.comboNotes || it.data === Sfx.balloonPop })
+    assertEquals("one pop + one note each, no jingle, plus the one soft reward chime on the 10th pop", 25, s.plays.size)
+    assertEquals(1, s.plays.count { it.data === Sfx.chime })
+    assertTrue(s.plays.all { it.data in Sfx.comboNotes || it.data === Sfx.balloonPop || it.data === Sfx.chime })
   }
 
   @Test fun everyNoteIsInGMajorPentatonic() {

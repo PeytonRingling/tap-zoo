@@ -24,7 +24,9 @@ enum class Critter(val body: Color) {
   DOG(Color(0xFFC68642)), CAT(Color(0xFFFFA94D)), PIG(Color(0xFFFFB3C6)), COW(Color(0xFFF7F7F7)),
   FROG(Color(0xFF7BD66B)), LION(Color(0xFFFFD166)), CHICK(Color(0xFFFFE45E)), DUCK(Color(0xFFFFFFFF)),
   // v13.3: real recordings (public domain / CC0 / CC BY, see SOUND_CREDITS.md)
-  HORSE(Color(0xFFC08A5B)), SHEEP(Color(0xFFFFF6EA)), ROOSTER(Color(0xFFFFFBF2)), OWL(Color(0xFFB58A62)), DONKEY(Color(0xFFB4ACA6))
+  HORSE(Color(0xFFC08A5B)), SHEEP(Color(0xFFFFF6EA)), ROOSTER(Color(0xFFFFFBF2)), OWL(Color(0xFFB58A62)), DONKEY(Color(0xFFB4ACA6)),
+  // v13.4
+  ELEPHANT(Color(0xFFB4BCC8)), GOAT(Color(0xFFF0E7D8)), HEN(Color(0xFFE2A25E)), TURKEY(Color(0xFFA06E48)), MONKEY(Color(0xFF9D6C45))
 }
 
 private val INK = Color(0xFF3B2A20)
@@ -56,6 +58,14 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
     Critter.OWL -> for (s in listOf(-1f, 1f)) tri(o(s * 0.45f, -0.75f), o(s * 0.85f, -1.25f), o(s * 0.9f, -0.45f), darker(body, 0.78f))
     Critter.DONKEY -> for (s in listOf(-1f, 1f)) rotate(s * 12f, o(s * 0.45f, -0.75f)) {
       drawOval(darker(body, 0.9f), o(s * 0.45f - 0.2f, -1.75f), Size(r * 0.4f, r * 1.2f)); drawOval(Color(0xFFF4C2C2), o(s * 0.45f - 0.1f, -1.55f), Size(r * 0.2f, r * 0.8f)) }
+    Critter.ELEPHANT -> for (s in listOf(-1f, 1f)) { drawOval(darker(body, 0.88f), o(if (s < 0) -1.58f else 0.7f, -0.9f), Size(r * 0.88f, r * 1.3f)); drawOval(Color(0xFFF2B8C6), o(if (s < 0) -1.38f else 0.88f, -0.62f), Size(r * 0.5f, r * 0.76f)) }
+    Critter.GOAT -> for (s in listOf(-1f, 1f)) { rotate(s * 14f, o(s * 0.45f, -0.85f)) { drawOval(Color(0xFFD9CFBF), o(s * 0.45f - 0.1f, -1.55f), Size(r * 0.2f, r * 0.8f)) }
+      rotate(s * 70f, o(s * 0.95f, -0.2f)) { drawOval(darker(body, 0.92f), o(s * 0.95f - 0.3f, -0.34f), Size(r * 0.6f, r * 0.3f)) } }
+    Critter.HEN -> { for (i in -1..1) drawCircle(Color(0xFFE63946), r * (0.17f - abs(i) * 0.03f), o(i * 0.17f, -1.0f + abs(i) * 0.06f))
+      for (s in listOf(-1f, 1f)) drawOval(Color(0xFFC77D3A), o(if (s < 0) -1.22f else 0.84f, -0.05f), Size(r * 0.38f, r * 0.55f)) }
+    Critter.TURKEY -> { val fan = listOf(Color(0xFFC1440E), Color(0xFFE8772E), Color(0xFFF2B134), Color(0xFF3FA796), Color(0xFFF2B134), Color(0xFFE8772E), Color(0xFFC1440E))
+      for (i in fan.indices) rotate(-60f + i * 20f, o(0f, 0.1f)) { drawOval(fan[i], o(-0.26f, -1.8f), Size(r * 0.52f, r * 1.2f)); drawOval(Color.White.copy(alpha = 0.35f), o(-0.1f, -1.65f), Size(r * 0.2f, r * 0.6f)) } }
+    Critter.MONKEY -> for (s in listOf(-1f, 1f)) { drawCircle(darker(body, 0.9f), r * 0.42f, o(s * 1.0f, -0.15f)); drawCircle(Color(0xFFF2C7A5), r * 0.26f, o(s * 1.0f, -0.15f)) }
   }
   // head with soft shading
   drawCircle(Brush.radialGradient(listOf(lighter(body), body, darker(body, 0.9f)), center = o(-0.3f, -0.35f), radius = r * 1.6f), r, c)
@@ -67,6 +77,8 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
       for (i in 0..2) drawCircle(Color(0xFF6B3E26), r * 0.17f, o(-0.2f + i * 0.2f, -0.92f + abs(i - 1) * 0.06f)) }   // forelock
     Critter.OWL -> for (s in listOf(-1f, 1f)) drawCircle(Color(0xFFF3DFC1), r * 0.36f, o(s * 0.35f, -0.15f))   // eye discs
     Critter.DONKEY -> for (i in 0..2) drawCircle(Color(0xFF5E5651), r * 0.14f, o(-0.16f + i * 0.16f, -0.93f + abs(i - 1) * 0.05f))
+    Critter.MONKEY -> { for (s in listOf(-1f, 1f)) drawCircle(Color(0xFFF5D7B8), r * 0.4f, o(s * 0.33f, -0.15f)); drawOval(Color(0xFFF5D7B8), o(-0.6f, 0.0f), Size(r * 1.2f, r * 0.95f)) }   // face patch
+    Critter.ELEPHANT -> for (s in listOf(-1f, 1f)) tri(o(s * 0.5f, 0.35f), o(s * 0.74f, 0.35f), o(s * 0.68f, 0.82f), Color(0xFFFFFAEE))   // tusks
     else -> {}
   }
   // cheeks
@@ -100,9 +112,20 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
     Critter.ROOSTER -> { tri(o(-0.2f, 0.1f), o(0.2f, 0.1f), o(0f, 0.38f), Color(0xFFFF9F1C)); drawOval(Color(0xFFE63946), o(-0.09f, 0.34f), Size(r * 0.18f, r * 0.3f)); mouthY = 0.78f }
     Critter.OWL -> { tri(o(-0.11f, 0.08f), o(0.11f, 0.08f), o(0f, 0.32f), Color(0xFFE09F3E)); mouthY = 0.6f }
     Critter.DONKEY -> { drawOval(Color(0xFFEDE6DE), o(-0.58f, 0.1f), Size(r * 1.16f, r * 0.72f)); for (s in listOf(-1f, 1f)) drawOval(Color(0xFF5E5651), o(s * 0.26f - 0.07f, 0.22f), Size(r * 0.14f, r * 0.2f)); mouthY = 0.72f }
+    Critter.ELEPHANT -> mouthY = 2f   // no mouth: the trunk does the talking (drawn below)
+    Critter.GOAT -> { drawOval(Color(0xFFFFF7EA), o(-0.45f, 0.1f), Size(r * 0.9f, r * 0.66f)); for (s in listOf(-1f, 1f)) drawOval(Color(0xFF8A7566), o(s * 0.2f - 0.05f, 0.2f), Size(r * 0.1f, r * 0.15f))
+      tri(o(-0.2f, 0.88f), o(0.2f, 0.88f), o(0f, 1.4f), Color(0xFFE5DACA)); mouthY = 0.68f }   // beard
+    Critter.HEN -> { tri(o(-0.2f, 0.1f), o(0.2f, 0.1f), o(0f, 0.36f), Color(0xFFFF9F1C)); drawOval(Color(0xFFE63946), o(-0.08f, 0.32f), Size(r * 0.16f, r * 0.22f)); mouthY = 0.76f }
+    Critter.TURKEY -> { tri(o(-0.17f, 0.08f), o(0.17f, 0.08f), o(0f, 0.34f), Color(0xFFFFC233)); drawOval(Color(0xFFD62839), o(-0.1f, 0.3f), Size(r * 0.2f, r * 0.42f))
+      for (i in 0..1) drawCircle(Color(0xFFD62839), r * 0.1f, o(-0.15f + i * 0.3f, -0.85f)); mouthY = 0.8f }
+    Critter.MONKEY -> { for (s in listOf(-1f, 1f)) drawCircle(Color(0xFF5B3A24), r * 0.035f, o(s * 0.08f, 0.2f)); mouthY = 0.6f }
   }
   val mw = if (k == Critter.FROG) 0.9f else 0.46f
-  if (mouth < 0.1f) drawArc(INK, 20f, 140f, false, o(-mw / 2, mouthY - 0.2f), Size(r * mw, r * 0.28f), style = Stroke(r * 0.06f, cap = StrokeCap.Round))
+  if (k == Critter.ELEPHANT) {   // the trunk hangs down and swings up into a trumpet while it "talks"
+    val up = mouth.coerceIn(0f, 1f); val tr = Path().apply { moveTo(c.x, c.y + r * 0.15f); quadraticBezierTo(c.x + r * 0.05f, c.y + r * (0.9f - 0.4f * up), c.x + r * 0.3f * up, c.y + r * (1.15f - 1.35f * up)) }
+    drawPath(tr, darker(body, 0.93f), style = Stroke(r * 0.4f, cap = StrokeCap.Round)); drawPath(tr, lighter(body), style = Stroke(r * 0.1f, cap = StrokeCap.Round))
+    for (i in 1..3) { val y = c.y + r * (0.55f + i * 0.12f - 0.3f * up); drawLine(darker(body, 0.78f), Offset(c.x - r * 0.15f, y), Offset(c.x + r * 0.15f, y), r * 0.03f, StrokeCap.Round) }
+  } else if (mouth < 0.1f) drawArc(INK, 20f, 140f, false, o(-mw / 2, mouthY - 0.2f), Size(r * mw, r * 0.28f), style = Stroke(r * 0.06f, cap = StrokeCap.Round))
   else {
     val mh = r * (0.1f + 0.32f * mouth)
     drawOval(Color(0xFF8B1E3F), o(-mw * 0.38f, mouthY - 0.06f), Size(r * mw * 0.76f, mh))
@@ -110,20 +133,20 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
   }
 }
 
-private class Friend(val k: Critter) { var hit = -10f; var nextBlink = 1f + Random.nextFloat() * 3f; var blinkAt = -10f }
+internal class Friend(val k: Critter) { var hit = -10f; var talkUntil = -10f; var nextBlink = 1f + Random.nextFloat() * 3f; var blinkAt = -10f }
 
-private class AnimalsModel {
+internal class AnimalsModel {
   val friends = Critter.entries.map { Friend(it) }
   val parts = Particles()
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f
   val touches = HashMap<Long, Offset>()
-  fun rects() = Layout.grid(friends.size, w, h, min(w, h) * 0.04f, square = true)
+  fun rects() = Layout.grid(friends.size, w, h, min(w, h) * 0.04f, square = true, tidy = true)
   fun tap(p: Offset) {
     lastTouch = t
     val i = rects().indexOfFirst { it.contains(p) }
     if (i < 0) { parts.burst(p.x, p.y, 6, kind = 1, speed = 300f, size = 12f); return }
     val f = friends[i]; val r = rects()[i]
-    if (t - f.hit > 0.25f) { AnimalSounds.play(f.k); Fx.tap() }
+    if (t - f.hit > 0.25f) { AnimalSounds.play(f.k); Fx.tap(); f.talkUntil = t + AnimalSounds.talkSecs(f.k) }
     f.hit = t
     parts.burst(r.center.x, r.center.y - r.height * 0.2f, 18, kind = if (i % 2 == 0) 2 else 1, speed = 900f, size = r.width * 0.04f)
   }
@@ -146,16 +169,21 @@ fun AnimalsScreen() {
       if (t > f.nextBlink) { f.blinkAt = t; f.nextBlink = t + 2f + Random.nextFloat() * 4f }
       val bt = t - f.blinkAt; val blink = if (bt < 0.18f) sin(bt / 0.18f * PI.toFloat()) else 0f
       val since = t - f.hit; val react = (1 - since / 0.9f).coerceIn(0f, 1f)
-      val hop = if (since < 0.9f) -abs(sin(since * PI.toFloat() / 0.45f)) * r * 0.35f * react else 0f
-      val sq = if (since < 0.9f) 0.15f * sin(since * 22f) * react else 0.025f * sin(t * 2.2f + i)
+      // bouncy tap: a damped spring hop with a squash on every landing, then a soft idle breathing
+      val hop = if (since < 1.2f) -abs(sin(since * 13f)) * exp(-since * 4.2f) * r * 0.6f else 0f
+      val talking = t < f.talkUntil && since < 4f; val syl = abs(sin(since * 11f))   // the animal "talks" for as long as its clip plays
+      val sq = if (since < 1.2f) 0.2f * exp(-since * 5f) * sin(since * 26f) + (if (talking) 0.035f * syl else 0f) else if (talking) 0.035f * syl else 0.025f * sin(t * 2.2f + i)
+      val mouthOpen = if (talking) (0.15f + 0.85f * syl) else if (since < 0.8f) react else 0f
       val wig = if (idle && i == attract) 8f * sin(t * 14f) else 0f
       val target = finger ?: Offset(c.x + cos(t * 0.6f + i) * r * 3, c.y + sin(t * 0.8f + i * 2) * r * 2)
       val d = target - c; val len = max(d.getDistance(), r)
-      softShadow(Rect(c.x - r * 0.75f * (1 + hop / r * 0.5f), c.y + r * 0.98f, c.x + r * 0.75f * (1 + hop / r * 0.5f), c.y + r * 1.22f), r * 0.2f, r * 0.12f, Pal.shadow.copy(alpha = 0.2f))
+      softShadow(Rect(c.x - r * 0.75f * (1 + hop / r * 0.3f), c.y + r * 0.98f, c.x + r * 0.75f * (1 + hop / r * 0.3f), c.y + r * 1.22f), r * 0.2f, r * 0.12f, Pal.shadow.copy(alpha = 0.2f))
       c += Offset(0f, hop)
-      if (react > 0f) drawCircle(Brush.radialGradient(listOf(Pal.vivid[i % Pal.vivid.size].copy(alpha = 0.45f * react), Color.Transparent), c, r * 1.6f), r * 1.6f, c)
+      if (react > 0f) { val gc = Pal.vivid[i % Pal.vivid.size]
+        drawCircle(Brush.radialGradient(listOf(gc.copy(alpha = 0.45f * react), Color.Transparent), c, r * 1.6f), r * 1.6f, c)
+        val ring = (since / 0.6f).coerceIn(0f, 1f); if (ring < 1f) drawCircle(gc.copy(alpha = 0.5f * (1 - ring)), r * (1.1f + 0.7f * ring), c, style = Stroke(r * 0.07f * (1 - ring) + 1f)) }
       rotate(wig, c) { scale(1 + sq, 1 - sq, c) {
-        drawCritter(f.k, c, r, Offset(d.x / len, d.y / len), if (since < 0.6f) 0.75f else blink, if (since < 0.8f) react else 0f)
+        drawCritter(f.k, c, r, Offset(d.x / len, d.y / len), if (since < 0.6f) 0.75f else blink, mouthOpen)
       } }
       if (idle && i == attract) drawHand(c + Offset(r * 0.4f, r * 0.4f), r * 0.35f, abs(sin(t * 3f)))
     }
