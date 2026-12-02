@@ -96,8 +96,8 @@ class BallPitTest {
 
   @Test fun heldUpTiltStillRollsAndTheDeadZoneHasNoJump() {
     val (m, _) = model(); m.run(4f)
-    repeat(40) { m.tilt(9.81f * 0.5f, 9.81f * 0.866f) }   // held at 60° from flat, tipped 30° to the right
-    assertTrue("held up: strong pull (${hypot(m.gx, m.gy)})", hypot(m.gx, m.gy) > 0.9f); assertTrue(m.gx > 0.4f)
+    repeat(40) { m.tilt(9.81f * 0.866f, 9.81f * 0.5f) }   // held up and tipped well over to the right
+    assertTrue("held up: strong pull (${hypot(m.gx, m.gy)})", hypot(m.gx, m.gy) > 0.9f); assertTrue(m.gx > 0.8f)
     m.run(6f); assertTrue("rolled right", m.balls.count { it.x > W * 0.5f } >= m.balls.size - 1)
     // gentle tilt just past the dead zone: a gentle, continuous pull (no step at the edge)
     val (n, _) = model(); n.run(1f)
