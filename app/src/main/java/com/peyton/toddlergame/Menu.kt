@@ -43,7 +43,7 @@ import kotlin.random.Random
 val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), Mode.ANIMALS to (Color(0xFFD7F5C8) to Color(0xFFA8E39A)),
   Mode.AQUARIUM to (Color(0xFF8FE3FF) to Color(0xFF4E8DF0)), Mode.BUBBLES to (Color(0xFFC8F3FF) to Color(0xFF7FD3F5)),
   Mode.DRUMS to (Color(0xFFFFE1D2) to Color(0xFFFFB9A0)), Mode.PEEKABOO to (Color(0xFFFFF3CF) to Color(0xFFFFD9A8)),
-  Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)))
+  Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)))
 
 /** Animated picture icon for each mode (no text). */
 fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f) {
@@ -106,6 +106,10 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         scale(o, o, d.center) { drawCritter(Critter.COW, d.center + Offset(0f, s * 0.03f), s * 0.12f, Offset(0f, 0.3f), 0f, 0.4f) }
         val pw = d.width * (1 - o * 0.88f); drawRect(Color(0xFFE25A4C), d.topLeft, Size(pw, d.height)); drawRect(Color(0xFFFFF7EC), d.topLeft, Size(pw, d.height), style = Stroke(s * 0.015f))
         drawLine(Color(0xFFFFF7EC), d.topLeft, Offset(d.left + pw, d.bottom), s * 0.012f); drawLine(Color(0xFFFFF7EC), Offset(d.left, d.bottom), Offset(d.left + pw, d.top), s * 0.012f) }
+      Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
+        for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.93f - bs * (i + 0.5f))
+          drawRoundRect(Pal.vivid[(i * 2 + 1) % Pal.vivid.size], bc - Offset(bs / 2, bs / 2), Size(bs, bs), CornerRadius(bs * 0.18f))
+          drawStar(bc, bs * 0.26f, Color.White.copy(alpha = 0.9f)) } }
       Mode.PIANO -> { val kw = s * 0.09f; val hit = ((t * 4f).toInt()) % 8
         for (i in 0 until 8) { val x = rc.left + s * 0.1f + i * (kw + s * 0.012f); val lit = i == hit
           drawRoundRect(RAINBOW[i].lighten(if (lit) 0.35f else 0f), Offset(x, rc.top + s * (if (lit) 0.36f else 0.34f)), Size(kw, s * 0.5f), CornerRadius(kw * 0.3f)) }

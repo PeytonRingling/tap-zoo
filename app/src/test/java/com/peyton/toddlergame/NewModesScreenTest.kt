@@ -42,6 +42,8 @@ class NewModesScreenTest {
   @Test fun ballPit() = play("ballpit") { BallPitScreen() }
   @Test fun liftTheFlap() = play("flap") { LiftFlapScreen() }
   @Test fun piano() = play("piano") { PianoScreen() }
+  @Test fun blocks() = play("blocks") { BlocksScreen() }
+  @Config(qualifiers = "w411dp-h797dp-port-xxhdpi") @Test fun blocksFolded() = play("blocks-f") { BlocksScreen() }
   @Config(qualifiers = "w411dp-h797dp-port-xxhdpi") @Test fun ballPitFolded() = play("ballpit-f") { BallPitScreen() }
   @Config(qualifiers = "w411dp-h797dp-port-xxhdpi") @Test fun liftTheFlapFolded() = play("flap-f") { LiftFlapScreen() }
   @Config(qualifiers = "w411dp-h797dp-port-xxhdpi") @Test fun pianoFolded() = play("piano-f") { PianoScreen() }
