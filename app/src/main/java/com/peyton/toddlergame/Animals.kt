@@ -145,7 +145,7 @@ internal enum class Habitat(val animals: List<Critter>, val sky: Color, val grou
 
 /** Animals soundboard: one habitat of 6 big tiles at a time. Big arrow buttons at the sides (or a swipe) go to the next habitat, round
  *  and round. A tap plays the animal's clip (sound + name); tapping it again soon plays its second call where it has one. */
-internal class AnimalsModel {
+internal class AnimalsModel(private val sink: SoundSink = GameSound) {
   companion object { const val SECOND_TAP = 3f; const val SWIPE = 0.12f; const val ARROW = 0.12f; const val SLIDE = 0.35f }
   val friends = Critter.entries.map { Friend(it) }
   val parts = Particles()
@@ -165,7 +165,7 @@ internal class AnimalsModel {
   private var kw = -1f; private var kh = -1f; private var rectsCache: List<Rect> = emptyList()
   /** The 6 tiles between the arrows; cached per size (asked for every frame and every tap). */
   fun rects(): List<Rect> { if (w != kw || h != kh) { rectsCache = Layout.grid(6, w - arrowW() * 2, h, min(w, h) * 0.05f, square = true, tidy = true).map { it.translate(Offset(arrowW(), 0f)) }; kw = w; kh = h }; return rectsCache }
-  fun turn(dir: Int) { page = (page + dir).mod(Habitat.entries.size); pageAt = t; pageDir = dir; Audio.play(Sfx.whoosh, 0.35f); Fx.tap() }
+  fun turn(dir: Int) { page = (page + dir).mod(Habitat.entries.size); pageAt = t; pageDir = dir; sink.play(Sfx.whoosh, 0.35f); sink.haptic() }
   fun down(id: Long, p: Offset) { touches[id] = p; downAt[id] = p; tap(p) }
   fun move(id: Long, p: Offset) { touches[id] = p; lastTouch = t }
   /** A finger that travelled far sideways is a swipe: the page follows it. */
@@ -180,15 +180,27 @@ internal class AnimalsModel {
     val (l, r) = arrows(); val ar = arrowR() * 1.3f
     if ((p - l).getDistance() < ar) { turn(-1); return }
     if ((p - r).getDistance() < ar) { turn(1); return }
-    val rs = rects(); val i = rs.indexOfFirst { it.contains(p) }
+    val i = tileAt(p)
+    val rs = rects()
     if (i < 0) { parts.burst(p.x, p.y, 6, kind = 1, speed = 300f, size = 12f); return }
     val f = pageFriends()[i]; val rc = rs[i]
     if (t - f.hit > 0.25f) {
       f.variant = if (t - f.hit < SECOND_TAP && f.k in AnimalSounds.VARIANTS) f.variant + 1 else 0
-      AnimalSounds.play(f.k, variant = f.variant); Fx.tap(); f.talkUntil = t + AnimalSounds.talkSecs(f.k, f.variant)
+      sink.animalTap(f.k, f.variant); sink.haptic(); f.talkUntil = t + AnimalSounds.talkSecs(f.k, f.variant)
     }
     f.hit = t
     parts.burst(rc.center.x, rc.center.y - rc.height * 0.2f, 18, kind = if (i % 2 == 0) 2 else 1, speed = 900f, size = rc.width * 0.04f)
+  }
+  /** The tile under [p]; a tap in the gap between tiles goes to the nearest one (small fingers land between). -1 = no tile near. */
+  fun tileAt(p: Offset): Int {
+    val rs = rects(); val gap = min(w, h) * 0.05f
+    var best = -1; var bd = Float.MAX_VALUE
+    for ((i, r) in rs.withIndex()) {
+      if (r.contains(p)) return i
+      if (!r.inflate(gap).contains(p)) continue
+      val d = (p - r.center).getDistance(); if (d < bd) { bd = d; best = i }
+    }
+    return best
   }
   /** Idle life: blinks and a little head-tilt now and then, at random times per animal. */
   fun step(dt: Float) {
@@ -234,6 +246,11 @@ fun AnimalsScreen() {
       rotate(wig, Offset(c.x, c.y + r)) { scale(1 + sq, 1 - sq, c) {
         drawCritter(f.k, c, r, Offset(d.x / len, d.y / len), if (since < 0.6f) 0.75f else blink, mouthOpen)
       } }
+      if (talking) {   // sound waves: two soft arcs ripple out on both sides for as long as it calls
+        val wc = Pal.vivid[(Habitat.entries.indexOf(m.habitat()) * 6 + i) % Pal.vivid.size]
+        for (j in 0..1) { val ph = (since * 1.4f + j * 0.5f) % 1f; val rr = r * (1.2f + 0.45f * ph)
+          for (sd in listOf(-1f, 1f)) drawArc(wc.copy(alpha = 0.6f * (1 - ph)), if (sd > 0) -30f else 150f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2),
+            style = Stroke(r * 0.07f, cap = StrokeCap.Round)) } }
       if (idle && i == attract) drawHand(c + Offset(r * 0.4f, r * 0.4f), r * 0.35f, abs(sin(t * 3f)))
     }
     // big round arrows with a peek at the next habitat's first animal; dots show where we are
