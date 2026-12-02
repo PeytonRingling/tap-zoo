@@ -58,7 +58,7 @@ next to) and trimmed; every word was checked by a speech recogniser prompted wit
 The private ElevenLabs callouts are "Kitty!", "Chick!", "Cow!", "Doggy!", "Ducky!", "Froggy!", "Lion!" (heard by the same recogniser).
 
 ## Music
-### music_balloons.ogg (Balloons, Splash pond) and music_bubbles.ogg (Bubbles, Wash): Kevin MacLeod, CC BY 4.0
+### music_balloons.ogg (Balloons, Splash pond) and music_bubbles.ogg (Bubbles, Wash, Ball pit): Kevin MacLeod, CC BY 4.0
 In this public repo (CC BY 4.0 allows redistribution with credit). The same credit appears in the app: Parent settings › Credits.
 ```
 "Monkeys Spinning Monkeys" Kevin MacLeod (incompetech.com)
@@ -87,4 +87,5 @@ Made from Freesound's public previews. It's one 119 ms hit, 16-bit mono 44.1 kHz
 it at 7 pitch steps (±8%, bigger balloon = lower). If the file is missing, the synthesized pop in Sound.kt is used.
 
 ## Other effects
-Synthesized in code at runtime (Sound.kt), including the bubble pops. The synthesized animal voices (including the pig's oink) only play as a fallback before a clip loads or if one is missing.
+Synthesized in code at runtime (Sound.kt), including the bubble pops, Ball pit boings and the Rainbow piano notes. The piano's idle demo is
+"Twinkle Twinkle Little Star" (traditional melody, public domain), played from the note list in Piano.kt. The synthesized animal voices (including the pig's oink) only play as a fallback before a clip loads or if one is missing.
