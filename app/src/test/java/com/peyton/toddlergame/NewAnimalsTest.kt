@@ -4,12 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-/** v13.3 animals: horse, sheep, rooster, owl and donkey, each with a real recording in the public repo, credited. */
+/** The soundboard has 18 animals: 7 private clips plus 11 real public recordings (v13.3 horse, sheep, rooster, owl, donkey; v13.4 pig, elephant, goat, hen, turkey, monkey). */
 class NewAnimalsTest {
-  private val added = listOf(Critter.HORSE, Critter.SHEEP, Critter.ROOSTER, Critter.OWL, Critter.DONKEY)
+  private val added = listOf(Critter.HORSE, Critter.SHEEP, Critter.ROOSTER, Critter.OWL, Critter.DONKEY, Critter.ELEPHANT, Critter.GOAT, Critter.HEN, Critter.TURKEY, Critter.MONKEY)
 
   @Test fun theyreOnTheSoundboard() {
-    assertTrue(Critter.entries.containsAll(added)); assertEquals(13, Critter.entries.size)
+    assertTrue(Critter.entries.containsAll(added)); assertEquals(18, Critter.entries.size)
     assertEquals("no animal twice", Critter.entries.size, Critter.entries.map { it.name }.toSet().size)
   }
 
@@ -19,10 +19,12 @@ class NewAnimalsTest {
       assertTrue("$f exists", f.exists()); assertTrue("$f small: ${f.length()}", f.length() in 3_000L..40_000L)
       assertTrue("animal_${k.name.lowercase()}.ogg credited", credits.contains("animal_${k.name.lowercase()}.ogg")) }
     assertTrue("CC BY credit in the app", CREDITS.contains("Lemasson") && CREDITS.contains("CC BY 4.0"))
-    assertFalse("only free licences", Regex("animal_(horse|sheep|rooster|owl|donkey).*(NC|ND|BY-SA)").containsMatchIn(credits))
+    assertFalse("only free licences", Regex("animal_(horse|sheep|rooster|owl|donkey|piggy|elephant|goat|hen|turkey|monkey).*(NC|ND|BY-SA)").containsMatchIn(credits))
   }
 
   @Test fun eachStillHasASynthFallback() {
     for (k in added) { val s = Sfx.animal.getValue(k); assertTrue(s.size > Sfx.RATE / 5); assertTrue(s.all { it.isFinite() && kotlin.math.abs(it) <= 1.5f }) }
   }
+
+  @Test fun theAnimalsThatWereSkippedAreNotThere() { assertTrue(Critter.entries.none { it.name in setOf("WOLF", "BEAR") }) }
 }

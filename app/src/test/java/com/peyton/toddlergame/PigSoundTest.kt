@@ -7,7 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 
-/** The pig's oink-oink: two short, low, buzzy grunts that glide down, as loud as the other animals. */
+/** The synthesized pig oink-oink (the fallback before the real clip loads): two short, low, buzzy grunts that glide down, as loud as the other animals. */
 class PigSoundTest {
   private val R = Sfx.RATE
   private val o = Sfx.oinkOink
@@ -28,10 +28,10 @@ class PigSoundTest {
     return out
   }
 
-  @Test fun pigPlaysTheSynthOinkNotTheSquealyClip() {
+  @Test fun synthOinkIsOnlyTheFallbackForTheRealPigClip() {
     assertSame(o, Sfx.animal.getValue(Critter.PIG))
-    assertTrue(Critter.PIG in AnimalSounds.SYNTH_ONLY)
-    assertEquals("only the pig skips its clip", setOf(Critter.PIG), AnimalSounds.SYNTH_ONLY)
+    assertEquals("animal_piggy", AnimalSounds.clipName[Critter.PIG])   // real grunt + "Piggy!" (v13.4); never the squealy private animal_pig
+    assertTrue(Critter.PIG in AnimalSounds.PUBLIC)
   }
 
   @Test fun twoShortOinks() {

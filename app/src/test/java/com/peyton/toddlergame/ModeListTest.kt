@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,9 +18,21 @@ class ModeListTest {
   private val c = ApplicationProvider.getApplicationContext<Context>()
 
   @Test fun tilesAndBedtimeIsNotOne() {
-    assertEquals(listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.AQUARIUM, Mode.BUBBLES, Mode.VEHICLES, Mode.DRUMS, Mode.PEEKABOO, Mode.PAINT, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND), Mode.TILES)
+    assertEquals(listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND), Mode.TILES)
     assertFalse(Mode.BEDTIME in Mode.TILES)
     assertEquals(Mode.TILES + Mode.BEDTIME, Mode.entries)
+  }
+
+  /** Cars & trains (v13.4) is gone: a saved menu that had it, or a start name for it, just loses it. */
+  @Test fun carsAndTrainsIsGoneAndSavedSettingsDropIt() {
+    assertTrue(Mode.entries.none { it.name == "VEHICLES" })
+    assertEquals("only the 11 tiles are left", 11, Mode.TILES.size)
+    val v13 = setOf("BALLOONS", "ANIMALS", "AQUARIUM", "BUBBLES", "VEHICLES", "DRUMS", "PEEKABOO", "PAINT", "FIREWORKS", "FEED", "WASH", "POND")
+    assertEquals("a v13 menu with every tile keeps the other 11", Mode.TILES.toSet(), enabledFrom(v13, v13))
+    assertEquals(setOf(Mode.PAINT, Mode.BALLOONS), enabledFrom(setOf("VEHICLES", "PAINT", "BALLOONS"), v13))
+    assertEquals("only the dropped tile saved: everything shows", Mode.TILES.toSet(), enabledFrom(setOf("VEHICLES"), v13))
+    assertNull("a saved/starting screen name for it opens the menu", runCatching { Mode.valueOf("VEHICLES") }.getOrNull())
+    assertTrue("no vehicle honks or sounds left", Sfx::class.java.declaredMethods.none { it.name.contains("honks") })
   }
 
   @Test fun savedTilesKeepTheOnesThatStillExist() {

@@ -33,7 +33,7 @@ class AnimalsTapTest {
     rule.mainClock.advanceTimeBy(500)
     var tiles = 0
     rule.onRoot().performTouchInput {
-      val r = Layout.grid(Critter.entries.size, width.toFloat(), height.toFloat(), min(width, height) * 0.04f, square = true)
+      val r = Layout.grid(Critter.entries.size, width.toFloat(), height.toFloat(), min(width, height) * 0.04f, square = true, tidy = true)
       tiles = r.size
       r.forEach { down(it.center); up() }
     }

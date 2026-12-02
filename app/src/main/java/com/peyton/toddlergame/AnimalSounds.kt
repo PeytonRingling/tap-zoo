@@ -6,36 +6,39 @@ import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
 
-/** Animal voice clips played through SoundPool: res/raw/animal_*.ogg from the private `sounds/` submodule (the first 8 animals) and
- *  public-domain/CC recordings in this repo (horse, sheep, rooster, owl, donkey), see SOUND_CREDITS.md.
- *  Clips are looked up by name, so a build without the submodule has none; then (or before a clip loads) the
+/** Animal voice clips played through SoundPool: res/raw/animal_*.ogg. Every clip is the animal's sound, a short gap, then its spoken name
+ *  ("Piggy!"). The first 7 (dog, cat, cow, frog, lion, chick, duck) are ElevenLabs clips from the private `sounds/` submodule; the other
+ *  11 are real public-domain/CC recordings plus a Piper TTS name, built by tools/prepare_animals.py and kept in this repo, see SOUND_CREDITS.md.
+ *  Clips are looked up by name, so a build without the submodule has the 11 public ones; for the rest (or before a clip loads) the
  *  synthesized voice plays instead. */
 object AnimalSounds {
   private var pool: SoundPool? = null
   private val ids = HashMap<Critter, Int>(); private val ready = HashSet<Int>()
   private val main by lazy { Handler(Looper.getMainLooper()) }
   private var lastPlay = 0L
-  /** The pig has no clip on purpose: the generated `animal_pig` clip is a run of high (~500 Hz) tonal squeals that don't read as
-   *  a pig, so it always uses the synthesized oink-oink ([Sfx.oinkOink]) instead. */
-  internal val SYNTH_ONLY = setOf(Critter.PIG)
-  private val names = mapOf(Critter.DOG to "animal_dog", Critter.CAT to "animal_cat", Critter.COW to "animal_cow",
-    Critter.FROG to "animal_frog", Critter.LION to "animal_lion", Critter.CHICK to "animal_chick", Critter.DUCK to "animal_duck",
-    // public recordings in app/src/main/res/raw (tools/prepare_animals.py), always in the build
-    Critter.HORSE to "animal_horse", Critter.SHEEP to "animal_sheep", Critter.ROOSTER to "animal_rooster", Critter.OWL to "animal_owl", Critter.DONKEY to "animal_donkey")
+  /** Resource name of each critter's clip. The pig's is `animal_piggy` (real grunt + "Piggy!"), not the private `animal_pig`. */
+  internal val clipName: Map<Critter, String> = Critter.entries.associateWith { if (it == Critter.PIG) "animal_piggy" else "animal_${it.name.lowercase()}" }
+  /** The clips that live in the public repo (always in the build); the other 7 come from the private submodule. */
+  internal val PUBLIC = setOf(Critter.PIG, Critter.HORSE, Critter.SHEEP, Critter.ROOSTER, Critter.OWL, Critter.DONKEY, Critter.ELEPHANT, Critter.GOAT, Critter.HEN, Critter.TURKEY, Critter.MONKEY)
+  /** Length of each clip in seconds (animal + name); an animal "talks" (mouth moves) that long. Checked against the files by AnimalNamesTest. */
+  internal val CLIP_SECS = mapOf(Critter.DOG to 1.38f, Critter.CAT to 1.31f, Critter.COW to 1.33f, Critter.FROG to 1.26f, Critter.LION to 1.40f, Critter.CHICK to 1.17f,
+    Critter.DUCK to 1.24f, Critter.PIG to 1.41f, Critter.HORSE to 2.62f, Critter.SHEEP to 1.74f, Critter.ROOSTER to 3.03f, Critter.OWL to 1.44f, Critter.DONKEY to 3.10f,
+    Critter.ELEPHANT to 2.51f, Critter.GOAT to 1.96f, Critter.HEN to 1.92f, Critter.TURKEY to 1.69f, Critter.MONKEY to 2.71f)
+  fun talkSecs(k: Critter): Float = CLIP_SECS[k] ?: 1.3f
 
   /** Raw resource id for [name], or 0 if this build doesn't include it (public clone without the sounds submodule). */
   @android.annotation.SuppressLint("DiscouragedApi")
   private fun rawId(c: Context, name: String): Int = c.resources.getIdentifier(name, "raw", c.packageName)
 
-  /** How many animal clips this build uses: 12 with the sounds submodule (all but [SYNTH_ONLY]), 5 (the public ones) without. */
-  internal fun available(c: Context): Int = names.values.count { rawId(c, it) != 0 }
+  /** How many animal clips this build uses: 18 with the sounds submodule, the 11 public ones without. */
+  internal fun available(c: Context): Int = clipName.values.count { rawId(c, it) != 0 }
 
   fun init(c: Context) {
     if (pool != null) return
     val p = SoundPool.Builder().setMaxStreams(3) // capped so taps can't pile up
       .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     p.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(ready) { ready += id } }
-    names.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids[k] = p.load(c, r, 1) } }
+    clipName.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids[k] = p.load(c, r, 1) } }
     pool = p
   }
   fun release() { pool?.release(); pool = null; ids.clear(); synchronized(ready) { ready.clear() } }

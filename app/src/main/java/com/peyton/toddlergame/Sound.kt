@@ -50,6 +50,11 @@ object Sfx {
       Critter.SHEEP to baa,
       Critter.ROOSTER to seq(tone(500.0, 650.0, 0.12, harm = 0.9, noise = 0.15), tone(650.0, 700.0, 0.12, harm = 0.9, noise = 0.15), tone(700.0, 750.0, 0.14, harm = 0.9, noise = 0.15), tone(800.0, 560.0, 0.4, vib = 20.0, vibRate = 12.0, harm = 0.9, noise = 0.15, decay = 1.5)),
       Critter.OWL to seq(tone(420.0, 390.0, 0.22, harm = 0.15, decay = 1.5), silence(0.12), tone(430.0, 370.0, 0.4, harm = 0.15, decay = 1.5)),
+      Critter.ELEPHANT to trumpet,
+      Critter.GOAT to seq(tone(560.0, 470.0, 0.3, vib = 45.0, vibRate = 32.0, harm = 0.9, noise = 0.1, decay = 1.2, gain = 0.6), silence(0.06), tone(600.0, 480.0, 0.34, vib = 45.0, vibRate = 32.0, harm = 0.9, noise = 0.1, decay = 1.2, gain = 0.6)),
+      Critter.HEN to seq(tone(700.0, 600.0, 0.07, harm = 0.9, noise = 0.2), silence(0.05), tone(720.0, 620.0, 0.07, harm = 0.9, noise = 0.2), silence(0.05), tone(740.0, 640.0, 0.07, harm = 0.9, noise = 0.2), silence(0.06), tone(520.0, 760.0, 0.3, vib = 18.0, vibRate = 12.0, harm = 0.9, noise = 0.15)),
+      Critter.TURKEY to seq(tone(700.0, 560.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(640.0, 520.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(600.0, 480.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(560.0, 440.0, 0.1, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0)),
+      Critter.MONKEY to seq(tone(500.0, 650.0, 0.12, harm = 0.7), silence(0.04), tone(520.0, 700.0, 0.12, harm = 0.7), silence(0.04), tone(600.0, 950.0, 0.2, harm = 0.7, noise = 0.1), tone(950.0, 700.0, 0.22, harm = 0.7, noise = 0.1)),
       Critter.DONKEY to seq(tone(950.0, 850.0, 0.28, harm = 0.9, noise = 0.2, decay = 0.8), tone(380.0, 320.0, 0.38, harm = 0.9, noise = 0.3, decay = 0.8), tone(950.0, 850.0, 0.28, harm = 0.9, noise = 0.2, decay = 0.8), tone(380.0, 300.0, 0.4, harm = 0.9, noise = 0.3, decay = 1.5)),
     )
   }
@@ -95,14 +100,6 @@ object Sfx {
   val bubblePop by lazy { tone(900.0, 1600.0, 0.06, harm = 0.0, decay = 6.0, gain = 0.5) }
   val plip by lazy { tone(1200.0, 1800.0, 0.05, harm = 0.0, decay = 4.0, gain = 0.6) }
   val snap by lazy { seq(tone(2500.0, 2500.0, 0.025, noise = 0.9), silence(0.05), tone(2700.0, 2700.0, 0.025, noise = 0.9)) }
-  val zoom by lazy { tone(180.0, 520.0, 0.55, noise = 0.25, harm = 0.8, decay = 1.5, gain = 0.45) }
-  private fun horn(a: Double, b: Double, secs: Double) = mix(tone(a, a, secs, harm = 0.9, decay = 0.6, gain = 0.6), tone(b, b, secs, harm = 0.9, decay = 0.6, gain = 0.6))
-  /** 0 car beep-beep, 1 bus, 2 truck, 3 train toot */
-  val honks: List<FloatArray> by lazy { listOf(
-    seq(horn(440.0, 554.0, 0.13), silence(0.06), horn(440.0, 554.0, 0.16)),
-    horn(311.0, 392.0, 0.45),
-    seq(horn(233.0, 294.0, 0.3), silence(0.05), horn(233.0, 294.0, 0.3)),
-    seq(mix(horn(370.0, 466.0, 0.55), tone(554.0, 554.0, 0.55, vib = 6.0, harm = 0.8, decay = 0.6, gain = 0.5)), silence(0.05), mix(horn(370.0, 466.0, 0.25), tone(554.0, 554.0, 0.25, harm = 0.8, gain = 0.5)))) }
   val kick by lazy { tone(140.0, 45.0, 0.35, harm = 0.1, decay = 5.0, gain = 1.2) }
   val tom by lazy { tone(260.0, 170.0, 0.35, harm = 0.25, decay = 4.5) }
   val snare by lazy { mix(tone(220.0, 180.0, 0.18, decay = 6.0, gain = 0.6), tone(4000.0, 4000.0, 0.22, noise = 1.0, decay = 6.0, gain = 0.55)) }
@@ -162,8 +159,8 @@ object Sfx {
 
   /** Synthesizes every lazy sound up front (call off the main thread at startup) so the first tap in a mode doesn't stall
    *  the UI while its sounds are generated. `by lazy` is synchronized, so racing a tap is safe. Returns them for tests. */
-  fun prewarm(): List<FloatArray> = animal.values + bells + xylo + honks +
-    listOf(peekaboo, giggle, chime, boom, balloonPop, wheee, blub, inflate, bubblePop, plip, snap, zoom, kick, tom, snare, cymbal, march, whoosh) +
+  fun prewarm(): List<FloatArray> = animal.values + bells + xylo +
+    listOf(peekaboo, giggle, chime, boom, balloonPop, wheee, blub, inflate, bubblePop, plip, snap, kick, tom, snare, cymbal, march, whoosh) +
     comboNotes + blubs + listOf(squeak, crackle, chomp, burp, scrub, shower, twinkle, bigBoom, pucker, crunch, splash, blowDry, trumpet, baa, swish) + plops
 }
 

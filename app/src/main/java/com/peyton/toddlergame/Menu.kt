@@ -42,7 +42,6 @@ import kotlin.random.Random
 
 val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), Mode.ANIMALS to (Color(0xFFD7F5C8) to Color(0xFFA8E39A)),
   Mode.AQUARIUM to (Color(0xFF8FE3FF) to Color(0xFF4E8DF0)), Mode.BUBBLES to (Color(0xFFC8F3FF) to Color(0xFF7FD3F5)),
-  Mode.VEHICLES to (Color(0xFFFFF0C9) to Color(0xFFFFD58A)),
   Mode.DRUMS to (Color(0xFFFFE1D2) to Color(0xFFFFB9A0)), Mode.PEEKABOO to (Color(0xFFFFF3CF) to Color(0xFFFFD9A8)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)))
 
@@ -64,9 +63,6 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         scale(dir, 1f, c + Offset(fx, 0f)) { drawFish(c + Offset(fx, sin(t * 2f) * s * 0.03f), s * 0.2f, Pal.tangerine, Color.White, sin(t * 8f) * 18f) } }
       Mode.BUBBLES -> for (i in 0 until 4) { val k = ((t * 0.25f + i * 0.25f) % 1f); val bc = Offset(rc.left + s * (0.25f + 0.17f * i) + sin(t * 2 + i) * s * 0.04f, rc.bottom + s * 0.15f - k * s * 1.3f); val br = s * (0.1f + 0.04f * (i % 2))
         drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.1f), Pal.vivid[i * 2].copy(alpha = 0.5f)), bc, br), br, bc); drawCircle(Color.White.copy(alpha = 0.8f), br, bc, style = Stroke(s * 0.012f)); drawCircle(Color.White, br * 0.2f, bc + Offset(br * 0.35f, -br * 0.4f)) }
-      Mode.VEHICLES -> { drawRoundRect(Color(0xFF8E8AAE), Offset(rc.left, c.y + s * 0.18f), Size(rc.width, s * 0.14f))
-        var x = rc.left - (t * s * 0.3f) % (s * 0.25f); while (x < rc.right) { drawRect(Color.White.copy(alpha = 0.8f), Offset(x, c.y + s * 0.245f), Size(s * 0.1f, s * 0.015f)); x += s * 0.25f }
-        drawVehicle(0, c.x - s * 0.3f, c.y + s * 0.2f - abs(sin(t * 8f)) * s * 0.01f, s * 0.4f, Pal.coral, t, t * 300f) }
       Mode.DRUMS -> { for (i in 0 until 4) { val bh = s * (0.4f - i * 0.05f); val bx = rc.left + s * (0.16f + i * 0.18f); val hit = ((t * 3f).toInt() % 4 == i)
           clayRect(Rect(bx, c.y - s * 0.12f - bh / 2, bx + s * 0.13f, c.y - s * 0.12f + bh / 2), s * 0.05f, RAINBOW[i * 2].lighten(if (hit) 0.25f else 0f), 0.6f) }
         val dc = Offset(c.x, c.y + s * 0.3f); drawRoundRect(Brush.horizontalGradient(listOf(Pal.coral.darken(0.1f), Pal.coral.lighten(0.25f), Pal.coral.darken(0.15f)), dc.x - s * 0.25f, dc.x + s * 0.25f), Offset(dc.x - s * 0.25f, dc.y - s * 0.05f), Size(s * 0.5f, s * 0.2f), CornerRadius(s * 0.05f))
@@ -190,6 +186,8 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
   var vol by remember { mutableIntStateOf(Prefs.volume) }
   var hap by remember { mutableStateOf(Prefs.haptics) }
   var bstream by remember { mutableStateOf(Prefs.balloonStream) }
+  var favFirst by remember { mutableStateOf(Prefs.favoritesFirst) }
+  var favReset by remember { mutableStateOf(false) }
   val time = rememberTicker()
   val label = TextStyle(fontSize = 18.sp, color = Color(0xFF333344), fontWeight = FontWeight.SemiBold)
   Box(Modifier.fillMaxSize().background(Color(0xCC101020)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
@@ -206,6 +204,17 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
         Box(Modifier.size(64.dp, 36.dp).background(if (hap) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { hap = !hap; Prefs.haptics = hap; Fx.haptics = hap; Fx.tap() },
           contentAlignment = if (hap) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
       }
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+          BasicText("Favorites first", style = label)
+          BasicText("Menu shows the most played games first (changes next time the menu opens).", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
+        }
+        Box(Modifier.testTag("favorites_toggle").size(64.dp, 36.dp).background(if (favFirst) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { favFirst = !favFirst; Prefs.favoritesFirst = favFirst },
+          contentAlignment = if (favFirst) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
+      }
+      Box(Modifier.testTag("favorites_reset").background(if (favReset) Color(0xFFE4E2F2) else Color(0xFF4D96FF), RoundedCornerShape(14.dp))
+        .clickable { Prefs.resetFavorites(); favReset = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        BasicText(if (favReset) "Favorites reset" else "Reset favorites", style = label.copy(color = if (favReset) Color(0xFF666677) else Color.White, fontSize = 15.sp)) }
       // Wraps onto a second line instead of scrolling sideways, so every switch (Pond is the 5th) is always visible.
       @OptIn(ExperimentalLayoutApi::class)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -280,7 +289,10 @@ internal val CREDITS = listOf("Monkeys Spinning Monkeys", "Beachfront Celebratio
 } + "\n\nBalloon pop: \"Pop 01\" by LilMati and \"Balloon Pop\" by Breviceps (freesound.org, CC0)." +
   "\nHorse whinny: Lemasson A, Remeuf K, Trabalon M, Cuir F, Hausberger M (2015), PLOS ONE 10(2): e0118468, S2 Sound, CC BY 4.0 " +
   "(creativecommons.org/licenses/by/4.0), trimmed. Sheep, rooster (PDSounds), owl (US National Park Service): public domain. " +
-  "Donkey: felix.blume (freesound.org, CC0)." +
+  "Pig: \"Pig grunt\" by erdie (Wikimedia Commons, CC BY 3.0, creativecommons.org/licenses/by/3.0), trimmed. " +
+  "Monkey: chimpanzee pant-hoot by Fedurek P et al. (Wikimedia Commons, CC BY 4.0), trimmed. " +
+  "Donkey (BremerLoch-Esel, Jürgen Howaldt), goat, hen and turkey (PDSounds): public domain. Elephant: Zagzav12 (CC0). " +
+  "Animal names spoken by the Piper text-to-speech voice trained on LJ Speech (public domain)." +
   "\nOther animal sounds made with elevenlabs.io. Other music and sounds are original to Tap Zoo."
 
 /** Six bars, 0 = muted (red). */
