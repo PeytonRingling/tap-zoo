@@ -54,19 +54,23 @@ object BgMusic {
     if (more) h.postDelayed(this, 16) else ticking = false
   } }
 
+  /** False between onPause and onResume: a track picked then is loaded but not started, so music never plays in the background. */
+  @Volatile var foreground = true; private set
   fun has(c: Context, name: String) = name.isNotEmpty() && c.resources.getIdentifier(name, "raw", c.packageName) != 0
 
   internal fun play(c: Context, pick: MusicPick) {
     ducker.depth = pick.duckDepth
-    if (currentName == pick.name && mp != null) { base = pick.level; apply(); try { if (mp?.isPlaying == false) mp?.start() } catch (_: Exception) {}; return }
+    if (currentName == pick.name && mp != null) { base = pick.level; apply(); try { if (foreground && mp?.isPlaying == false) mp?.start() } catch (_: Exception) {}; return }
     stop(); fadeK = 1f; ducker.reset()
     val id = c.resources.getIdentifier(pick.name, "raw", c.packageName)
     mp = if (id == 0) null else try { MediaPlayer.create(c, id)?.apply { isLooping = true } } catch (_: Exception) { null }
-    currentName = pick.name; base = pick.level; apply(); try { mp?.start() } catch (_: Exception) {}
+    currentName = pick.name; base = pick.level; apply(); try { if (foreground) mp?.start() } catch (_: Exception) {}
   }
   fun stop() { try { mp?.release() } catch (_: Exception) {}; mp = null; currentName = "" }
-  fun pause() { try { mp?.pause() } catch (_: Exception) {} }
-  fun resume() { try { if (currentName.isNotEmpty()) mp?.start() } catch (_: Exception) {} }
+  fun pause() { foreground = false; try { mp?.pause() } catch (_: Exception) {} }
+  fun resume() { foreground = true; try { if (currentName.isNotEmpty()) mp?.start() } catch (_: Exception) {} }
+  /** Whether the player is actually playing (tests). */
+  internal fun isPlaying() = try { mp?.isPlaying == true } catch (_: Exception) { false }
   fun setFade(f: Float) { fadeK = f; apply() }
   /** Called from any thread whenever a sound effect starts. */
   fun duck() { h.post { ducker.duck(SystemClock.uptimeMillis()); if (!ticking) { ticking = true; lastTick = SystemClock.uptimeMillis(); h.post(tick) } } }
@@ -106,7 +110,7 @@ fun DrawScope.drawFramedPhoto(img: ImageBitmap, c: Offset, s: Float, tilt: Float
   clayRect(outer, s * 0.1f, Color.White, 0.8f)
   val inner = outer.deflate(s * 0.06f)
   val side = min(img.width, img.height); val src = IntOffset((img.width - side) / 2, (img.height - side) / 2)
-  clipPath(Path().apply { addRoundRect(RoundRect(inner, CornerRadius(s * 0.07f))) }) {
+  clipPath(tmpPath().apply { addRoundRect(RoundRect(inner, CornerRadius(s * 0.07f))) }) {
     drawImage(img, src, IntSize(side, side), IntOffset(inner.left.toInt(), inner.top.toInt()), IntSize(inner.width.toInt(), inner.height.toInt()))
   }
   drawHeart(Offset(outer.right - s * 0.1f, outer.bottom - s * 0.1f), s * 0.07f, Pal.pink)
@@ -149,7 +153,7 @@ fun ParadeOverlay() {
       val hop = -abs(sin(p * 7f + i)) * r * 0.5f; val c = Offset(x, base + hop)
       softShadow(Rect(x - r * 0.7f, base + r * 0.95f, x + r * 0.7f, base + r * 1.15f), r * 0.2f, r * 0.12f)
       drawLine(Color(0xFF9A93B8), c + Offset(r * 0.6f, 0f), c + Offset(r * 0.8f, -r * 1.8f), r * 0.06f)
-      drawPath(Path().apply { moveTo(c.x + r * 0.8f, c.y - r * 1.8f); lineTo(c.x + r * 1.5f, c.y - r * 1.6f); lineTo(c.x + r * 0.8f, c.y - r * 1.35f); close() }, Pal.vivid[i % 9])
+      drawPath(tmpPath().apply { moveTo(c.x + r * 0.8f, c.y - r * 1.8f); lineTo(c.x + r * 1.5f, c.y - r * 1.6f); lineTo(c.x + r * 0.8f, c.y - r * 1.35f); close() }, Pal.vivid[i % 9])
       rotate(sin(p * 7f + i) * 8f, c) { drawCritter(k, c, r, Offset(1f, 0f), 0f, if (sin(p * 3f + i) > 0.5f) 0.6f else 0f) }
     }
     if (Random.nextFloat() < 0.3f) parts.burst(lead, base - r, 2, Pal.vivid, kind = 4, speed = 400f, size = r * 0.12f, up = 300f, decay = 0.6f)

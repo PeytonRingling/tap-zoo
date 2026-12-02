@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     val start = intent?.getStringExtra("screen")
     setContent { App(start, onExit = { unlock(); finishAndRemoveTask() }, onLock = { on -> if (on) lock() else unlock() }) }
   }
-  override fun onResume() { super.onResume(); Audio.start(); BgMusic.resume(); hideBars()
+  override fun onResume() { super.onResume(); Audio.start(); BgMusic.resume(); AnimalSounds.resume(); hideBars()
     if (Prefs.kidLock && !askedThisSession) { askedThisSession = true; window.decorView.post { lock() } }
     Updater.onResume(this, lifecycleScope) }
 
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
   fun lock() { if (!Prefs.kidLock || isLocked()) return; try { startLockTask() } catch (_: Exception) {} }
   fun unlock() { if (!isLocked()) return; try { stopLockTask() } catch (_: Exception) {} }
   private fun isLocked() = (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
-  override fun onPause() { super.onPause(); Audio.stop(); BgMusic.pause() }
+  override fun onPause() { super.onPause(); Audio.stop(); BgMusic.pause(); AnimalSounds.pause() }
   override fun onDestroy() { super.onDestroy(); if (isFinishing) AnimalSounds.release() }
   override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }
   private fun hideBars() {

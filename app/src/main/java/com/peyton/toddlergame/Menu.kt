@@ -49,7 +49,7 @@ val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), M
 fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f) {
   val rad = rc.minDimension * 0.24f; val (c1, c2) = MODE_BG.getValue(mode)
   if (elevation > 0f) softShadow(Rect(rc.left + rad * 0.2f, rc.top + rad * 0.4f, rc.right - rad * 0.2f, rc.bottom + rad * 0.25f), rad, rad * 0.45f * elevation, Pal.shadow.copy(alpha = 0.25f))
-  clipPath(Path().apply { addRoundRect(RoundRect(rc, CornerRadius(rad))) }) {
+  clipPath(tmpPath().apply { addRoundRect(RoundRect(rc, CornerRadius(rad))) }) {
     drawRect(Brush.verticalGradient(listOf(c1, c2), rc.top, rc.bottom), rc.topLeft, rc.size)
     drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), rc.topLeft + Offset(rc.width * 0.2f, rc.height * 0.1f), rc.minDimension * 0.7f), rc.minDimension * 0.7f, rc.topLeft + Offset(rc.width * 0.2f, rc.height * 0.1f))
     val c = rc.center; val s = rc.minDimension
@@ -108,8 +108,15 @@ internal class MenuModel {
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var px = 0f; var py = 0f; var tx = 0f; var ty = 0f
   val hit = HashMap<Int, Float>(); val parts = Particles()
   var picking: Mode? = null; var pickAt = 0f
-  /** Featured (first) mode gets a big hero card; the rest flow into a grid. */
+  private var cacheKey = ""; private var cache: List<Rect> = emptyList()
+  /** Featured (first) mode gets a big hero card; the rest flow into a grid. Computed once per size (it tries 9 layouts) and cached:
+   *  it's asked for every frame by the drawing and on every tap. */
   fun rects(n: Int): List<Rect> {
+    val key = "$n $w $h $gear"
+    if (key != cacheKey) { cache = layoutRects(n); cacheKey = key }
+    return cache
+  }
+  private fun layoutRects(n: Int): List<Rect> {
     val pad = min(w, h) * 0.06f; val top = pad * 1.4f
     if (n <= 1) return listOf(Rect(w * 0.2f, h * 0.15f, w * 0.8f, h * 0.85f))
     return if (w > h) {

@@ -249,8 +249,9 @@ object Audio {
     for (i in mixBuf.indices) buf[i] = (tanh(mixBuf[i] * vol) * 32000f).toInt().toShort()
     return true
   }
+  /** Ignored while stopped (app paused/backgrounded): a sound asked for then would otherwise wait in the mixer and play on resume. */
   fun play(data: FloatArray, gain: Float = 0.7f) {
-    if (volume <= 0f) return
+    if (volume <= 0f || !running) return
     BgMusic.duck()
     mixer.add(data, gain)
   }

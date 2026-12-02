@@ -41,9 +41,14 @@ object AnimalSounds {
     clipName.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids[k] = p.load(c, r, 1) } }
     pool = p
   }
+  /** False between onPause and onResume: no clip starts (a delayed one is dropped) and playing ones are paused. */
+  @Volatile var foreground = true; private set
+  fun pause() { foreground = false; main.removeCallbacksAndMessages(null); pool?.autoPause() }
+  fun resume() { foreground = true; pool?.autoResume() }
   fun release() { pool?.release(); pool = null; ids.clear(); synchronized(ready) { ready.clear() } }
 
   fun play(k: Critter, gain: Float = 1f, delayMs: Long = 0) {
+    if (!foreground) return
     if (delayMs > 0) { main.postDelayed({ play(k, gain) }, delayMs); return }
     val vol = (Audio.volume * gain).coerceIn(0f, 1f); if (vol <= 0f) return
     val now = System.currentTimeMillis(); if (now - lastPlay < 350) return; lastPlay = now

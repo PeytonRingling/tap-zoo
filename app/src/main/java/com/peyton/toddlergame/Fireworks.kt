@@ -126,10 +126,11 @@ internal class FireworksModel(private val sink: SoundSink = GameSound, private v
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.1f)
     for ((id, p) in holds) { val n = holdFired[id] ?: 0
       if (n < HOLD_MAX && t - (lastFire[id] ?: t) >= HOLD_EVERY) { lastFire[id] = t; holdFired[id] = n + 1; fire(p) } }
-    rockets.filter { t - it.t0 >= FLIGHT }.forEach { burst(it) }
+    if (rockets.any { t - it.t0 >= FLIGHT }) rockets.filter { t - it.t0 >= FLIGHT }.forEach { burst(it) }
     val m = min(w, h); val drag = exp(-DRAG * dt); val g = m * 0.12f
     for (s in sparks) { s.vx *= drag; s.vy = s.vy * drag + g * dt; s.x += s.vx * dt; s.y += s.vy * dt }
-    sparks.removeAll { t - it.t0 > SPARK_LIFE }
+    var j = 0; for (i in 0 until sparks.size) { val s = sparks[i]; if (t - s.t0 <= SPARK_LIFE) { if (j != i) sparks[j] = s; j++ } }   // in place, no garbage
+    while (sparks.size > j) sparks.removeAt(sparks.size - 1)
     bursts.removeAll { t - it.t0 > 0.5f }
     if (fireflies.isEmpty()) repeat(FIREFLIES) { fireflies += Firefly(rnd.nextFloat() * w, (0.15f + rnd.nextFloat() * 0.7f) * h, rnd.nextFloat() * 6.28f, rnd.nextFloat() * 6.28f) }
     for (f in fireflies) {

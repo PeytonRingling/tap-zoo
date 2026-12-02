@@ -36,7 +36,7 @@ fun DrawScope.drawBalloon(c: Offset, r: Float, color: Color, t: Float, phase: Fl
   }
   drawPath(body, Brush.radialGradient(listOf(color.lighten(0.5f), color, color.darken(0.28f)), c + Offset(-r * 0.35f, -r * 0.5f), r * 1.75f))
   drawPath(body, Brush.radialGradient(listOf(Color.Transparent, color.lighten(0.3f).copy(alpha = 0.35f)), c + Offset(r * 0.25f, r * 0.55f), r * 0.7f))
-  drawPath(Path().apply { moveTo(c.x - r * 0.15f, c.y + r * 1.24f); lineTo(c.x + r * 0.15f, c.y + r * 1.24f); lineTo(c.x, c.y + r * 1.04f); close() }, color.darken(0.2f))
+  drawPath(tmpPath().apply { moveTo(c.x - r * 0.15f, c.y + r * 1.24f); lineTo(c.x + r * 0.15f, c.y + r * 1.24f); lineTo(c.x, c.y + r * 1.04f); close() }, color.darken(0.2f))
   rotate(-28f, c + Offset(-r * 0.42f, -r * 0.5f)) { drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0.1f)), c.y - r * 0.85f, c.y - r * 0.2f), c + Offset(-r * 0.58f, -r * 0.85f), Size(r * 0.32f, r * 0.62f)) }
   drawCircle(Color.White.copy(alpha = 0.85f), r * 0.065f, c + Offset(-r * 0.12f, -r * 0.86f))
   val sc = Color.White.copy(alpha = 0.92f); val sp = c + Offset(0f, -r * 0.02f)
@@ -63,6 +63,8 @@ internal class Parachute(var x: Float, var y: Float, val critter: Critter, val t
 internal class PhotoFloat(var x: Float, var y: Float, val img: androidx.compose.ui.graphics.ImageBitmap, val t0: Float, val s: Float)
 internal class Flash(val x: Float, val y: Float, val r: Float, val t0: Float, val color: Color)
 
+private val BY_SIZE = Comparator<Balloon> { a, b -> a.r.compareTo(b.r) }
+
 /** Balloons, sized for an 18-month-old: a calm sky with 5-7 big, slow, plain round balloons (a gentle stream rises from the
  *  bottom), or with the parent option off, classic "only what you make, they stay until popped". Touching empty sky blows one
  *  up under the finger. Every pop squashes then bursts with a cartoon POP and confetti; quick pops add a soft note that climbs
@@ -79,7 +81,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     /** A gentle reward (sparkle shower, chime, every balloon does a little wiggle) after this many pops. Never a score, never shown as a number. */
     const val REWARD_EVERY = 10
   }
-  val balloons = ArrayList<Balloon>(); val bubbles = ArrayList<SoapBubble>(); val parachutes = ArrayList<Parachute>()
+  val balloons = ArrayList<Balloon>(); internal val drawOrder = ArrayList<Balloon>(); val bubbles = ArrayList<SoapBubble>(); val parachutes = ArrayList<Parachute>()
   val photos = ArrayList<PhotoFloat>(); val flashes = ArrayList<Flash>()
   val parts = Particles(600).apply { gravity = 700f }
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var pops = 0; var lastSpawn = 0f; var emptySince = 0f; var started = false
@@ -143,7 +145,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     if (w < 2f || h < 2f) return
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.1f)
     if (!started) start()
-    balloons.filter { it.popAt >= 0f && t - it.popAt >= SQUASH }.forEach { burst(it) }
+    if (balloons.any { it.popAt >= 0f && t - it.popAt >= SQUASH }) balloons.filter { it.popAt >= 0f && t - it.popAt >= SQUASH }.forEach { burst(it) }
     val m = min(w, h)
     if (stream) {
       val live = liveCount()
@@ -290,7 +292,8 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
       drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.05f), Color(0xFFBFE6FF).copy(alpha = 0.25f), Color(0xFFFFC6F0).copy(alpha = 0.55f)), c, r), r, c)
       drawCircle(Color.White.copy(alpha = 0.7f), r, c, style = Stroke(max(1.5f, r * 0.05f)))
       drawOval(Color.White.copy(alpha = 0.8f), c + Offset(-r * 0.55f, -r * 0.6f), Size(r * 0.4f, r * 0.25f)) }
-    for (b in m.balloons.sortedBy { it.r }) {
+    m.drawOrder.clear(); for (i in m.balloons.indices) m.drawOrder += m.balloons[i]; m.drawOrder.sortWith(BY_SIZE)   // small behind big, no new list per frame
+    for (b in m.drawOrder) {
       val age = t - b.born
       val grow = if (b.born < 0f || b.y > m.h) 1f else (age / 0.3f).coerceIn(0f, 1f).let { k -> (0.15f + 0.85f * k) * (1f + 0.22f * sin(k * PI.toFloat())) }
       val sq = 0.025f * sin(t * 2.4f + b.phase)
