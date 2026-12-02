@@ -106,8 +106,8 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         scale(o, o, d.center) { drawCritter(Critter.COW, d.center + Offset(0f, s * 0.03f), s * 0.12f, Offset(0f, 0.3f), 0f, 0.4f) }
         val pw = d.width * (1 - o * 0.88f); drawRect(Color(0xFFE25A4C), d.topLeft, Size(pw, d.height)); drawRect(Color(0xFFFFF7EC), d.topLeft, Size(pw, d.height), style = Stroke(s * 0.015f))
         drawLine(Color(0xFFFFF7EC), d.topLeft, Offset(d.left + pw, d.bottom), s * 0.012f); drawLine(Color(0xFFFFF7EC), Offset(d.left, d.bottom), Offset(d.left + pw, d.top), s * 0.012f) }
-      Mode.BLOCKS -> { val bs = s * 0.2f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
-        for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.88f - bs * (i + 0.5f))
+      Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
+        for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.93f - bs * (i + 0.5f))
           drawRoundRect(Pal.vivid[(i * 2 + 1) % Pal.vivid.size], bc - Offset(bs / 2, bs / 2), Size(bs, bs), CornerRadius(bs * 0.18f))
           drawStar(bc, bs * 0.26f, Color.White.copy(alpha = 0.9f)) } }
       Mode.PIANO -> { val kw = s * 0.09f; val hit = ((t * 4f).toInt()) % 8
