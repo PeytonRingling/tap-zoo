@@ -16,11 +16,14 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onSizeChanged
 import kotlin.math.*
 
-private class Wave(val x: Float, val y: Float, val t0: Float, val color: Color)
-private class DrumModel {
+internal class Wave(val x: Float, val y: Float, val t0: Float, val color: Color)
+/** Drums & xylophone: 8 rainbow bars on top, 4 drums below. Every finger plays what it touches, and sliding plays each bar or drum
+ *  it moves onto (once per visit), so a swipe across the bars is a glissando and a swipe across the drums is a little roll. */
+internal class DrumModel(private val sink: SoundSink = GameSound) {
   val barHit = FloatArray(8) { -10f }; val drumHit = FloatArray(4) { -10f }; val waves = ArrayList<Wave>()
   val parts = Particles().apply { gravity = -300f }; val finger = HashMap<Long, Int>()
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f
+  companion object { const val NONE = Int.MIN_VALUE }
   fun portrait() = h > w
   fun xyloArea() = if (portrait()) Rect(w * 0.06f, h * 0.1f, w * 0.94f, h * 0.52f) else Rect(w * 0.08f, h * 0.08f, w * 0.92f, h * 0.5f)
   fun bars(): List<Rect> { val a = xyloArea(); val gap = a.width * 0.02f; val bw = (a.width - gap * 9) / 8
@@ -30,13 +33,16 @@ private class DrumModel {
   fun hit(id: Long, p: Offset, fresh: Boolean) {
     lastTouch = t
     val bi = bars().indexOfFirst { it.inflate(10f).contains(p) }
-    if (bi >= 0) { if (!fresh && finger[id] == bi) return; finger[id] = bi; barHit[bi] = t; Audio.play(Sfx.xylo[bi + 1], 0.7f); Fx.tap(); waves += Wave(p.x, p.y, t, RAINBOW[bi])
+    if (bi >= 0) { if (!fresh && finger[id] == bi) return; finger[id] = bi; barHit[bi] = t; sink.play(Sfx.xylo[bi + 1], 0.7f); sink.haptic(); waves += Wave(p.x, p.y, t, RAINBOW[bi])
       parts.burst(p.x, p.y, 2, listOf(Color.White, RAINBOW[bi]), kind = 3, speed = 200f, size = min(w, h) * 0.025f, up = 250f); return }
-    if (!fresh) return
     val di = drums().indexOfFirst { (c, r) -> hypot(p.x - c.x, (p.y - c.y) * 1.2f) < r * 1.2f }
-    if (di >= 0) { drumHit[di] = t; Audio.play(listOf(Sfx.tom, Sfx.kick, Sfx.snare, Sfx.cymbal)[di], 0.9f); Fx.tap(true)
-      val (c, r) = drums()[di]; waves += Wave(c.x, c.y - r * 0.4f, t, Pal.vivid[di * 2]); parts.burst(c.x, c.y - r * 0.5f, 10, Pal.vivid, kind = 1, speed = 500f, size = r * 0.1f, up = 300f) }
+    if (di < 0) { if (!fresh) finger[id] = NONE; return }
+    if (!fresh && finger[id] == -(di + 1)) return   // still on the same drum: one hit per visit
+    finger[id] = -(di + 1)
+    drumHit[di] = t; sink.play(listOf(Sfx.tom, Sfx.kick, Sfx.snare, Sfx.cymbal)[di], if (fresh) 0.9f else 0.75f); sink.haptic(true)
+    val (c, r) = drums()[di]; waves += Wave(c.x, c.y - r * 0.4f, t, Pal.vivid[di * 2]); parts.burst(c.x, c.y - r * 0.5f, 10, Pal.vivid, kind = 1, speed = 500f, size = r * 0.1f, up = 300f)
   }
+  fun up(id: Long) { finger.remove(id) }
   fun step(dt: Float) { waves.removeAll { t - it.t0 > 0.8f }; parts.step(dt) }
 }
 
@@ -45,7 +51,7 @@ fun DrumsScreen() {
   val m = remember { DrumModel() }
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
-    .multiTouch(Unit, onDown = { id, p -> m.hit(id, p, true) }, onMove = { id, p -> m.hit(id, p, false) }, onUp = { m.finger.remove(it) })) {
+    .multiTouch(Unit, onDown = { id, p -> m.hit(id, p, true) }, onMove = { id, p -> m.hit(id, p, false) }, onUp = { m.up(it) })) {
     val t = time.value; val mm = min(size.width, size.height)
     meshBg(Color(0xFFFFF0E0), Color(0xFFEDE4FF), listOf(Pal.blush to Offset(0.1f, 0.2f), Color(0xFFD7F5FF) to Offset(0.9f, 0.8f)), t)
     val a = m.xyloArea()
@@ -55,7 +61,7 @@ fun DrumsScreen() {
       scale(1f + 0.05f * k, 1f - 0.04f * k, r.center) {
         clayRect(r, r.width * 0.3f, RAINBOW[i].lighten(0.15f * k), 1f - 0.5f * k)
         for (yy in listOf(r.top + r.height * 0.12f, r.bottom - r.height * 0.12f)) { drawCircle(Color.White.copy(alpha = 0.85f), r.width * 0.09f, Offset(r.center.x, yy)); drawCircle(RAINBOW[i].darken(0.3f), r.width * 0.045f, Offset(r.center.x, yy)) } } }
-    m.drums().forEachIndexed { i, (c, r) -> val since = t - m.drumHit[i]; val k = (1 - since / 0.3f).coerceIn(0f, 1f); val sq = 0.08f * k * cos(since * 40f)
+    m.drums().forEachIndexed { i, (c, r) -> val since = t - m.drumHit[i]; val k = (1 - since / 0.35f).coerceIn(0f, 1f); val sq = 0.12f * k * cos(since * 38f)
       scale(1f + sq, 1f - sq, c) {
         if (i == 3) { drawLine(Color(0xFF8A86A3), c + Offset(0f, -r * 0.2f), c + Offset(0f, r * 0.9f), r * 0.08f)
           val cy = c.y - r * 0.25f - k * r * 0.1f

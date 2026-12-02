@@ -95,6 +95,7 @@ internal class FireworksModel(private val sink: SoundSink = GameSound, private v
         BurstShape.SMILEY -> { sink.play(Sfx.boom, 0.5f); sink.play(Sfx.giggle, 0.5f) }
         BurstShape.CAT -> { sink.play(Sfx.boom, 0.5f); sink.animal(Critter.CAT, 0.7f, 150) }
       }
+      if (r.power >= 2) sink.play(Sfx.crackle, 0.3f)   // a built-up burst crackles on
       if (r.shape != BurstShape.HEART) sink.play(Sfx.bells[((r.x / w) * 9).toInt().coerceIn(0, 9)], 0.22f)
     }
     sink.haptic(true)
@@ -171,7 +172,8 @@ internal fun FireworksScreenFor(m: FireworksModel) {
       drawLine(Color(0xFFFFE680).copy(alpha = 0.5f), head, Offset(r.x, y + mm * 0.12f), mm * 0.012f, StrokeCap.Round)
       drawCircle(r.color.copy(alpha = 0.35f), mm * 0.03f, head); drawCircle(Color.White, mm * 0.014f, head) }
     val sr = mm * 0.011f
-    for (s in m.sparks) { val a = (1f - (t - s.t0) / FireworksModel.SPARK_LIFE).coerceIn(0f, 1f); val o = Offset(s.x, s.y)
+    for (s in m.sparks) { val a0 = (1f - (t - s.t0) / FireworksModel.SPARK_LIFE).coerceIn(0f, 1f); val o = Offset(s.x, s.y)
+      val a = if (a0 < 0.55f) a0 * (0.55f + 0.45f * sin(t * 38f + s.x * 0.05f + s.y * 0.03f)) else a0   // fading sparks twinkle like glitter
       drawLine(s.color.copy(alpha = 0.5f * a), o, Offset(s.x - s.vx * 0.05f, s.y - s.vy * 0.05f), sr * 1.2f, StrokeCap.Round)
       drawCircle(s.color.copy(alpha = a), sr * (0.6f + 0.4f * a), o) }
     if (t - m.lastTouch > FireworksModel.IDLE_HINT && m.holding() == 0) drawHand(Offset(size.width * 0.5f, size.height * 0.45f), mm * 0.05f, abs(sin(t * 3f)))

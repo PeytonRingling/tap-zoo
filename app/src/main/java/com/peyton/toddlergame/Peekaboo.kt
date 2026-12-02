@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import kotlin.math.*
 import kotlin.random.Random
 
-private class Spot(var critter: Critter, val cover: Int) { var revealAt = -10f; var peekAt = -10f; var giggleAt = -10f; var swapped = true }
+internal class Spot(var critter: Critter, val cover: Int) { var revealAt = -10f; var peekAt = -10f; var giggleAt = -10f; var swapped = true; var openFor = PeekModel.OPEN }
 
 /** 0 bush, 1 gift box, 2 blanket, 3 tree stump. [open] 0..1 how far the cover moved aside. */
 fun DrawScope.drawCover(kind: Int, r: Rect, open: Float, t: Float) {
@@ -55,26 +55,48 @@ fun DrawScope.drawCover(kind: Int, r: Rect, open: Float, t: Float) {
   }
 }
 
-private class PeekModel {
-  val spots = List(4) { Spot(Critter.entries[it * 2 % Critter.entries.size], it) }
+/** Shuffle bag: hands out every item once (in random order) before any repeats, and never the same one twice in a row. */
+internal class Bag<T>(private val items: List<T>, private val rnd: Random) {
+  private val left = ArrayList<T>(); private var last: T? = null
+  fun next(avoid: Collection<T> = emptyList()): T {
+    if (left.isEmpty()) { left += items.shuffled(rnd); if (left.size > 1 && left.last() == last) { val i = left.size - 1; left[i] = left[0].also { left[0] = left[i] } } }
+    val i = left.indexOfLast { it !in avoid }.takeIf { it >= 0 } ?: (left.size - 1)
+    return left.removeAt(i).also { last = it }
+  }
+}
+
+/** Peekaboo, for an 18-month-old: four covers (bush, gift, blanket, stump); a tap pops one open with "peekaboo!" and the animal behind it
+ *  says its clip (sound + name). It stays up for the whole clip, then hides and a new animal takes its place: every animal shows once
+ *  before any repeats ([Bag]). A tap on a shown animal makes it giggle. Nothing to win or lose. */
+internal class PeekModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default) {
+  companion object {
+    /** Seconds the animal stays up at least; longer for a long clip ([VOICE_DELAY] + clip + [AFTER]). */
+    const val OPEN = 3.2f; const val VOICE_DELAY = 0.65f; const val AFTER = 0.45f; const val RISE = 0.4f; const val SINK = 0.4f
+  }
+  private val bag = Bag(Critter.entries, rnd)
+  val spots = List(4) { Spot(Critter.DOG, it) }.also { l -> l.forEach { s -> s.critter = bag.next(l.map { it.critter }) } }
   val parts = Particles()
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var nextTease = 3f
+  /** Every animal that has popped up, in order (tests). */
+  val shown = ArrayList<Critter>()
   fun rects() = Layout.grid(spots.size, w, h, min(w, h) * 0.05f)
+  fun open(s: Spot) = t - s.revealAt < s.openFor + SINK
   fun tap(p: Offset) {
     lastTouch = t
     val i = rects().indexOfFirst { it.contains(p) }; if (i < 0) return
     val s = spots[i]; val rc = rects()[i]
-    if (t - s.revealAt > 3.2f) {
-      s.revealAt = t; s.swapped = false; Audio.play(Sfx.peekaboo); AnimalSounds.play(s.critter, 0.8f, delayMs = 650); Fx.tap(true)
+    if (!open(s)) {
+      s.revealAt = t; s.swapped = false; s.openFor = max(OPEN, VOICE_DELAY + AnimalSounds.talkSecs(s.critter) + AFTER); shown += s.critter
+      sink.play(Sfx.peekaboo, 0.7f); sink.play(Sfx.boing, 0.35f); sink.animal(s.critter, 0.8f, (VOICE_DELAY * 1000).toLong()); sink.haptic(true)
       parts.burst(rc.center.x, rc.top + rc.height * 0.3f, 30, kind = 1, speed = 1000f, size = min(rc.width, rc.height) * 0.04f)
     } else if (t - s.giggleAt > 0.5f) {
-      s.giggleAt = t; s.revealAt = max(s.revealAt, t - 0.5f); Audio.play(Sfx.giggle, 0.4f); AnimalSounds.play(s.critter); Fx.tap()
+      s.giggleAt = t; s.revealAt = max(s.revealAt, t - 0.5f); sink.play(Sfx.giggle, 0.4f); sink.animal(s.critter, 1f, 0); sink.haptic()
       parts.burst(p.x, p.y, 8, kind = 2, speed = 500f, size = min(rc.width, rc.height) * 0.04f)
     }
   }
   fun step(dt: Float) {
-    for (s in spots) if (!s.swapped && t - s.revealAt > 3.3f) { s.swapped = true; s.critter = Critter.entries.filter { it != s.critter }.random() }
-    if (t > nextTease) { nextTease = t + 3f + Random.nextFloat() * 2f; spots.filter { t - it.revealAt > 3.3f }.randomOrNull()?.peekAt = t }
+    for (s in spots) if (!s.swapped && !open(s)) { s.swapped = true; s.critter = bag.next(spots.map { it.critter }) }
+    if (t > nextTease) { nextTease = t + 3f + rnd.nextFloat() * 2f; spots.filter { !open(it) }.randomOrNull(rnd)?.peekAt = t }
     parts.step(dt)
   }
 }
@@ -91,7 +113,8 @@ fun PeekabooScreen() {
     for (i in 0 until 3) softCloud(Offset(((t * 15f + i * size.width / 2.5f) % (size.width * 1.4f)) - size.width * 0.2f, size.height * 0.07f), size.minDimension * 0.06f, 0.8f)
     m.rects().forEachIndexed { i, rc ->
       val s = m.spots[i]; val p = t - s.revealAt
-      val rise = when { p < 0.4f -> easeOutBack(p / 0.4f); p < 2.9f -> 1f; p < 3.3f -> 1 - (p - 2.9f) / 0.4f; else -> 0f }
+      val hold = s.openFor - 0.3f
+      val rise = when { p < PeekModel.RISE -> easeOutBack(p / PeekModel.RISE); p < hold -> 1f; p < hold + PeekModel.SINK -> 1 - (p - hold) / PeekModel.SINK; else -> 0f }
       val pk = t - s.peekAt; val tease = if (pk in 0f..1.4f) 0.28f * sin(pk / 1.4f * PI.toFloat()) else 0f
       val y = max(rise, tease)
       val coverRect = Rect(rc.left, rc.top + rc.height * 0.45f, rc.right, rc.bottom)
