@@ -33,7 +33,7 @@ private val INK = Color(0xFF3B2A20)
 
 private fun lighter(c: Color) = Color(min(1f, c.red + 0.15f), min(1f, c.green + 0.15f), min(1f, c.blue + 0.15f))
 private fun darker(c: Color, k: Float = 0.75f) = Color(c.red * k, c.green * k, c.blue * k)
-private fun DrawScope.tri(a: Offset, b: Offset, c: Offset, color: Color) { drawPath(Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close() }, color) }
+private fun DrawScope.tri(a: Offset, b: Offset, c: Offset, color: Color) { drawPath(tmpPath().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close() }, color) }
 
 /** Hand-drawn critter face. look: -1..1 direction pupils point, blink 0..1, mouth 0..1 open. */
 fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: Float, mouth: Float) {
@@ -69,7 +69,7 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
   }
   // head with soft shading
   drawCircle(Brush.radialGradient(listOf(lighter(body), body, darker(body, 0.9f)), center = o(-0.3f, -0.35f), radius = r * 1.6f), r, c)
-  if (k == Critter.COW) clipPath(Path().apply { addOval(Rect(c, r)) }) {
+  if (k == Critter.COW) clipPath(tmpPath().apply { addOval(Rect(c, r)) }) {
     drawCircle(Color(0xFF3A3A3A), r * 0.35f, o(0.7f, -0.55f)); drawCircle(Color(0xFF3A3A3A), r * 0.25f, o(-0.85f, 0.15f))
   }
   when (k) {

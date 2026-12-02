@@ -168,9 +168,9 @@ internal fun DrawScope.drawFood(k: FoodKind, c: Offset, r: Float, rot: Float = 0
       for (s in listOf(-1f, 1f)) drawCircle(LEMON, r * 0.16f, c + Offset(s * r * 0.92f, 0f))
       drawCircle(Color.White.copy(alpha = 0.5f), r * 0.18f, c + Offset(-r * 0.35f, -r * 0.28f))
       drawOval(Pal.lime, c + Offset(-r * 0.05f, -r * 0.95f), Size(r * 0.5f, r * 0.28f)) }
-    FoodKind.CARROT -> { drawPath(Path().apply { moveTo(c.x - r * 0.45f, c.y - r * 0.55f); lineTo(c.x + r * 0.45f, c.y - r * 0.55f); lineTo(c.x, c.y + r * 1.0f); close() }, Pal.tangerine)
+    FoodKind.CARROT -> { drawPath(tmpPath().apply { moveTo(c.x - r * 0.45f, c.y - r * 0.55f); lineTo(c.x + r * 0.45f, c.y - r * 0.55f); lineTo(c.x, c.y + r * 1.0f); close() }, Pal.tangerine)
       for (i in -1..1) drawLine(Pal.lime, c + Offset(i * r * 0.15f, -r * 0.55f), c + Offset(i * r * 0.35f, -r * 1.05f), r * 0.16f, StrokeCap.Round) }
-    FoodKind.CAKE -> { drawPath(Path().apply { moveTo(c.x - r * 0.7f, c.y); lineTo(c.x + r * 0.7f, c.y); lineTo(c.x + r * 0.5f, c.y + r * 0.9f); lineTo(c.x - r * 0.5f, c.y + r * 0.9f); close() }, Pal.sky)
+    FoodKind.CAKE -> { drawPath(tmpPath().apply { moveTo(c.x - r * 0.7f, c.y); lineTo(c.x + r * 0.7f, c.y); lineTo(c.x + r * 0.5f, c.y + r * 0.9f); lineTo(c.x - r * 0.5f, c.y + r * 0.9f); close() }, Pal.sky)
       for (i in -1..1) drawLine(Color.White.copy(alpha = 0.6f), Offset(c.x + i * r * 0.3f, c.y + r * 0.08f), Offset(c.x + i * r * 0.22f, c.y + r * 0.82f), r * 0.07f)
       drawCircle(Pal.pink, r * 0.45f, c + Offset(-r * 0.35f, -r * 0.1f)); drawCircle(Pal.pink, r * 0.45f, c + Offset(r * 0.35f, -r * 0.1f)); drawCircle(Pal.pink, r * 0.5f, c + Offset(0f, -r * 0.35f))
       drawCircle(Color.White.copy(alpha = 0.45f), r * 0.14f, c + Offset(-r * 0.25f, -r * 0.45f))
@@ -185,7 +185,7 @@ internal fun DrawScope.drawMonster(c: Offset, r: Float, open: Float, look: Offse
   val body = tint
   softShadow(Rect(c.x - r, c.y + r * 0.75f, c.x + r, c.y + r * 1.05f), r * 0.5f, r * 0.2f)
   scale(tummy * (1 + wob * 0.06f), tummy * (1 - wob * 0.05f), c + Offset(0f, r)) {
-    for (s in listOf(-1f, 1f)) drawPath(Path().apply { moveTo(c.x + s * r * 0.45f, c.y - r * 0.75f); lineTo(c.x + s * r * 0.75f, c.y - r * 1.15f); lineTo(c.x + s * r * 0.75f, c.y - r * 0.6f); close() }, Pal.sun)
+    for (s in listOf(-1f, 1f)) drawPath(tmpPath().apply { moveTo(c.x + s * r * 0.45f, c.y - r * 0.75f); lineTo(c.x + s * r * 0.75f, c.y - r * 1.15f); lineTo(c.x + s * r * 0.75f, c.y - r * 0.6f); close() }, Pal.sun)
     drawCircle(body, r, c); drawCircle(tummyColor?.let { androidx.compose.ui.graphics.lerp(body.lighten(0.25f), it.lighten(0.2f), 0.75f) } ?: body.lighten(0.25f), r * (0.55f + 0.17f * belly), c + Offset(0f, r * (0.35f + 0.08f * belly)))
     drawCircle(Color.White.copy(alpha = 0.25f), r * 0.25f, c + Offset(-r * 0.5f, -r * 0.5f))
     for (s in listOf(-1f, 1f)) { val e = c + Offset(s * r * 0.36f, -r * 0.3f)
@@ -200,7 +200,7 @@ internal fun DrawScope.drawMonster(c: Offset, r: Float, open: Float, look: Offse
     val mc = c + Offset(0f, r * 0.25f); val mw = r * (0.75f + 0.1f * max(0f, open - 1f)); val mh = r * (0.12f + 0.45f * open)
     drawOval(Color(0xFF3A1F5C), mc - Offset(mw / 2, mh / 2), Size(mw, mh))
     if (open > 0.3f) drawOval(Pal.pink, mc + Offset(-mw * 0.25f, mh * 0.05f), Size(mw * 0.5f, mh * 0.4f))
-    for (s in listOf(-1f, 1f)) drawPath(Path().apply { moveTo(mc.x + s * mw * 0.2f, mc.y - mh / 2); lineTo(mc.x + s * mw * 0.32f, mc.y - mh / 2); lineTo(mc.x + s * mw * 0.26f, mc.y - mh / 2 + r * 0.1f); close() }, Color.White)
+    for (s in listOf(-1f, 1f)) drawPath(tmpPath().apply { moveTo(mc.x + s * mw * 0.2f, mc.y - mh / 2); lineTo(mc.x + s * mw * 0.32f, mc.y - mh / 2); lineTo(mc.x + s * mw * 0.26f, mc.y - mh / 2 + r * 0.1f); close() }, Color.White)
     for (s in listOf(-1f, 1f)) drawCircle(Pal.pink.copy(alpha = 0.4f), r * 0.1f, c + Offset(s * r * 0.62f, r * 0.05f))
   }
 }

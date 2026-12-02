@@ -208,8 +208,8 @@ private fun DrawScope.drawDuck(c: Offset, r: Float, dir: Float, mouth: Float, bo
   val head = c + Offset(dir * r * 0.55f, -r * 0.7f)
   drawCircle(body, r * 0.48f, head)
   val bk = head + Offset(dir * r * 0.4f, r * 0.08f); val open = r * 0.12f * mouth
-  drawPath(Path().apply { moveTo(bk.x, bk.y - r * 0.12f); lineTo(bk.x + dir * r * 0.38f, bk.y - open); lineTo(bk.x, bk.y + r * 0.02f); close() }, Color(0xFFFF9F43))
-  drawPath(Path().apply { moveTo(bk.x, bk.y + r * 0.02f); lineTo(bk.x + dir * r * 0.32f, bk.y + open + r * 0.04f); lineTo(bk.x, bk.y + r * 0.14f); close() }, Color(0xFFF08A2C))
+  drawPath(tmpPath().apply { moveTo(bk.x, bk.y - r * 0.12f); lineTo(bk.x + dir * r * 0.38f, bk.y - open); lineTo(bk.x, bk.y + r * 0.02f); close() }, Color(0xFFFF9F43))
+  drawPath(tmpPath().apply { moveTo(bk.x, bk.y + r * 0.02f); lineTo(bk.x + dir * r * 0.32f, bk.y + open + r * 0.04f); lineTo(bk.x, bk.y + r * 0.14f); close() }, Color(0xFFF08A2C))
   drawCircle(Color(0xFF222222), r * 0.09f, head + Offset(dir * r * 0.12f, -r * 0.1f))
   drawCircle(Color.White, r * 0.03f, head + Offset(dir * r * 0.15f, -r * 0.13f))
   drawCircle(Color(0xFFFFB3C6).copy(alpha = 0.6f), r * 0.1f, head + Offset(dir * r * 0.05f, r * 0.15f))
@@ -218,7 +218,7 @@ private fun DrawScope.drawDuck(c: Offset, r: Float, dir: Float, mouth: Float, bo
 private fun DrawScope.drawFish(c: Offset, r: Float, color: Color, dir: Float, tilt: Float) {
   rotate(tilt * dir, c) {
     drawOval(color, Offset(c.x - r, c.y - r * 0.55f), Size(r * 2, r * 1.1f))
-    drawPath(Path().apply { moveTo(c.x - dir * r * 0.8f, c.y); lineTo(c.x - dir * r * 1.5f, c.y - r * 0.55f); lineTo(c.x - dir * r * 1.5f, c.y + r * 0.55f); close() }, color)
+    drawPath(tmpPath().apply { moveTo(c.x - dir * r * 0.8f, c.y); lineTo(c.x - dir * r * 1.5f, c.y - r * 0.55f); lineTo(c.x - dir * r * 1.5f, c.y + r * 0.55f); close() }, color)
     drawCircle(Color.White, r * 0.2f, c + Offset(dir * r * 0.5f, -r * 0.12f)); drawCircle(Color(0xFF222222), r * 0.1f, c + Offset(dir * r * 0.55f, -r * 0.12f))
   }
 }

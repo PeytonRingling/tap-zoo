@@ -24,11 +24,11 @@ import kotlin.random.Random
 fun DrawScope.drawFish(c: Offset, s: Float, color: Color, stripe: Color, wag: Float, mouth: Float = 0f) {
   val tail = Path().apply { moveTo(c.x - s * 0.75f, c.y); lineTo(c.x - s * 1.35f, c.y - s * 0.5f); quadraticBezierTo(c.x - s * 1.15f, c.y, c.x - s * 1.35f, c.y + s * 0.5f); close() }
   rotate(wag, Offset(c.x - s * 0.75f, c.y)) { drawPath(tail, Brush.horizontalGradient(listOf(color.darken(0.1f), color.lighten(0.2f)), c.x - s * 1.35f, c.x - s * 0.75f)) }
-  drawPath(Path().apply { moveTo(c.x - s * 0.3f, c.y - s * 0.5f); quadraticBezierTo(c.x, c.y - s * 1.0f, c.x + s * 0.35f, c.y - s * 0.52f); close() }, color.darken(0.08f))
+  drawPath(tmpPath().apply { moveTo(c.x - s * 0.3f, c.y - s * 0.5f); quadraticBezierTo(c.x, c.y - s * 1.0f, c.x + s * 0.35f, c.y - s * 0.52f); close() }, color.darken(0.08f))
   softShadow(Rect(c.x - s * 0.85f, c.y - s * 0.4f, c.x + s * 0.85f, c.y + s * 0.75f), s * 0.6f, s * 0.25f, Pal.shadow.copy(alpha = 0.15f))
   val body = Rect(c.x - s * 0.9f, c.y - s * 0.62f, c.x + s * 0.95f, c.y + s * 0.62f)
   drawOval(Brush.radialGradient(listOf(color.lighten(0.45f), color, color.darken(0.2f)), c + Offset(-s * 0.1f, -s * 0.35f), s * 1.4f), body.topLeft, body.size)
-  clipPath(Path().apply { addOval(body) }) { for (i in 0..1) drawRect(stripe.copy(alpha = 0.85f), Offset(c.x - s * (0.35f - i * 0.5f), body.top), Size(s * 0.18f, body.height)) }
+  clipPath(tmpPath().apply { addOval(body) }) { for (i in 0..1) drawRect(stripe.copy(alpha = 0.85f), Offset(c.x - s * (0.35f - i * 0.5f), body.top), Size(s * 0.18f, body.height)) }
   drawOval(Color.White.copy(alpha = 0.35f), Offset(c.x - s * 0.45f, c.y - s * 0.5f), Size(s * 0.8f, s * 0.25f))
   rotate(-20f + wag * 0.5f, c + Offset(-s * 0.05f, s * 0.15f)) { drawOval(color.darken(0.15f).copy(alpha = 0.8f), c + Offset(-s * 0.25f, s * 0.1f), Size(s * 0.4f, s * 0.22f)) }
   val e = c + Offset(s * 0.48f, -s * 0.12f)
@@ -163,10 +163,10 @@ internal fun AquariumScreenFor(m: AquaModel) {
     val t = time.value; val mm = min(size.width, size.height)
     meshBg(Color(0xFF7FDBFF), Color(0xFF2F6BD8), listOf(Color(0xFFB6F3FF) to Offset(0.2f, 0.1f), Color(0xFF6C5CE7) to Offset(0.9f, 0.9f)), t)
     for (i in 0 until 5) { val x = size.width * (0.1f + i * 0.22f) + sin(t * 0.4f + i) * mm * 0.03f
-      drawPath(Path().apply { moveTo(x - mm * 0.03f, 0f); lineTo(x + mm * 0.04f, 0f); lineTo(x + mm * 0.2f - size.height * 0.2f, size.height); lineTo(x - mm * 0.05f - size.height * 0.2f, size.height); close() },
+      drawPath(tmpPath().apply { moveTo(x - mm * 0.03f, 0f); lineTo(x + mm * 0.04f, 0f); lineTo(x + mm * 0.2f - size.height * 0.2f, size.height); lineTo(x - mm * 0.05f - size.height * 0.2f, size.height); close() },
         Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0f)))) }
     val sandY = size.height * 0.86f
-    drawPath(Path().apply { moveTo(0f, size.height); lineTo(0f, sandY); quadraticBezierTo(size.width * 0.3f, sandY - mm * 0.05f, size.width * 0.6f, sandY); quadraticBezierTo(size.width * 0.85f, sandY + mm * 0.04f, size.width, sandY - mm * 0.02f); lineTo(size.width, size.height); close() },
+    drawPath(tmpPath().apply { moveTo(0f, size.height); lineTo(0f, sandY); quadraticBezierTo(size.width * 0.3f, sandY - mm * 0.05f, size.width * 0.6f, sandY); quadraticBezierTo(size.width * 0.85f, sandY + mm * 0.04f, size.width, sandY - mm * 0.02f); lineTo(size.width, size.height); close() },
       Brush.verticalGradient(listOf(Color(0xFFFFE4B5), Color(0xFFF3C98B)), sandY - mm * 0.05f, size.height))
     for (i in 0 until 7) { val x = size.width * (0.05f + i * 0.15f); val hh = mm * (0.18f + (i % 3) * 0.08f)
       val col = if (i % 2 == 0) Color(0xFF2EC4B6) else Color(0xFF52D273)

@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.*
 import kotlin.random.Random
 
@@ -98,20 +101,28 @@ object Fx {
   }
 }
 
-/** Frame loop: calls [step] every vsync and returns elapsed seconds as state (forces redraw). */
+/** Frame loop: calls [step] every vsync and returns elapsed seconds as state (forces redraw, in the draw phase only).
+ *  Runs only while the screen's lifecycle is RESUMED: paused (screen-pin prompt, permission dialog) or backgrounded, no frames are
+ *  asked for at all, so a hidden screen costs no CPU or battery. Time pauses with it: after a pause the first frame's dt is 0, not a jump. */
 @Composable
 fun rememberTicker(step: (dt: Float, t: Float) -> Unit = { _, _ -> }): State<Float> {
   val time = remember { mutableFloatStateOf(0f) }
   val cb = rememberUpdatedState(step)
-  LaunchedEffect(Unit) {
-    var last = -1L; var t = 0f
-    while (true) withFrameNanos { n ->
-      val dt = if (last < 0) 0f else ((n - last) / 1e9f).coerceAtMost(0.05f)
-      last = n; t += dt; cb.value(dt, t); time.floatValue = t
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(lifecycle) {
+    var t = 0f
+    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      var last = -1L
+      while (true) withFrameNanos { n ->
+        val dt = frameDt(last, n); last = n; t += dt; cb.value(dt, t); time.floatValue = t
+      }
     }
   }
   return time
 }
+
+/** Seconds between two vsync timestamps, 0 for the first frame and capped at 50 ms so a hiccup can't teleport anything. */
+internal fun frameDt(last: Long, now: Long): Float = if (last < 0 || now <= last) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f)
 
 /** Raw multi-touch: every finger handled independently; extra fingers beyond 5 ignored. Each finger-down also counts toward
  *  the [Parade]. Every finger that got [onDown] is guaranteed an [onUp], even if its release is missed or the gesture is cancelled
@@ -172,29 +183,37 @@ object Layout {
   }
 }
 
-class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float, val color: Color, val size: Float, val kind: Int,
-               var life: Float, val decay: Float, var rot: Float, val spin: Float)
+class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float, var color: Color, var size: Float, var kind: Int,
+               var life: Float, var decay: Float, var rot: Float, var spin: Float)
 
 /** kind: 0 dot, 1 star, 2 heart, 3 music note */
 class Particles(private val max: Int = 450) {
-  val list = ArrayList<Particle>()
+  val list = ArrayList<Particle>(max)
+  /** Dead particles kept for reuse, so a burst doesn't allocate once the screen has warmed up. Never more than [max]. */
+  private val free = ArrayList<Particle>(max)
+  internal fun pooled() = free.size
   var gravity = 900f
   fun burst(x: Float, y: Float, n: Int, colors: List<Color> = RAINBOW, kind: Int = 0, speed: Float = 700f, size: Float = 14f, up: Float = 250f, decay: Float = 0.9f) {
     repeat(n) {
       if (list.size >= max) return
       val a = Random.nextFloat() * 2 * PI.toFloat(); val s = speed * (0.3f + Random.nextFloat() * 0.7f)
-      list += Particle(x, y, cos(a) * s, sin(a) * s - up, colors.random(), size * (0.6f + Random.nextFloat() * 0.8f), kind,
-        1f, decay * (0.7f + Random.nextFloat() * 0.6f), Random.nextFloat() * 360f, (Random.nextFloat() - 0.5f) * 400f)
+      val vx = cos(a) * s; val vy = sin(a) * s - up; val col = colors.random(); val sz = size * (0.6f + Random.nextFloat() * 0.8f)
+      val dc = decay * (0.7f + Random.nextFloat() * 0.6f); val rot = Random.nextFloat() * 360f; val spin = (Random.nextFloat() - 0.5f) * 400f
+      val p = if (free.isEmpty()) Particle(x, y, vx, vy, col, sz, kind, 1f, dc, rot, spin)
+        else free.removeAt(free.size - 1).apply { this.x = x; this.y = y; this.vx = vx; this.vy = vy; color = col; this.size = sz; this.kind = kind; life = 1f; this.decay = dc; this.rot = rot; this.spin = spin }
+      list += p
     }
   }
+  /** In-place compaction (no iterator, no O(n) remove per dead particle); the dead go to [free]. */
   fun step(dt: Float) {
-    val it = list.iterator()
-    while (it.hasNext()) {
-      val p = it.next()
+    var j = 0
+    for (i in 0 until list.size) {
+      val p = list[i]
       p.x += p.vx * dt; p.y += p.vy * dt; p.vy += gravity * dt; p.vx *= (1 - dt * 0.8f)
       p.life -= p.decay * dt; p.rot += p.spin * dt
-      if (p.life <= 0f) it.remove()
+      if (p.life > 0f) { if (j != i) list[j] = p; j++ } else if (free.size < max) free += p
     }
+    while (list.size > j) list.removeAt(list.size - 1)
   }
   fun draw(d: DrawScope) = with(d) {
     for (p in list) {
@@ -207,8 +226,14 @@ class Particles(private val max: Int = 450) {
   }
 }
 
+/** One reusable Path for the small shapes drawn many times a frame (stars, hearts): the draw thread is the main thread, and a
+ *  recorded drawPath keeps its own copy, so reusing it saves an allocation per star per frame. */
+private val scratch = Path()
+/** The shared scratch Path, emptied. Only for a path that is drawn or clipped right away (drawPath(tmpPath().apply { ... }) or
+ *  clipPath(tmpPath().apply { ... })): the next tmpPath() call reuses it. */
+internal fun tmpPath(): Path = scratch.apply { reset() }
 fun DrawScope.drawStar(c: Offset, r: Float, color: Color, rot: Float = 0f, points: Int = 5) {
-  val p = Path()
+  val p = tmpPath()
   for (i in 0 until points * 2) {
     val rr = if (i % 2 == 0) r else r * 0.45f
     val a = (rot - 90f) * PI / 180 + i * PI / points
@@ -218,7 +243,7 @@ fun DrawScope.drawStar(c: Offset, r: Float, color: Color, rot: Float = 0f, point
   p.close(); drawPath(p, color)
 }
 fun DrawScope.drawHeart(c: Offset, s: Float, color: Color) {
-  val p = Path()
+  val p = tmpPath()
   p.moveTo(c.x, c.y + s * 0.9f)
   p.cubicTo(c.x - s * 1.6f, c.y - s * 0.2f, c.x - s * 0.6f, c.y - s * 1.3f, c.x, c.y - s * 0.4f)
   p.cubicTo(c.x + s * 0.6f, c.y - s * 1.3f, c.x + s * 1.6f, c.y - s * 0.2f, c.x, c.y + s * 0.9f)
