@@ -49,7 +49,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   *wants* (`desired`); the real velocity eases toward it (`STEER`), and `face` eases through the turn (`TURN`). Never set a fish's
   x/y or direction directly: that was the old bumpiness. Tap a fish: own-pitch blub (`Sfx.blubs`), darts away, blows bubbles.
   Tap the water: food sinks, nearest 2 fish swim to it; every 5th sprinkle is a golden treat (chime + happy wiggle). Bubbles pop.
-* Animals soundboard: 18 `Critter`s in a tidy 6x3 / 3x6 grid (`Layout.grid(tidy = true)`). Dog, cat, cow, frog, lion, chick, duck are private
+* Animals soundboard: all 18 `Critter`s on one page, in a tidy 6Ã—3 (landscape) or 3Ã—6 (portrait) grid (`Layout.grid(tidy = true)`), with no habitat pages or swiping. Dog, cat, cow, frog, lion, chick, duck are private
   ElevenLabs clips (never touch dog/cat: Peyton likes them). Horse, sheep, rooster, owl, donkey, pig, elephant, goat, hen, turkey, monkey are
   CC0/PD/CC BY recordings + a Piper-spoken name, built by tools/prepare_animals.py (SOUND_CREDITS.md). Every clip is animal + 0.15 s + name,
   and a tap makes the animal bounce, glow (ring in its own colour, wraps) and "talk" for `AnimalSounds.CLIP_SECS`. Critter.entries also feeds
@@ -57,6 +57,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   v13.6: `AnimalsModel` plays through `SoundSink.animalTap` (variant + cut): a tap stops the clip before it instead of being dropped by the
   350 ms guard (other modes keep the guard). A tap in the gap between tiles goes to the nearest tile (`tileAt`). Sound-wave arcs while talking.
   Monkey (both calls) and goat_2 are CC0 freesound recordings (v13.6); check any new clip with an audio classifier + spectrogram, not by name.
+  v13.7: the three habitat pages and their arrows, dots and swipe-to-turn are gone; `ANIMALS_BOARD` is the one-page order (favourites first).
 * Menu order (`Favorites.kt`, FavoritesTest): per-mode play counts kept on the device (`Prefs.playCounts`); most played first, ties and
   never-played in the default `Mode.TILES` order (Balloons, Animals, Bubbles, Paint first on a fresh install). `MenuOrder` snapshots the order
   when the menu is entered, so tiles never move under a finger. Parent settings: "Favorites first" (default on) and "Reset favorites".
