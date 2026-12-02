@@ -19,6 +19,7 @@ RAW = "app/src/main/res/raw"
 CALLOUTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "name_callouts")
 UA = {"User-Agent": "TapZoo-prepare-animals/1.0 (github.com/PeytonRingling/tap-zoo)"}
 NAME_GAP = 0.15
+FS = "https://cdn.freesound.org/previews/"   # freesound.org public HQ previews (CC0 sounds only, see SOUND_CREDITS.md)
 # clip name: (Commons file, [(start, length, gap before)], spoken name)
 CLIPS = {
     "horse":    ("Mares-Prefer-the-Voices-of-Highly-Fertile-Stallions-pone.0118468.s002.oga", [(0.66, 2.05, 0)], "horsey"),
@@ -32,21 +33,22 @@ CLIPS = {
     "goat":     ("Herd of goats bleating.ogg", [(3.00, 0.50, 0), (4.30, 0.70, 0.12)], "goat"),
     "hen":      ("Hen announcing shes lain an egg.ogg", [(4.18, 1.27, 0)], "hen"),
     "turkey":   ("Gobbler.ogg", [(0.00, 1.05, 0)], "turkey"),
-    "monkey":   ("Pant-hoot call made by a male chimpanzee.ogg", [(5.55, 2.00, 0)], "monkey"),
+    # v13.6: clean chimpanzee recordings (the Fedurek pant-hoot was band-limited and hissed): hoots, then the screams
+    "monkey":   (FS + "400/400086_7681954-hq.mp3", [(10.00, 1.00, 0), (12.00, 1.30, None)], "monkey"),
     # second variants (v13.5): a different call from the same recording, played on a quick second tap
     "sheep_2":    ("Sheep bleating.ogg", [(5.62, 1.44, 0)], "sheep"),
-    "goat_2":     ("Herd of goats bleating.ogg", [(13.60, 0.84, 0), (39.28, 0.92, 0.12)], "goat"),
+    "goat_2":     (FS + "677/677217_14166079-hq.mp3", [(0.04, 1.22, 0)], "goat"),
     "elephant_2": ("Elephant sound effect.wav", [(8.18, 1.80, 0)], "elephant"),
-    "monkey_2":   ("Pant-hoot call made by a male chimpanzee.ogg", [(1.64, 1.30, 0)], "monkey"),
+    "monkey_2":   (FS + "400/400087_7681954-hq.mp3", [(0.00, 1.80, 0)], "monkey"),
 }
 ANIMAL_RMS_DB = -19.0
 NAME_RMS_DB = -17.5
 PEAK = 10 ** (-1 / 20)
 
 def fetch(title, d):
-    path = os.path.join(d, title.replace(" ", "_"))
+    path = os.path.join(d, title.rsplit("/", 1)[-1].replace(" ", "_"))
     if not os.path.exists(path):
-        url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(title.replace(" ", "_"))
+        url = title if title.startswith("https://") else "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(title.replace(" ", "_"))
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA)) as r, open(path, "wb") as f: f.write(r.read())
     return path
 
