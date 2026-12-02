@@ -41,7 +41,8 @@ class PolishTest {
     repeat(40) { val b = m.make(W * 0.5f, H * 0.4f, kind = BKind.ROUND); bases += ((b.r / min(W, H) - BalloonModel.R_MIN) / BalloonModel.R_SPAN).coerceIn(0f, 1f); m.pop(b) }
     assertEquals(40, sizes.size); sizes.forEach { assertTrue("$it in 0..1", it in 0f..1f) }
     val off = sizes.indices.map { abs(sizes[it] - bases[it]) }
-    assertTrue("never more than +-0.18 from the balloon's size", off.all { it <= 0.18f })
+    // wobble (±0.175) + rounding to one of the 7 steps (±1/12) + v13.6's never-the-same-step-twice nudge (one step, 1/6)
+    assertTrue("never far from the balloon's size: ${off.max()}", off.all { it <= 0.175f + 1f / 12 + 1f / 6 + 0.001f })
     assertTrue("and it does wobble", off.count { it > 0.02f } >= 15)
   }
 
