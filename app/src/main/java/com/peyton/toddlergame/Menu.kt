@@ -320,9 +320,9 @@ internal val CREDITS = listOf("Monkeys Spinning Monkeys", "Beachfront Celebratio
   "\nHorse whinny: Lemasson A, Remeuf K, Trabalon M, Cuir F, Hausberger M (2015), PLOS ONE 10(2): e0118468, S2 Sound, CC BY 4.0 " +
   "(creativecommons.org/licenses/by/4.0), trimmed. Sheep, rooster (PDSounds), owl (US National Park Service): public domain. " +
   "Pig: \"Pig grunt\" by erdie (Wikimedia Commons, CC BY 3.0, creativecommons.org/licenses/by/3.0), trimmed. " +
-  "Monkey: chimpanzee pant-hoot by Fedurek P et al. (Wikimedia Commons, CC BY 4.0), trimmed. " +
+  "Monkey: chimpanzee recordings \"monkeys3\" and \"monkey2\" by Radio_fragola_gorizia (freesound.org, CC0). " +
   "Donkey (BremerLoch-Esel, Jürgen Howaldt), goat, hen and turkey (PDSounds): public domain. Elephant: Zagzav12 (CC0). " +
-  "Second sheep, goat, elephant and monkey calls are from the same recordings. " +
+  "Second sheep and elephant calls are from the same recordings; second goat call: \"Goat Baa\" by satoristudios3 (freesound.org, CC0). " +
   "Animal names spoken by the Piper text-to-speech voice trained on LJ Speech (public domain)." +
   "\nOther animal sounds made with elevenlabs.io. Other music and sounds are original to Tap Zoo."
 

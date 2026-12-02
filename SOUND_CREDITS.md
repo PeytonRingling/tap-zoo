@@ -37,15 +37,17 @@ All 18 animals now say their name after the sound; the 7 private ElevenLabs clip
 - animal_hen.ogg (cluck-cluck-cackle, 1.27 s from 4.18 s; "Hen!"): "Hen announcing she's lain an egg" by alys (PDSounds), **public domain**.
   https://commons.wikimedia.org/wiki/File:Hen_announcing_shes_lain_an_egg.ogg
 - animal_turkey.ogg (gobble, 1.05 s from 0 s; "Turkey!"): "Gobbler" by bod (PDSounds), **public domain**. https://commons.wikimedia.org/wiki/File:Gobbler.ogg
-- animal_monkey.ogg (hoots into a screech, 2.0 s from 5.55 s; "Monkey!"): "Pant-hoot call made by a male chimpanzee" by Pawel Fedurek et al.,
-  **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). It is a chimpanzee (an ape) used for the monkey tile: the hooting and
-  screech are what a child knows as a monkey call. Edited: trimmed, filtered, loudness-matched.
-  https://commons.wikimedia.org/wiki/File:Pant-hoot_call_made_by_a_male_chimpanzee.ogg
-Second calls (v13.5; a quick second tap on the tile plays these): cut from the same recordings as above, same licence, same edit chain + name.
+- animal_monkey.ogg (v13.6: hoots, 1.00 s from 10.00 s, crossfaded into screams, 1.30 s from 12.00 s; "Monkey!"): "monkeys3.wav" by Radio_fragola_gorizia
+  (chimpanzees, Zoom H4n, Gorizia), **CC0 1.0**, credited anyway. A chimpanzee (an ape) for the monkey tile: hoots into screams are what a child knows as a monkey call.
+  Made from the freesound.org public HQ preview. https://freesound.org/people/Radio_fragola_gorizia/sounds/400086/
+  (v13.3-v13.5 used "Pant-hoot call made by a male chimpanzee" by Pawel Fedurek et al., CC BY 4.0; that recording is band-limited and hisses, so it was replaced.)
+Second calls (v13.5; a quick second tap on the tile plays these): same edit chain + name. Sheep and elephant are cut from the same recordings as above; goat and monkey (v13.6) come from the CC0 recordings named here.
 - animal_sheep_2.ogg (a longer baa, 1.44 s from 5.62 s; "Sheep!"): "Sheep bleating" by earthcalling (PDSounds), **public domain**.
-- animal_goat_2.ogg (two bleats, 0.84 s from 13.60 s and 0.92 s from 39.28 s; "Goat!"): "Herd of goats bleating" by stephan (PDSounds), **public domain**.
+- animal_goat_2.ogg (v13.6: one long quavering "maa", 1.22 s from 0.04 s; "Goat!"): "Goat Baa.mp3" by satoristudios3 (a yearling mini dairy goat), **CC0 1.0**,
+  credited anyway; from the freesound.org public HQ preview. https://freesound.org/people/satoristudios3/sounds/677217/
 - animal_elephant_2.ogg (another trumpet, 1.80 s from 8.18 s; "Elephant!"): "Elephant sound effect.wav" by Zagzav12, **CC0 1.0**.
-- animal_monkey_2.ogg (pant-hoots, 1.30 s from 1.64 s; "Monkey!"): "Pant-hoot call made by a male chimpanzee" by Pawel Fedurek et al., **CC BY 4.0**.
+- animal_monkey_2.ogg (v13.6: a run of pant-hoots, 1.80 s from 0 s; "Monkey!"): "monkey2.wav" by Radio_fragola_gorizia (chimpanzees, Zoom H4n), **CC0 1.0**,
+  credited anyway; from the freesound.org public HQ preview. https://freesound.org/people/Radio_fragola_gorizia/sounds/400087/
 No second call for the other animals: their recordings had no second clean call (or, for dog, cat, cow, frog, lion, chick and duck, they stay as they are).
 Not used: wolf ("Wolf howls", public domain: a noisy pack recording) and bear ("Bear growl", CC BY 3.0: a cub), as neither was convincing enough.
 

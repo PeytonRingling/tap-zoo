@@ -23,11 +23,11 @@ object AnimalSounds {
   /** Length of each clip in seconds (animal + name); an animal "talks" (mouth moves) that long. Checked against the files by AnimalNamesTest. */
   internal val CLIP_SECS = mapOf(Critter.DOG to 1.38f, Critter.CAT to 1.31f, Critter.COW to 1.33f, Critter.FROG to 1.26f, Critter.LION to 1.40f, Critter.CHICK to 1.17f,
     Critter.DUCK to 1.24f, Critter.PIG to 1.41f, Critter.HORSE to 2.62f, Critter.SHEEP to 1.74f, Critter.ROOSTER to 3.03f, Critter.OWL to 1.44f, Critter.DONKEY to 3.10f,
-    Critter.ELEPHANT to 2.51f, Critter.GOAT to 1.96f, Critter.HEN to 1.92f, Critter.TURKEY to 1.69f, Critter.MONKEY to 2.71f)
+    Critter.ELEPHANT to 2.51f, Critter.GOAT to 1.96f, Critter.HEN to 1.92f, Critter.TURKEY to 1.69f, Critter.MONKEY to 2.96f)
   fun talkSecs(k: Critter, variant: Int = 0): Float = (if (variant % 2 == 1) VARIANT_SECS[k] else null) ?: CLIP_SECS[k] ?: 1.3f
   /** A second real call from the same recording (+ the same name), played on a quick second tap. Only where the recording had a clear one. */
   internal val VARIANTS = mapOf(Critter.SHEEP to "animal_sheep_2", Critter.GOAT to "animal_goat_2", Critter.ELEPHANT to "animal_elephant_2", Critter.MONKEY to "animal_monkey_2")
-  internal val VARIANT_SECS = mapOf(Critter.SHEEP to 2.06f, Critter.GOAT to 2.52f, Critter.ELEPHANT to 2.51f, Critter.MONKEY to 2.01f)
+  internal val VARIANT_SECS = mapOf(Critter.SHEEP to 2.06f, Critter.GOAT to 1.86f, Critter.ELEPHANT to 2.51f, Critter.MONKEY to 2.51f)
   private val ids2 = HashMap<Critter, Int>()
 
   /** Raw resource id for [name], or 0 if this build doesn't include it (public clone without the sounds submodule). */

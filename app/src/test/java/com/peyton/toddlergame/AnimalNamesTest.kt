@@ -28,7 +28,7 @@ class AnimalNamesTest {
 
   /** Each public clip = the animal cut (see tools/prepare_animals.py CLIPS) + 0.15 s + the name callout, so its length gives the name away. */
   private val animalSecs = mapOf(Critter.HORSE to 2.05, Critter.SHEEP to 1.12, Critter.ROOSTER to 2.24, Critter.OWL to 0.95, Critter.DONKEY to 2.43, Critter.PIG to 0.61,
-    Critter.ELEPHANT to 1.80, Critter.GOAT to 1.32, Critter.HEN to 1.27, Critter.TURKEY to 1.05, Critter.MONKEY to 2.00)
+    Critter.ELEPHANT to 1.80, Critter.GOAT to 1.32, Critter.HEN to 1.27, Critter.TURKEY to 1.05, Critter.MONKEY to 2.25)
   private val word = mapOf(Critter.HORSE to "horsey", Critter.SHEEP to "sheep", Critter.ROOSTER to "rooster", Critter.OWL to "owl", Critter.DONKEY to "donkey", Critter.PIG to "piggy",
     Critter.ELEPHANT to "elephant", Critter.GOAT to "goat", Critter.HEN to "hen", Critter.TURKEY to "turkey", Critter.MONKEY to "monkey")
 
@@ -78,8 +78,8 @@ class AnimalNamesTest {
     val credits = File("../SOUND_CREDITS.md").readText()
     for (k in AnimalSounds.PUBLIC) assertTrue("${AnimalSounds.clipName[k]}.ogg credited", credits.contains(AnimalSounds.clipName.getValue(k) + ".ogg"))
     for (s in listOf("Lemasson", "Sheep bleating", "Medium rooster crowing", "Barred Owl", "BremerLoch-Esel", "Pig grunt", "Elephant sound effect", "Herd of goats bleating",
-      "Hen announcing", "Gobbler", "Pant-hoot", "Piper", "LJ Speech", "ljspeech-high")) assertTrue("credits mention $s", credits.contains(s))
-    for (s in listOf("Lemasson", "erdie", "Fedurek", "CC BY 4.0", "CC BY 3.0", "LJ Speech", "Piper")) assertTrue("in-app credits mention $s", CREDITS.contains(s))
+      "Hen announcing", "Gobbler", "monkeys3", "Goat Baa", "Piper", "LJ Speech", "ljspeech-high")) assertTrue("credits mention $s", credits.contains(s))
+    for (s in listOf("Lemasson", "erdie", "Radio_fragola_gorizia", "satoristudios3", "CC BY 4.0", "CC BY 3.0", "LJ Speech", "Piper")) assertTrue("in-app credits mention $s", CREDITS.contains(s))
     assertFalse("only free licences (no NC, ND or share-alike)", Regex("animal_\\w+\\.ogg.*(CC BY-NC|CC BY-ND|BY-SA)").containsMatchIn(credits))
   }
 
@@ -98,5 +98,14 @@ class AnimalNamesTest {
   @Test fun failurePaths() {
     val junk = File.createTempFile("not", ".ogg").apply { writeBytes(ByteArray(100) { 7 }); deleteOnExit() }
     assertNull("a file that isn't Ogg Vorbis is rejected, not misread", oggSeconds(junk))
+  }
+
+  @Test fun v136MonkeyAndGoatCallsAreTheCleanCC0Recordings() {
+    val credits = File("../SOUND_CREDITS.md").readText()
+    assertFalse("the hissy Fedurek pant-hoot is gone from the monkey", Regex("animal_monkey(_2)?\\.ogg[^\\n]*Fedurek").containsMatchIn(credits))
+    assertTrue(Regex("animal_monkey\\.ogg[\\s\\S]{0,300}CC0").containsMatchIn(credits) && Regex("animal_monkey_2\\.ogg[\\s\\S]{0,300}CC0").containsMatchIn(credits))
+    assertTrue(Regex("animal_goat_2\\.ogg[^\\n]*Goat Baa[\\s\\S]{0,200}CC0").containsMatchIn(credits))
+    val tool = File("../tools/prepare_animals.py").readText()
+    assertTrue("rebuildable from the same sources", tool.contains("400086_7681954") && tool.contains("400087_7681954") && tool.contains("677217_14166079"))
   }
 }
