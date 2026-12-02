@@ -32,15 +32,12 @@ class AnimalsTapTest {
     rule.setContent { Box(Modifier.fillMaxSize()) { AnimalsScreen() } }
     rule.mainClock.advanceTimeBy(500)
     var tiles = 0
-    repeat(Habitat.entries.size) {
-      rule.onRoot().performTouchInput {
-        val m = AnimalsModel(); m.w = width.toFloat(); m.h = height.toFloat()
-        val r = m.rects(); tiles += r.size
-        r.forEach { down(it.center); up() }
-        down(m.arrows().second); up()   // next habitat
-      }
-      rule.mainClock.advanceTimeBy(400)
+    rule.onRoot().performTouchInput {
+      val m = AnimalsModel(); m.w = width.toFloat(); m.h = height.toFloat()
+      val r = m.rects(); tiles += r.size
+      r.forEach { down(it.center); up() }
     }
+    rule.mainClock.advanceTimeBy(400)
     assertEquals(Critter.entries.size, tiles)
     rule.onRoot().performTouchInput { val m = AnimalsModel(); m.w = width.toFloat(); m.h = height.toFloat(); m.rects().forEach { down(it.center); up() } }
     repeat(20) { rule.mainClock.advanceTimeBy(16) }   // draw the hop/glow reaction for all of them
