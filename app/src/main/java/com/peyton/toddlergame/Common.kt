@@ -34,7 +34,7 @@ val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9,
 /** Every screen a child can be in. [tile] = shown on the menu; Bedtime is started by a parent from Parent settings instead. */
 enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
-  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, BEDTIME(tile = false);
+  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, BEDTIME(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
 }
 
