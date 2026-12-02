@@ -116,6 +116,10 @@ object Sfx {
   private fun midi(n: Int) = 440.0 * Math.pow(2.0, (n - 69) / 12.0)
   private fun xyloAt(f: Double) = mix(tone(f, f, 0.5, harm = 0.05, decay = 9.0), tone(f * 4, f * 4, 0.3, harm = 0.0, decay = 16.0, gain = 0.2))
   /** Balloons' combo ladder: G-major pentatonic (G A B D E), the key of "Monkeys Spinning Monkeys", G4 up to E6. */
+  /** Rainbow piano: C major, middle C up to the next C (8 keys), a soft warm bell-piano so every slide sounds nice. */
+  val PIANO_KEY = intArrayOf(60, 62, 64, 65, 67, 69, 71, 72)
+  val piano: List<FloatArray> by lazy { PIANO_KEY.map { n -> val f = midi(n)
+    mix(tone(f, f, 1.1, harm = 0.12, decay = 3.5, gain = 0.8), mix(tone(f * 2, f * 2, 0.6, harm = 0.0, decay = 7.0, gain = 0.22), tone(f * 3, f * 3, 0.25, harm = 0.0, decay = 12.0, gain = 0.08))) } }
   val BALLOON_KEY = intArrayOf(67, 69, 71, 74, 76, 79, 81, 83, 86, 88)
   val comboNotes: List<FloatArray> by lazy { BALLOON_KEY.map { xyloAt(midi(it)) } }
   /** Firework crackle: a scatter of tiny noise ticks that thins out, like sparks fizzling after the boom. */
@@ -166,7 +170,7 @@ object Sfx {
    *  the UI while its sounds are generated. `by lazy` is synchronized, so racing a tap is safe. Returns them for tests. */
   fun prewarm(): List<FloatArray> = animal.values + bells + xylo +
     listOf(peekaboo, boing, giggle, chime, boom, balloonPop, wheee, blub, inflate, bubblePop, plip, snap, kick, tom, snare, cymbal, march, whoosh) +
-    comboNotes + blubs + boings + listOf(squeak, crackle, chomp, burp, scrub, shower, twinkle, bigBoom, pucker, crunch, splash, blowDry, trumpet, baa, swish) + plops
+    comboNotes + blubs + boings + listOf(squeak, crackle, chomp, burp, scrub, shower, twinkle, bigBoom, pucker, crunch, splash, blowDry, trumpet, baa, swish) + plops + piano
 }
 
 /** Pure software mixer (no Android types, unit-tested). Voices are capped so chaos stays pleasant; when a new sound would

@@ -113,6 +113,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.POND -> PondScreen()
         Mode.BALLPIT -> BallPitScreen()
         Mode.FLAP -> LiftFlapScreen()
+        Mode.PIANO -> PianoScreen()
       }
     }
     if (screen != null && screen != Mode.BEDTIME) ParadeOverlay()

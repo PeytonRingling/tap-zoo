@@ -156,12 +156,15 @@ internal class AnimalsModel {
   var pageDir = 0; private set
   val touches = HashMap<Long, Offset>(); private val downAt = HashMap<Long, Offset>()
   fun habitat() = Habitat.entries[page]
-  fun pageFriends() = habitat().animals.map { k -> friends.first { it.k == k } }
+  private val pages = Habitat.entries.map { hb -> hb.animals.map { k -> friends.first { it.k == k } } }
+  fun pageFriends() = pages[page]
   fun arrowW() = w * ARROW
   /** The left/right arrow buttons (centres + radius). */
   fun arrows(): Pair<Offset, Offset> = Offset(arrowW() * 0.5f, h * 0.55f) to Offset(w - arrowW() * 0.5f, h * 0.55f)
   fun arrowR() = min(max(arrowW() * 0.4f, min(w, h) * 0.07f), arrowW() * 0.48f)
-  fun rects() = Layout.grid(6, w - arrowW() * 2, h, min(w, h) * 0.05f, square = true, tidy = true).map { it.translate(Offset(arrowW(), 0f)) }
+  private var kw = -1f; private var kh = -1f; private var rectsCache: List<Rect> = emptyList()
+  /** The 6 tiles between the arrows; cached per size (asked for every frame and every tap). */
+  fun rects(): List<Rect> { if (w != kw || h != kh) { rectsCache = Layout.grid(6, w - arrowW() * 2, h, min(w, h) * 0.05f, square = true, tidy = true).map { it.translate(Offset(arrowW(), 0f)) }; kw = w; kh = h }; return rectsCache }
   fun turn(dir: Int) { page = (page + dir).mod(Habitat.entries.size); pageAt = t; pageDir = dir; Audio.play(Sfx.whoosh, 0.35f); Fx.tap() }
   fun down(id: Long, p: Offset) { touches[id] = p; downAt[id] = p; tap(p) }
   fun move(id: Long, p: Offset) { touches[id] = p; lastTouch = t }

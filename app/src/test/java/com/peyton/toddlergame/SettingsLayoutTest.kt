@@ -30,7 +30,7 @@ class SettingsLayoutTest {
     rule.mainClock.advanceTimeBy(1500)
     val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
     val panel = rule.onNodeWithTag("settings_panel").fetchSemanticsNode().boundsInRoot
-    assertEquals(5, MusicSlot.entries.size)
+    assertEquals(6, MusicSlot.entries.size)   // v13.5 added Ball pit
     // Sideways first, before anything scrolls: the chip's unclipped position must sit inside the white panel and the screen.
     for (sl in MusicSlot.entries) {
       val node = rule.onNodeWithTag("music_chip_${sl.name}").fetchSemanticsNode(); val x = node.positionInRoot.x; val w = node.size.width
