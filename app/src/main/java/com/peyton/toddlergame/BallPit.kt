@@ -46,13 +46,22 @@ internal class BallPitModel(private val sink: SoundSink = GameSound, private val
     const val GRAVITY = 2.4f; const val BOUNCE = 0.72f; const val BALL_BOUNCE = 0.85f; const val DRAG = 0.35f
     const val BOING_GAP = 0.15f; const val MAX_BOINGS = 6; const val MIN_IMPACT = 0.35f
     const val JUMP = 1.9f; const val MAX_FLING = 7f; const val TAP_TRAVEL = 0.04f
+    /** Tilt in the screen plane under this (as a fraction of g, about 10 degrees) counts as lying flat: no sideways pull at all, so
+     *  sensor bias and hand jitter can't roll the balls. Above it the pull ramps up smoothly to full gravity when the phone is upright. */
+    const val DEAD_ZONE = 0.17f
+    /** Extra rolling friction (per second) when the phone lies flat, scaled by how flat it is: balls settle like on a carpet. */
+    const val FLAT_FRICTION = 2.8f
+    /** A free ball slower than this (fraction of the short side per second) on a flat phone stops dead, so a pile is perfectly still. */
+    const val REST_SPEED = 0.03f
   }
   val balls = ArrayList<Ball>(MAX_BALLS)
   val parts = Particles(200)
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; private var started = false
-  /** Gravity direction in screen space, unit-ish (length 0..1; 0 when the phone lies flat). Down by default. */
+  /** Gravity direction in screen space after the [DEAD_ZONE] (length 0..1; 0 when the phone lies flat). Down by default. */
   var gx = 0f; private set
   var gy = 1f; private set
+  /** The smoothed raw tilt, before the dead zone. */
+  private var rx = 0f; private var ry = 1f
   private val boingTimes = FloatArray(MAX_BOINGS) { -10f }; private var boingIdx = 0
   private var colorIdx = rnd.nextInt(Pal.vivid.size)
   private var made = 0
@@ -64,9 +73,14 @@ internal class BallPitModel(private val sink: SoundSink = GameSound, private val
     if (!sx.isFinite() || !sy.isFinite()) return
     val g = SensorManager.GRAVITY_EARTH
     val tx = (sx / g).coerceIn(-1f, 1f); val ty = (sy / g).coerceIn(-1f, 1f)
-    gx += (tx - gx) * 0.25f; gy += (ty - gy) * 0.25f
+    rx += (tx - rx) * 0.25f; ry += (ty - ry) * 0.25f
+    val mag = hypot(rx, ry)
+    val k = if (mag <= DEAD_ZONE) 0f else ((mag - DEAD_ZONE) / (1f - DEAD_ZONE)).coerceAtMost(1f) / mag
+    gx = rx * k; gy = ry * k
   }
-  fun tiltOff() { gx = 0f; gy = 1f }
+  fun tiltOff() { gx = 0f; gy = 1f; rx = 0f; ry = 1f }
+  /** 0 = held upright (full gravity) .. 1 = lying flat. */
+  fun flatness() = 1f - hypot(gx, gy).coerceAtMost(1f)
 
   fun add(x: Float, y: Float, size: Int = rnd.nextInt(SIZES.size), face: Boolean = rnd.nextInt(FACE_ODDS) == 0): Ball? {
     if (balls.size >= MAX_BALLS || w < 2f || h < 2f) return null
@@ -89,13 +103,15 @@ internal class BallPitModel(private val sink: SoundSink = GameSound, private val
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.05f)
     if (!started) start()
     val m = m(); val gAcc = GRAVITY * m
+    val flat = flatness(); val friction = DRAG + FLAT_FRICTION * flat * flat; val rest = REST_SPEED * m
     for (b in balls) {
       if (b.finger >= 0) {   // held: it follows the finger; its speed is what the finger did this frame (for the fling)
         if (dt > 0f) { b.vx = b.vx * 0.4f + b.dx / dt * 0.6f; b.vy = b.vy * 0.4f + b.dy / dt * 0.6f }
         b.dx = 0f; b.dy = 0f; continue
       }
       b.vx += gx * gAcc * dt; b.vy += gy * gAcc * dt
-      val k = 1f - DRAG * dt; b.vx *= k; b.vy *= k
+      val k = (1f - friction * dt).coerceAtLeast(0f); b.vx *= k; b.vy *= k
+      if (flat > 0.5f && b.vx * b.vx + b.vy * b.vy < rest * rest) { b.vx = 0f; b.vy = 0f }
       b.x += b.vx * dt; b.y += b.vy * dt
       if (b.x < b.r) { b.x = b.r; if (b.vx < 0f) { impact(b, -b.vx); b.vx = -b.vx * BOUNCE } }
       if (b.x > w - b.r) { b.x = w - b.r; if (b.vx > 0f) { impact(b, b.vx); b.vx = -b.vx * BOUNCE } }
