@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.*
 import kotlin.random.Random
 
-val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), Mode.WHERE to (Color(0xFFFFF6D8) to Color(0xFFCDEFB8)), Mode.ANIMALS to (Color(0xFFD7F5C8) to Color(0xFFA8E39A)),
+val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), Mode.WHERE to (Color(0xFFFFF6D8) to Color(0xFFCDEFB8)), Mode.FAMILY to (Color(0xFFFFE6EE) to Color(0xFFFFC9D9)), Mode.ANIMALS to (Color(0xFFD7F5C8) to Color(0xFFA8E39A)),
   Mode.AQUARIUM to (Color(0xFF8FE3FF) to Color(0xFF4E8DF0)), Mode.BUBBLES to (Color(0xFFC8F3FF) to Color(0xFF7FD3F5)),
   Mode.DRUMS to (Color(0xFFFFE1D2) to Color(0xFFFFB9A0)), Mode.PEEKABOO to (Color(0xFFFFF3CF) to Color(0xFFFFD9A8)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)))
@@ -122,6 +122,15 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
           val cc = Offset(rc.left + s * (0.2f + i * 0.3f), rc.top + s * 0.62f - (if (found) abs(sin((ph - 0.45f) * 12f)) * s * 0.06f else 0f))
           if (found) drawStar(cc + Offset(s * 0.1f, -s * 0.14f), s * 0.04f, Pal.sun, t * 90f)
           drawCritter(k, cc, s * 0.13f, Offset.Zero, 0f, if (found) 0.6f else 0f) } }
+      Mode.FAMILY -> { // three photo frames with drawn faces (no real photos) and a heart; one "talks"
+        val who = ((t / 1.8f).toInt()) % 3
+        listOf(Triple(-0.22f, 0.08f, -6f), Triple(0.22f, 0.08f, 6f), Triple(0f, -0.12f, 0f)).forEachIndexed { i, (dx, dy, tilt) ->
+          val fc = c + Offset(dx * s, dy * s - (if (i == who) abs(sin(t * 5f)) * s * 0.025f else 0f)); val fs = s * 0.34f
+          rotate(tilt, fc) { clayRect(Rect(fc.x - fs / 2, fc.y - fs / 2, fc.x + fs / 2, fc.y + fs / 2), fs * 0.12f, Color.White, 0.5f)
+            drawCircle(listOf(Color(0xFFFFD9B8), Color(0xFFE8B48A), Color(0xFFC68B5E))[i], fs * 0.3f, fc)
+            for (ex in listOf(-0.1f, 0.1f)) drawCircle(Pal.ink, fs * 0.035f, fc + Offset(ex * fs, -fs * 0.05f))
+            drawArc(Pal.ink, 20f, 140f, false, fc + Offset(-fs * 0.1f, -fs * 0.0f), Size(fs * 0.2f, if (i == who) fs * 0.16f else fs * 0.1f), style = Stroke(fs * 0.03f)) } }
+        drawHeart(c + Offset(s * 0.3f, -s * 0.28f), s * 0.06f * (1 + 0.1f * sin(t * 3f)), Pal.pink) }
       Mode.BEDTIME -> { for (i in 0 until 6) drawStar(Offset(rc.left + s * ((i * 41 % 100) / 100f), rc.top + s * ((i * 23 % 60) / 100f)), s * 0.018f, Color.White.copy(alpha = 0.4f + 0.3f * sin(t + i)))
         val mc = Offset(rc.left + s * 0.72f, rc.top + s * 0.27f); drawCircle(Color(0xFFFFF1B8), s * 0.13f, mc); drawCircle(MODE_BG.getValue(Mode.BEDTIME).first, s * 0.11f, mc + Offset(s * 0.06f, -s * 0.03f))
         drawCritter(Critter.CAT, Offset(c.x - s * 0.05f, c.y + s * 0.17f), s * 0.2f * (1 + 0.03f * sin(t * 1.5f)), Offset.Zero, 1f, 0f)
@@ -271,29 +280,20 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
             BasicText((if (on) "♪ " else "") + sl.label, style = label.copy(color = if (on) Color.White else Color(0xFF333344))) }
         }
       }
+      // v13.9: the description sits under the button and the timer wraps, so nothing is squeezed on the folded screen
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Canvas(Modifier.size(64.dp).clickable { onBedtime() }) { drawModeIcon(Mode.BEDTIME, Rect(Offset.Zero, size), time.value, 0f) }
         Box(Modifier.background(Color(0xFF5B5A9C), RoundedCornerShape(16.dp)).clickable { onBedtime() }.padding(horizontal = 22.dp, vertical = 14.dp)) {
           BasicText("Start bedtime", style = label.copy(color = Color.White)) }
-        BasicText("Calm night sky with a lullaby (also a menu tile); picture, screen and music dim slowly until the timer ends.", style = TextStyle(fontSize = 14.sp, color = Color(0xFF666677)), modifier = Modifier.weight(1f, fill = false))
       }
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Bedtime timer", style = label)
+      BasicText("Calm night sky with a lullaby (also a menu tile); picture, screen and music dim slowly until the timer ends.", style = TextStyle(fontSize = 14.sp, color = Color(0xFF666677)))
+      @OptIn(ExperimentalLayoutApi::class)
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BasicText("Bedtime timer", style = label, modifier = Modifier.align(Alignment.CenterVertically))
         for (mn in listOf(10, 15, 20)) Box(Modifier.background(if (bed == mn) Color(0xFF5B5A9C) else Color(0xFFE4E2F2), RoundedCornerShape(14.dp)).clickable { bed = mn; Prefs.bedtimeMinutes = mn }.padding(horizontal = 14.dp, vertical = 8.dp)) {
           BasicText("$mn min", style = label.copy(color = if (bed == mn) Color.White else Color(0xFF333344))) }
       }
-      BasicText("Family photos (stay on this phone; float out of balloons)", style = label)
-      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        Box(Modifier.size(72.dp).background(Color(0xFFE4F1FF), RoundedCornerShape(16.dp)).clickable { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, contentAlignment = Alignment.Center) {
-          BasicText("+ Add", style = label.copy(color = Color(0xFF4D7CFE))) }
-        Photos.images.toList().forEach { (f, img) ->
-          Box(Modifier.size(72.dp)) {
-            Canvas(Modifier.fillMaxSize()) { drawFramedPhoto(img, center, size.minDimension * 0.95f, 0f) }
-            Box(Modifier.align(Alignment.TopEnd).size(26.dp).background(Color(0xFFFF5D5D), RoundedCornerShape(13.dp)).clickable { Photos.remove(f) }, contentAlignment = Alignment.Center) {
-              BasicText("✕", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)) }
-          }
-        }
-      }
+      FamilySettings(label) { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BasicText("Kid lock (pin app to screen)", style = label)
         Box(Modifier.size(64.dp, 36.dp).background(if (kl) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { kl = !kl; onKidLock(kl) },

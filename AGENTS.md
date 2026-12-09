@@ -47,6 +47,12 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   found it!" + its clip, then a new round; wrong = that animal's clip and a soft re-ask after it; a quiet stretch brings at most 3
   soft re-asks with a glow. No score, no fail state. Targets come from a shuffle bag (all 18 before repeats, never twice in a row).
   The animal parade is off here and in Bedtime. Menu layout must fit 18 tiles ≥ 90 dp on every screen (MenuLayoutTest).
+* Family (Family.kt, FamilyTest): family photos (system photo picker, no storage permission; at most `Photos.MAX` = 20) each get
+  one voice recorded by a parent in Parent settings (`RECORD_AUDIO`, asked only on Record; `Mic.state` covers never asked / ask
+  again / denied for good → app settings). Photos and voices live only in filesDir (`photos/`, `voices/<photo>.m4a`, `FamilyStore`);
+  nothing is uploaded. Deleting a photo deletes its voice; orphans and crash leftovers are cleaned on load; an undecodable photo is
+  a placeholder face. On the board a tap always answers: the voice, or a soft chime + bounce. Never ship placeholder family photos;
+  screenshot tests draw cartoon stand-ins in the test only.
 * Touch: every screen goes through `Modifier.multiTouch` → `FingerTracker` (FingerTrackerTest), which guarantees one `onUp` per
   `onDown`, even if a release is lost or the gesture is cancelled. Don't hand-roll pointer loops in modes.
 * Animal parade (`Parade`/`ParadeGate` in Extras.kt, ParadeTest): every 45th real finger-down, at most once per 120 s. It's counted
