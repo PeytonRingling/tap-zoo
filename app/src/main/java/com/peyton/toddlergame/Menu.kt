@@ -258,7 +258,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
         Canvas(Modifier.size(64.dp).clickable { onBedtime() }) { drawModeIcon(Mode.BEDTIME, Rect(Offset.Zero, size), time.value, 0f) }
         Box(Modifier.background(Color(0xFF5B5A9C), RoundedCornerShape(16.dp)).clickable { onBedtime() }.padding(horizontal = 22.dp, vertical = 14.dp)) {
           BasicText("Start bedtime", style = label.copy(color = Color.White)) }
-        BasicText("Calm night scene with a lullaby; the screen dims when the timer ends.", style = TextStyle(fontSize = 14.sp, color = Color(0xFF666677)), modifier = Modifier.weight(1f, fill = false))
+        BasicText("Calm night sky with a lullaby (also a menu tile); picture, screen and music dim slowly until the timer ends.", style = TextStyle(fontSize = 14.sp, color = Color(0xFF666677)), modifier = Modifier.weight(1f, fill = false))
       }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BasicText("Bedtime timer", style = label)
