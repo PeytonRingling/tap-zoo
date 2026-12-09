@@ -29,6 +29,10 @@ object AnimalSounds {
   internal val VARIANTS = mapOf(Critter.SHEEP to "animal_sheep_2", Critter.GOAT to "animal_goat_2", Critter.ELEPHANT to "animal_elephant_2", Critter.MONKEY to "animal_monkey_2")
   internal val VARIANT_SECS = mapOf(Critter.SHEEP to 1.93f, Critter.GOAT to 1.75f, Critter.ELEPHANT to 2.40f, Critter.MONKEY to 2.39f)
   private val ids2 = HashMap<Critter, Int>()
+  /** v13.9 "Where's the cow?" prompts (`where_<animal>`, same Jessica names as the clips) and the "Yay, you found it!" cheer. */
+  internal val PROMPTS: Map<Critter, String> = Critter.entries.associateWith { "where_${it.name.lowercase()}" }
+  internal const val YAY = "where_yay"
+  private val named = HashMap<String, Int>()
 
   /** Raw resource id for [name], or 0 if this build doesn't include it (public clone without the sounds submodule). */
   @android.annotation.SuppressLint("DiscouragedApi")
@@ -46,13 +50,14 @@ object AnimalSounds {
     p.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(ready) { ready += id } }
     clipName.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids[k] = p.load(c, r, 1) } }
     VARIANTS.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids2[k] = p.load(c, r, 1) } }
+    (PROMPTS.values + YAY).forEach { n -> val r = rawId(c, n); if (r != 0) runCatching { named[n] = p.load(c, r, 1) } }
     pool = p
   }
   /** False between onPause and onResume: no clip starts (a delayed one is dropped) and playing ones are paused. */
   @Volatile var foreground = true; private set
   fun pause() { foreground = false; main.removeCallbacksAndMessages(null); pool?.autoPause() }
   fun resume() { foreground = true; pool?.autoResume() }
-  fun release() { pool?.release(); pool = null; ids.clear(); ids2.clear(); synchronized(ready) { ready.clear() } }
+  fun release() { pool?.release(); pool = null; ids.clear(); ids2.clear(); named.clear(); synchronized(ready) { ready.clear() } }
 
   /** [variant] odd = the second call where there is one ([VARIANTS]), else the usual clip. [cut]: stop the clip playing now and
    *  skip the 350 ms pile-up guard (the soundboard, where each tap is one deliberate animal); other modes keep the guard. */
@@ -66,5 +71,17 @@ object AnimalSounds {
     if (cut && lastStream != 0) p?.stop(lastStream)
     if (p != null && id != null && synchronized(ready) { id in ready }) lastStream = p.play(id, vol, vol, 1, 0, 1f)
     else Audio.play(Sfx.animal.getValue(k), 0.7f * gain)
+  }
+
+  /** Plays the named clip ([PROMPTS], [YAY]) now, stopping the clip before it so voices never overlap. False when it isn't in this
+   *  build or not loaded yet (the caller then says it another way); true when muted, so nothing tries to say it again. */
+  fun playNamed(name: String, gain: Float = 1f): Boolean {
+    if (!foreground) return true
+    val p = pool ?: return false; val id = named[name] ?: return false
+    if (!synchronized(ready) { id in ready }) return false
+    val vol = (Audio.volume * gain).coerceIn(0f, 1f); if (vol <= 0f) return true
+    BgMusic.duck(); if (lastStream != 0) p.stop(lastStream)
+    lastStream = p.play(id, vol, vol, 1, 0, 1f)
+    return true
   }
 }

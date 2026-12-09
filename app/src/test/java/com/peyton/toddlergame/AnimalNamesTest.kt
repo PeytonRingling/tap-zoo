@@ -52,6 +52,16 @@ class AnimalNamesTest {
     for ((k, n) in AnimalSounds.VARIANTS) assertTrue("$k second call $n.ogg", File(privateRaw, "$n.ogg").exists())
   }
 
+  /** v13.9: every animal has its "Where's the ...?" prompt, and there's the cheer, all private (never in the public res/raw). */
+  @Test fun whereTheCowPromptsArePrivateAndComplete() {
+    for (n in AnimalSounds.PROMPTS.values + AnimalSounds.YAY) {
+      assertFalse("$n must not be in the public repo", File(raw, "$n.ogg").exists())
+      if (privateRaw.isDirectory) { val f = File(privateRaw, "$n.ogg"); assertTrue("$n missing", f.exists())
+        val secs = oggSeconds(f)!!; assertTrue("$n is a short prompt: $secs s", secs in 0.4..(if (n == AnimalSounds.YAY) 1.3 else WhereModel.PROMPT_SECS.toDouble())) }
+    }
+    assertEquals("one prompt per animal", Critter.entries.size, AnimalSounds.PROMPTS.values.toSet().size)
+  }
+
   @Test fun everyRecordedClipEndsWithItsElevenLabsName() {
     if (!hasSubmodule) return
     for (k in AnimalSounds.RECORDED) {

@@ -33,6 +33,10 @@ sounds=$(unzip -l "$OUT" | grep -c 'res/raw/animal_' || true)
 echo "animal sounds: $sounds"
 want=23   # all private: 8 ElevenLabs + 15 recordings with ElevenLabs names
 [[ "$(ls sounds/res/raw/animal_*.ogg 2>/dev/null | wc -l)" == "$want" && "$sounds" == "$want" ]] || { echo "FAIL: expected $want res/raw/animal_* sounds from the private submodule (is it checked out?)" >&2; exit 1; }
+where=$(unzip -l "$OUT" | grep -c 'res/raw/where_' || true)
+echo "where's-the-cow prompts: $where"
+wantw=19  # v13.9: 18 "Where's the ...?" prompts + the cheer, private ElevenLabs Jessica
+[[ "$(ls sounds/res/raw/where_*.ogg 2>/dev/null | wc -l)" == "$wantw" && "$where" == "$wantw" ]] || { echo "FAIL: expected $wantw res/raw/where_* prompts from the private submodule" >&2; exit 1; }
 
 # Music + balloon pop are in the public repo (res/raw); make sure they made it into the APK.
 listing=$(unzip -l "$OUT")

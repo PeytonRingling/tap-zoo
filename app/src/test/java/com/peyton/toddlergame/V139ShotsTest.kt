@@ -72,4 +72,28 @@ class V139ShotsTest {
   }
   @Test fun menuUnfolded() = menuShot("0a_menu_all_tiles_unfolded")
   @Config(qualifiers = FOLDED) @Test fun menuFolded() = menuShot("0b_menu_all_tiles_folded")
+
+  /** Where's the cow?: [setup] runs on the model once it has a size, then [ms] pass. */
+  private fun whereShot(name: String, rounds: Int = 0, ms: Long = 300, setup: (WhereModel) -> Unit = {}) {
+    Assume.assumeTrue(dir != null)
+    rule.mainClock.autoAdvance = false
+    val sink = FakeSink().apply { clipsAvailable += AnimalSounds.PROMPTS.values + AnimalSounds.YAY }
+    val m = WhereModel(sink, kotlin.random.Random(9))
+    rule.setContent { Box(Modifier.fillMaxSize()) { WhereScreenFor(m) } }
+    rule.mainClock.advanceTimeBy(1500)
+    repeat(rounds) { rule.runOnIdle { m.touch(m.rects[m.choices.indexOf(m.target)].center) }; rule.mainClock.advanceTimeBy(5000) }
+    rule.runOnIdle { setup(m) }
+    rule.mainClock.advanceTimeBy(ms)
+    rule.onRoot().captureRoboImage("$dir/$name.png")
+  }
+  private val tapWrong: (WhereModel) -> Unit = { m -> m.touch(m.rects[m.choices.indexOfFirst { it != m.target }].center) }
+  private val tapRight: (WhereModel) -> Unit = { m -> m.touch(m.rects[m.choices.indexOf(m.target)].center) }
+  @Test fun whereAskingUnfolded() = whereShot("5a_where_asking_3_animals_unfolded", ms = 100)
+  @Test fun whereWrongUnfolded() = whereShot("5b_where_wrong_tap_wiggles_and_talks_unfolded", ms = 150, setup = tapWrong)
+  @Test fun whereFoundUnfolded() = whereShot("5c_where_found_celebrates_unfolded", ms = 450, setup = tapRight)
+  @Test fun whereHintUnfolded() = whereShot("5d_where_quiet_hint_glow_unfolded", ms = 8000)
+  @Test fun whereFourUnfolded() = whereShot("5e_where_4_animals_later_unfolded", rounds = 3, ms = 100)
+  @Config(qualifiers = FOLDED) @Test fun whereAskingFolded() = whereShot("5f_where_asking_3_animals_folded", ms = 100)
+  @Config(qualifiers = FOLDED) @Test fun whereFoundFolded() = whereShot("5g_where_found_celebrates_folded", ms = 450, setup = tapRight)
+  @Config(qualifiers = FOLDED) @Test fun whereFourFolded() = whereShot("5h_where_4_animals_later_folded", rounds = 3, ms = 100)
 }

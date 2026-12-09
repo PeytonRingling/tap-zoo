@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.*
 import kotlin.random.Random
 
-val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), Mode.ANIMALS to (Color(0xFFD7F5C8) to Color(0xFFA8E39A)),
+val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), Mode.WHERE to (Color(0xFFFFF6D8) to Color(0xFFCDEFB8)), Mode.ANIMALS to (Color(0xFFD7F5C8) to Color(0xFFA8E39A)),
   Mode.AQUARIUM to (Color(0xFF8FE3FF) to Color(0xFF4E8DF0)), Mode.BUBBLES to (Color(0xFFC8F3FF) to Color(0xFF7FD3F5)),
   Mode.DRUMS to (Color(0xFFFFE1D2) to Color(0xFFFFB9A0)), Mode.PEEKABOO to (Color(0xFFFFF3CF) to Color(0xFFFFD9A8)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)))
@@ -114,6 +114,14 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         for (i in 0 until 8) { val x = rc.left + s * 0.1f + i * (kw + s * 0.012f); val lit = i == hit
           drawRoundRect(RAINBOW[i].lighten(if (lit) 0.35f else 0f), Offset(x, rc.top + s * (if (lit) 0.36f else 0.34f)), Size(kw, s * 0.5f), CornerRadius(kw * 0.3f)) }
         drawNote(Offset(rc.left + s * 0.1f + hit * (kw + s * 0.012f) + kw / 2, rc.top + s * 0.2f - ((t * 4f) % 1f) * s * 0.06f), s * 0.07f, Color.White) }
+      Mode.WHERE -> { // three friends; one gets found and bounces, with a little speech bubble
+        val pick = ((t / 2.2f).toInt()) % 3; val ph = (t / 2.2f) % 1f
+        clayRect(Rect(c.x - s * 0.12f, rc.top + s * 0.08f, c.x + s * 0.12f, rc.top + s * 0.24f), s * 0.07f, Color.White, 0.4f)
+        for (i in 0 until 3) drawCircle(Pal.grape.copy(alpha = 0.7f), s * 0.016f, Offset(c.x + (i - 1) * s * 0.055f, rc.top + s * 0.16f - abs(sin(t * 6f + i)) * s * 0.02f))
+        listOf(Critter.COW, Critter.DUCK, Critter.LION).forEachIndexed { i, k -> val found = i == pick && ph > 0.45f
+          val cc = Offset(rc.left + s * (0.2f + i * 0.3f), rc.top + s * 0.62f - (if (found) abs(sin((ph - 0.45f) * 12f)) * s * 0.06f else 0f))
+          if (found) drawStar(cc + Offset(s * 0.1f, -s * 0.14f), s * 0.04f, Pal.sun, t * 90f)
+          drawCritter(k, cc, s * 0.13f, Offset.Zero, 0f, if (found) 0.6f else 0f) } }
       Mode.BEDTIME -> { for (i in 0 until 6) drawStar(Offset(rc.left + s * ((i * 41 % 100) / 100f), rc.top + s * ((i * 23 % 60) / 100f)), s * 0.018f, Color.White.copy(alpha = 0.4f + 0.3f * sin(t + i)))
         val mc = Offset(rc.left + s * 0.72f, rc.top + s * 0.27f); drawCircle(Color(0xFFFFF1B8), s * 0.13f, mc); drawCircle(MODE_BG.getValue(Mode.BEDTIME).first, s * 0.11f, mc + Offset(s * 0.06f, -s * 0.03f))
         drawCritter(Critter.CAT, Offset(c.x - s * 0.05f, c.y + s * 0.17f), s * 0.2f * (1 + 0.03f * sin(t * 1.5f)), Offset.Zero, 1f, 0f)
@@ -140,21 +148,30 @@ internal class MenuModel {
     val pad = min(w, h) * 0.06f; val top = pad * 1.4f
     if (n <= 1) return listOf(Rect(w * 0.2f, h * 0.15f, w * 0.8f, h * 0.85f))
     return if (w > h) {
-      // Candidates: hero at 36/32/28/24/20% of the width (the small heroes only win on short phones with 14 tiles), grid full / clear of the gear's column / below the gear's row. Take the first
+      // Candidates: hero at 36/32/28/24/20/16% of the width (the small heroes only win on short phones with 14+ tiles; 16% since v13.9), grid full / clear of the gear's column / below the gear's row. Take the first
       // that misses the gear; if its tiles are under 30% of the hero (short phones), take the one with the biggest tiles.
-      fun layout(frac: Float, cutW: Float, cutTop: Float): List<Rect> {
+      // skipGear (v13.9, 17+ tiles): lay out one extra cell and leave empty the one under the gear.
+      fun layout(frac: Float, cutW: Float, cutTop: Float, skipGear: Boolean = false): List<Rect> {
         val hw = min(w * frac, h - top - pad); val hero = Rect(pad * 1.2f, (h - hw) / 2 + top * 0.3f, pad * 1.2f + hw, (h + hw) / 2 + top * 0.3f)
         val y0 = max(top - pad * 0.25f, cutTop)
-        return listOf(hero) + Layout.grid(n - 1, w - hero.right - pad - cutW, h - y0 - pad * 0.75f, pad * 0.55f, square = true).map { it.translate(Offset(hero.right + pad * 0.3f, y0)) }
+        val cells = Layout.grid(n - 1 + (if (skipGear) 1 else 0), w - hero.right - pad - cutW, h - y0 - pad * 0.75f, pad * 0.55f, square = true).map { it.translate(Offset(hero.right + pad * 0.3f, y0)) }
+        val grid = if (!skipGear) cells else { val g = cells.indexOfFirst { it.overlaps(gearRect) }; cells.filterIndexed { i, _ -> i != (if (g >= 0) g else cells.lastIndex) } }
+        return listOf(hero) + grid
       }
-      val options = listOf(0.36f, 0.32f, 0.28f, 0.24f, 0.2f).flatMap { f -> listOf(layout(f, 0f, 0f), layout(f, gear, 0f), layout(f, 0f, gear)) }
+      val options = listOf(0.36f, 0.32f, 0.28f, 0.24f, 0.2f, 0.16f).flatMap { f -> listOf(layout(f, 0f, 0f), layout(f, gear, 0f), layout(f, 0f, gear), layout(f, 0f, 0f, skipGear = true)) }
       val clear = options.filter { o -> o.none { it.overlaps(gearRect) } }.ifEmpty { options }
       if (clear[0].drop(1).all { it.width >= clear[0][0].width * 0.3f }) clear[0] else clear.maxBy { it[1].width }
     } else {
-      // 13+ tiles (v13.5 has 14): a slightly smaller hero leaves the grid room for 90 dp tiles on the folded Fold
-      val hs = min(min(w - pad * 2, h * (if (n > 12) 0.25f else 0.3f)), if (gear > 0f) w - gear * 2.2f else w); val hero = Rect((w - hs) / 2, top, (w + hs) / 2, top + hs)
-      val rest = Layout.grid(n - 1, w - pad * 0.6f, h - hero.bottom - pad * 0.5f, pad * 0.45f, square = true).map { it.translate(Offset(pad * 0.3f, hero.bottom + pad * 0.1f)) }
-      listOf(hero) + rest
+      // 13+ tiles (v13.5 has 14): a smaller hero leaves the grid room for 90 dp tiles on the folded Fold. v13.9 (17+ tiles): the
+      // hero shrinks step by step until the grid tiles are at least 91 dp (the gear is 80 dp, so it gives the density; without a
+      // gear, 22% of the width); if none gets there, the biggest tiles win.
+      fun layout(frac: Float): List<Rect> {
+        val hs = min(min(w - pad * 2, h * frac), if (gear > 0f) w - gear * 2.2f else w); val hero = Rect((w - hs) / 2, top, (w + hs) / 2, top + hs)
+        return listOf(hero) + Layout.grid(n - 1, w - pad * 0.6f, h - hero.bottom - pad * 0.5f, pad * 0.45f, square = true).map { it.translate(Offset(pad * 0.3f, hero.bottom + pad * 0.1f)) }
+      }
+      val options = (if (n > 12) listOf(0.25f, 0.2f, 0.15f, 0.12f) else listOf(0.3f)).map { layout(it) }
+      val minTile = if (gear > 0f) gear * 91f / 80f else w * 0.22f
+      options.firstOrNull { o -> o.drop(1).all { it.width >= minTile } } ?: options.maxBy { it[1].width }
     }
   }
   private val gearRect get() = Rect(w - gear, 0f, w, gear)

@@ -115,9 +115,10 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.FLAP -> LiftFlapScreen()
         Mode.PIANO -> PianoScreen()
         Mode.BLOCKS -> BlocksScreen()
+        Mode.WHERE -> WhereScreen()
       }
     }
-    if (screen != null && screen != Mode.BEDTIME) ParadeOverlay()
+    if (screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE) ParadeOverlay()   // no surprise animals over a quiet night or a question
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { settings = true }

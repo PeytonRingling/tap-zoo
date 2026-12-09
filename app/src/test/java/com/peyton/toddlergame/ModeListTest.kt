@@ -15,8 +15,8 @@ import org.robolectric.annotation.Config
 /** The v13.5 modes, newest last: they go after the old default order (Favorites first moves them up once played). */
 /** Tiles added since v13.4 (v13.5: ball pit, flap, piano; v13.6: block tower): all start on after an update. */
 internal val V13_5_NEW = listOf(Mode.BALLPIT, Mode.FLAP, Mode.PIANO, Mode.BLOCKS)
-/** Tiles added in v13.9: Bedtime became a tile. They start on after an update too. */
-internal val V13_9_NEW = listOf(Mode.BEDTIME)
+/** Tiles added in v13.9: Where's the cow?, and Bedtime became a tile. They start on after an update too. */
+internal val V13_9_NEW = listOf(Mode.WHERE, Mode.BEDTIME)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -52,7 +52,7 @@ class ModeListTest {
 
   @Test fun savedSetWithOnlyRemovedOrHiddenModesShowsEveryTile() {
     assertEquals(Mode.TILES.toSet(), enabledFrom(setOf("GARDEN", "MUSIC", "SKY", "STICKERS")))
-    assertEquals("a very old saved Bedtime tile is a tile again; tiles newer than that set start on", setOf(Mode.BEDTIME, Mode.POND) + V13_5_NEW, enabledFrom(setOf("BEDTIME")))
+    assertEquals("a very old saved Bedtime tile is a tile again; tiles newer than that set start on", setOf(Mode.BEDTIME, Mode.POND) + V13_5_NEW + V13_9_NEW, enabledFrom(setOf("BEDTIME")))
     assertEquals(Mode.TILES.toSet(), enabledFrom(emptySet()))
     assertEquals(Mode.TILES.toSet(), enabledFrom(null))
     assertEquals(Mode.TILES.toSet(), enabledFrom(setOf("", "balloons", "NOT_A_MODE")))
