@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 class FavoritesTest {
   @get:Rule val rule = createComposeRule()
   private val c = ApplicationProvider.getApplicationContext<Context>()
-  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW
+  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW
   private fun rawPrefs() = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
 
   @Before fun fresh() { rawPrefs().edit().clear().commit(); Prefs.init(c) }
@@ -77,7 +77,7 @@ class FavoritesTest {
 
   @Test fun missingOrCorruptDataFallsBackToTheDefaultOrder() {
     assertEquals(default, MenuOrder().order)   // missing
-    for (junk in listOf("", "   ", "garbage", "=", ",,,", "BALLOONS", "BALLOONS=", "BALLOONS=abc", "BALLOONS=-4", "BALLOONS=0", "NOPE=9", "VEHICLES=50", "BEDTIME=7",
+    for (junk in listOf("", "   ", "garbage", "=", ",,,", "BALLOONS", "BALLOONS=", "BALLOONS=abc", "BALLOONS=-4", "BALLOONS=0", "NOPE=9", "VEHICLES=50", 
       "\u0000\u0001", "BALLOONS=1=2=3", "9=BALLOONS", "BALLOONS=99999999999999999999")) {
       rawPrefs().edit().putString("plays", junk).commit()
       assertEquals("junk <$junk> reads as no favorites", default, MenuOrder().order)
@@ -96,7 +96,7 @@ class FavoritesTest {
     val m = mapOf(Mode.BALLOONS to 12, Mode.POND to 1)
     assertEquals(m, Favorites.parse(Favorites.format(m)))
     assertEquals("an absurd count is clamped, not overflowed", Favorites.MAX_COUNT, Favorites.bump(mapOf(Mode.WASH to Favorites.MAX_COUNT), Mode.WASH)[Mode.WASH])
-    assertEquals("Bedtime isn't a tile and is never counted", emptyMap<Mode, Int>(), Favorites.bump(emptyMap(), Mode.BEDTIME))
+    assertEquals("v13.9: Bedtime is a tile, so it's counted", mapOf(Mode.BEDTIME to 1), Favorites.bump(emptyMap(), Mode.BEDTIME))
     assertEquals("zero counts aren't saved", "POND=1", Favorites.format(mapOf(Mode.BALLOONS to 0, Mode.POND to 1)))
   }
 

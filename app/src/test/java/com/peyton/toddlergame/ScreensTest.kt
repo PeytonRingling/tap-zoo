@@ -171,7 +171,7 @@ class ScreensTest {
     shot("29_old_start_sky_menu", "SKY")
     org.junit.Assert.assertEquals("music_menu", BgMusic.currentName)
   }
-  /** Bedtime isn't a menu tile any more: a parent starts it from Parent settings. */
+  /** A parent can still start Bedtime from Parent settings (it is also a menu tile again since v13.9). */
   @Test fun startBedtimeFromParentSettings() {
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
