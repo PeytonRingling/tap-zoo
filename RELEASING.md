@@ -23,6 +23,7 @@ Release builds need the private animal sounds: `git submodule update --init` (th
 git submodule update --init    # private sounds -> sounds/res/raw (needs access to PeytonRingling/tap-zoo-sounds)
 ./gradlew assembleDebug        # -> app/build/outputs/apk/debug/app-debug.apk
 unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/animal_'   # must print 23 (all from the private submodule)
+unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/where_'    # must print 19 (v13.9 prompts, private)
 BT=$ANDROID_HOME/build-tools/34.0.0
 $BT/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep SHA-256   # 65f0d4cb...4a4d113f
 ```
@@ -45,7 +46,7 @@ equal to the name's, before handing it to PackageInstaller. Android then shows i
 tools/release.sh 2 9              # submodule + build + verify version/cert/8 sounds + refuse non-increasing versionCode; dry run
 tools/release.sh 2 9 --publish    # same, then `gh release create v9 release/tap-zoo-v9-vc2.apk ...` (Peyton's OK first)
 ```
-Release APKs must include the 23 private animal sounds (the script fails otherwise). Shipping them inside the app is what the
+Release APKs must include the 23 private animal sounds and the 19 `where_*` prompts (the script fails otherwise). Shipping them inside the app is what the
 ElevenLabs terms allow; never attach the raw `.ogg` files to a release.
 
 ## Testing: never run the emulator

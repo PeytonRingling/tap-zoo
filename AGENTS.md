@@ -10,6 +10,8 @@ submodule at `sounds/` (`sounds/res/raw/`), which Gradle adds as an extra res di
 Without it (public clones, no access) the app still builds and plays the synthesized animal voices. Shipped APKs must be built
 WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c animal_` prints 23, all private (8 ElevenLabs incl.
 the unused animal_pig + 15 made from free recordings + ElevenLabs names by tools/prepare_animals.py, credited in SOUND_CREDITS.md and in-app `CREDITS`).
+v13.9 adds 19 private `where_*.ogg` (18 "Where's the ...?" prompts + `where_yay`, ElevenLabs Jessica, same settings as the names;
+`grep -c where_` prints 19), played through `SoundSink.clip`; a build without them says the animal's clip instead.
 Never copy the `.ogg` files into this repo or make tap-zoo-sounds public (ElevenLabs terms: no standalone distribution).
 Load sounds by name (`getIdentifier`), never `R.raw.animal_*`, so the build works without them.
 
@@ -41,6 +43,10 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   picture, phone brightness and lullaby (never brightening back), capped/throttled twinkles that get quieter, asleep = taps ignored. Saved tile sets go through `enabledFrom`, which drops names from older versions (Garden, Music pads, Night sky were
   removed in round 2; Stickers in v13) and never returns an empty menu (ModeListTest). `modeknown` records which tiles existed
   when the set was saved (missing = v12 tiles), so a tile added later (Splash pond) starts on.
+* Where's the cow? (`WhereModel` in Where.kt, WhereTest): asks for one of 3 (later 4) big animals; right = soft chime + "Yay, you
+  found it!" + its clip, then a new round; wrong = that animal's clip and a soft re-ask after it; a quiet stretch brings at most 3
+  soft re-asks with a glow. No score, no fail state. Targets come from a shuffle bag (all 18 before repeats, never twice in a row).
+  The animal parade is off here and in Bedtime. Menu layout must fit 18 tiles ≥ 90 dp on every screen (MenuLayoutTest).
 * Touch: every screen goes through `Modifier.multiTouch` → `FingerTracker` (FingerTrackerTest), which guarantees one `onUp` per
   `onDown`, even if a release is lost or the gesture is cancelled. Don't hand-roll pointer loops in modes.
 * Animal parade (`Parade`/`ParadeGate` in Extras.kt, ParadeTest): every 45th real finger-down, at most once per 120 s. It's counted

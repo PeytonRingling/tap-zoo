@@ -9,5 +9,8 @@ class FakeSink : SoundSink {
   val taps = ArrayList<Pair<Critter, Int>>()
   override fun animalTap(k: Critter, variant: Int) { taps += k to variant }
   override fun haptic(strong: Boolean) { haptics += strong }
-  fun clear() { plays.clear(); animals.clear(); haptics.clear(); taps.clear() }
+  /** Named clips this build "has" (empty = none, like a public clone without the sounds). */
+  val clipsAvailable = HashSet<String>(); val clips = ArrayList<Pair<String, Float>>()
+  override fun clip(name: String, gain: Float): Boolean { if (name !in clipsAvailable) return false; clips += name to gain; return true }
+  fun clear() { clips.clear(); plays.clear(); animals.clear(); haptics.clear(); taps.clear() }
 }

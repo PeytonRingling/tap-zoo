@@ -288,8 +288,11 @@ interface SoundSink {
   /** The soundboard's tap: [variant] picks the second call, and it cuts off the clip before it instead of being dropped, so every tap is heard. */
   fun animalTap(k: Critter, variant: Int) = animal(k)
   fun haptic(strong: Boolean = false)
+  /** A named voice clip from the private sounds (e.g. `where_cow`). False = this build doesn't have it, so the caller falls back. */
+  fun clip(name: String, gain: Float = 1f): Boolean = false
 }
 object GameSound : SoundSink {
+  override fun clip(name: String, gain: Float) = AnimalSounds.playNamed(name, gain)
   override fun play(data: FloatArray, gain: Float) = Audio.play(data, gain)
   override fun animal(k: Critter, gain: Float, delayMs: Long) = AnimalSounds.play(k, gain, delayMs)
   override fun animalTap(k: Critter, variant: Int) = AnimalSounds.play(k, variant = variant, cut = true)
