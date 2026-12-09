@@ -77,6 +77,12 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   (a place with one game opens it directly); a round back button (top left, no words) zooms out. App remembers the place, so leaving a
   game lands back inside it. Parent settings › Home screen switches between "World map" (`Prefs.homeMap`, default) and the classic
   "Tile menu". `App("MENU")` / `App("WORLD")` force one (screenshots). Targets ≥ 90 dp on every screen; no text, no fail states.
+* Stars and stickers (v14, `Stars.kt`, `Book.kt`, StarsTest/BookTest): `StarBank` earns a star per 40 s of *active* play (a touch in the
+  last 10 s, seen by a non-consuming `PointerEventPass.Initial` input around the screens in App), max 20 a day, never in Bedtime, the
+  book or on the home screen; stars never decrease. `Sticker` (24: every critter + 6 objects) unlocks from the total (`need`), nothing
+  is spent. `Mode.BOOK` (not a tile) is the book: pages of 6, round arrows, unlocked stickers sing and dance, locked ones are soft
+  silhouettes that wiggle, new ones glow (`Prefs.stickersSeen`). Opened from the world's book place or the tile menu's book button.
+  `StarToast` shows a new star flying into a jar (decorative, no touches). Saved in Prefs `stars/starsecs/starday/startoday`.
 * Menu order (`Favorites.kt`, FavoritesTest): per-mode play counts kept on the device (`Prefs.playCounts`); most played first, ties and
   never-played in the default `Mode.TILES` order (Balloons, Animals, Bubbles, Paint first on a fresh install). `MenuOrder` snapshots the order
   when the menu is entered, so tiles never move under a finger. Parent settings: "Favorites first" (default on) and "Reset favorites".

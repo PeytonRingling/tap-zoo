@@ -13,8 +13,9 @@ class WorldTest {
 
   @Test fun everyTileLivesInExactlyOnePlace() {
     for (m in Mode.TILES) assertEquals("$m", 1, Area.entries.count { m in it.modes })
-    assertEquals(Mode.TILES.toSet(), Area.entries.flatMap { it.modes }.toSet())
-    for (a in Area.entries) assertTrue("$a", a.modes.all { it.tile })
+    assertEquals(Mode.TILES.toSet(), Area.entries.flatMap { it.modes }.filter { it.tile }.toSet())
+    for (a in Area.entries - Area.BOOK) assertTrue("$a", a.modes.all { it.tile })
+    assertEquals(listOf(Mode.BOOK), Area.BOOK.modes)
   }
 
   @Test fun placesAndCardsAreBigOnEveryScreen() {
@@ -72,14 +73,20 @@ class WorldTest {
 
   @Test fun hiddenGamesAndEmptyPlacesDisappear() {
     val m = model(841f, 701f, setOf(Mode.BALLOONS, Mode.PAINT, Mode.FIREWORKS))
-    assertEquals(listOf(Area.FAIR, Area.ART), m.areas)
+    assertEquals("the sticker book is always there", listOf(Area.FAIR, Area.ART, Area.BOOK), m.areas)
     assertEquals(listOf(Mode.BALLOONS), m.shown(Area.FAIR))
-    assertEquals(2, m.areaRects.size)
+    assertEquals(3, m.areaRects.size)
     // a remembered place that lost its games is just the whole world
     val n = model(841f, 701f, setOf(Mode.BALLOONS, Mode.PAINT), focus = Area.FARM)
     assertNull(n.focus); assertEquals(0f, n.zoom)
     val k = model(841f, 701f, setOf(Mode.BALLOONS, Mode.PAINT), focus = Area.ART)
     assertNull(k.focus)   // only one game left there
+  }
+
+  @Test fun bookPlaceOpensTheStickerBookStraightAway() {
+    val m = model(411f, 797f)
+    val t = m.tap(m.areaRects[m.areas.indexOf(Area.BOOK)].center)
+    assertTrue(t is WorldTap.Open && t.mode == Mode.BOOK); assertNull(m.focus)
   }
 
   @Test fun comingBackFromAGameLandsInsideItsPlace() {
@@ -99,6 +106,6 @@ class WorldTest {
     assertEquals(WorldTap.Nothing, m.tap(Offset(m.w * 9, m.h * 9)))
     assertEquals(WorldTap.Nothing, m.tap(Offset(5f, 5f)))   // top strip is for the parent controls
     m.step(Float.NaN); m.step(-1f); m.step(99f); assertTrue(m.t.isFinite())
-    val e = model(841f, 701f, emptySet()); assertTrue(e.areas.isEmpty()); assertEquals(WorldTap.Nothing, e.tap(Offset(500f, 500f)))
+    val e = model(841f, 701f, emptySet()); assertEquals(listOf(Area.BOOK), e.areas)
   }
 }

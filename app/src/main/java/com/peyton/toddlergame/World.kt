@@ -13,20 +13,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
-/** The play world's places (v14, WorldTest). Every menu tile lives in exactly one place; a place shows only the games a parent left on. */
+/** The play world's places (v14, WorldTest). Every menu tile lives in exactly one place; a place shows only the games a parent left on
+ *  (non-tile screens like the sticker book are always shown). */
 enum class Area(val modes: List<Mode>) {
   FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH)),
   POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES)),
   FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO)),
   STAGE(listOf(Mode.DRUMS, Mode.PIANO)),
   ART(listOf(Mode.PAINT, Mode.FIREWORKS)),
-  HOME(listOf(Mode.FAMILY, Mode.WHERE, Mode.BEDTIME));
+  HOME(listOf(Mode.FAMILY, Mode.WHERE, Mode.BEDTIME)),
+  /** v14 sticker book: always there (it isn't a game a parent switches off). */
+  BOOK(listOf(Mode.BOOK));
   companion object { fun of(m: Mode): Area? = entries.firstOrNull { m in it.modes } }
 }
 
@@ -62,23 +66,35 @@ internal class WorldModel {
   /** Syncs size, the parent's game list and the place the app remembers (e.g. coming back from a game lands inside its place,
    *  already zoomed in). A remembered place that no longer has 2+ games is the whole world. */
   fun setup(width: Float, height: Float, corner: Float, enabled: Set<Mode>, focus: Area?) {
-    val ar = Area.entries.filter { a -> a.modes.any { it in enabled } }
-    val f = focus?.takeIf { it in ar && it.modes.count { m -> m in enabled } > 1 }
+    val ar = Area.entries.filter { a -> a.modes.any { on(it, enabled) } }
+    val f = focus?.takeIf { it in ar && it.modes.count { m -> on(m, enabled) } > 1 }
     if (width == w && height == h && corner == this.corner && enabled == this.enabled && f == this.focus) return
     val jump = f != this.focus
     w = width; h = height; this.corner = corner; this.enabled = enabled; areas = ar; this.focus = f; if (f != null) lastFocus = f
     if (jump) zoom = if (f != null) 1f else 0f
     layout()
   }
-  fun shown(a: Area) = a.modes.filter { it in enabled }
+  private fun on(m: Mode, en: Set<Mode>) = m in en || !m.tile
+  fun shown(a: Area) = a.modes.filter { on(it, enabled) }
 
   private fun layout() {
     if (!(w > 0f && h > 0f)) { areaRects = emptyList(); cards = emptyList(); return }
     val top = max(corner, min(w, h) * 0.08f)
-    areaRects = Layout.grid(areas.size, w, h - top, min(w, h) * 0.04f, square = false, tidy = true).map { it.translate(Offset(0f, top)) }
+    areaRects = placeGrid(areas.size, w, h - top, min(w, h) * 0.04f).map { it.translate(Offset(0f, top)) }
     back = Rect(0f, 0f, corner * 1.25f, corner * 1.25f)
     val ct = back.bottom   // cards sit below the back button, so the two never overlap
     cards = focus?.let { a -> val ms = shown(a); Layout.grid(ms.size, w, h - ct, min(w, h) * 0.06f, square = true, tidy = true).mapIndexed { i, r -> ms[i] to r.translate(Offset(0f, ct)) } } ?: emptyList()
+  }
+
+  /** Places in two rows on a wide screen, two columns on a tall one (a single long row would make thin places on a phone held
+   *  sideways); a short last row is centred. */
+  private fun placeGrid(n: Int, w: Float, h: Float, gap: Float): List<Rect> {
+    if (n <= 0) return emptyList()
+    val cols = if (w >= h) (n + 1) / 2 else min(2, n); val rows = (n + cols - 1) / cols
+    val cw = (w - gap * (cols + 1)) / cols; val ch = (h - gap * (rows + 1)) / rows
+    return List(n) { i -> val r = i / cols; val inRow = if (r == rows - 1) n - r * cols else cols
+      val x0 = (w - (inRow * cw + (inRow - 1) * gap)) / 2 + (i % cols) * (cw + gap)
+      Rect(x0, gap + r * (ch + gap), x0 + cw, gap + r * (ch + gap) + ch) }
   }
 
   fun step(dtIn: Float) {
@@ -110,6 +126,7 @@ private fun enterSound(a: Area, sink: SoundSink) = when (a) {
   Area.STAGE -> sink.play(Sfx.xylo[4], 0.5f)
   Area.ART -> sink.play(Sfx.twinkle, 0.45f)
   Area.HOME -> sink.play(Sfx.chime, 0.4f)
+  Area.BOOK -> sink.play(Sfx.twinkle, 0.45f)
 }
 
 @Composable
@@ -241,6 +258,17 @@ internal fun DrawScope.drawLandmark(a: Area, r: Rect, t: Float, alpha: Float) {
       drawRoundRect(Pal.blue.copy(alpha = alpha), rk - Offset(s * 0.035f, s * 0.12f), Size(s * 0.07f, s * 0.2f), CornerRadius(s * 0.035f))
       drawCircle(Pal.sun.copy(alpha = alpha), s * 0.02f, rk - Offset(0f, s * 0.05f))
       drawStar(rk - Offset(0f, s * 0.2f), s * 0.03f, Pal.sun.copy(alpha = alpha * (0.6f + 0.4f * sin(t * 4f))))
+    }
+    Area.BOOK -> { // a big open sticker book with a star and stickers peeking out
+      val b = Rect(c.x - s * 0.36f, g.y - s * 0.34f, c.x + s * 0.36f, g.y - s * 0.02f)
+      drawRoundRect(Color(0xFFE98A6B).copy(alpha = alpha), b.topLeft - Offset(s * 0.02f, s * 0.02f), Size(b.width + s * 0.04f, b.height + s * 0.04f), CornerRadius(s * 0.04f))
+      drawRoundRect(Color(0xFFFFF8EC).copy(alpha = alpha), b.topLeft, b.size, CornerRadius(s * 0.03f))
+      drawLine(Color(0x22000000), Offset(c.x, b.top + s * 0.02f), Offset(c.x, b.bottom - s * 0.02f), s * 0.01f)
+      val wob = sin(t * 2f) * 6f
+      rotate(-8f + wob, Offset(b.left + b.width * 0.25f, b.center.y)) { drawCritter(Critter.DOG, Offset(b.left + b.width * 0.25f, b.center.y), s * 0.08f, Offset.Zero, 0f, 0f) }
+      drawHeart(Offset(b.left + b.width * 0.72f, b.top + b.height * 0.32f), s * 0.05f, Pal.pink.copy(alpha = alpha))
+      drawStar(Offset(b.left + b.width * 0.72f, b.top + b.height * 0.7f), s * 0.06f * (1 + 0.1f * sin(t * 3f)), Pal.sun.copy(alpha = alpha))
+      for (i in 0 until 3) { val a2 = t * 1.2f + i * 2.1f; drawStar(Offset(c.x + cos(a2) * s * 0.42f, b.top - s * 0.04f + sin(a2) * s * 0.06f), s * 0.025f, Pal.sun.copy(alpha = alpha * (0.5f + 0.5f * sin(t * 4 + i)))) }
     }
     Area.HOME -> { // cozy house with a heart window and a moon over the roof
       val b = Rect(c.x - s * 0.22f, g.y - s * 0.32f, c.x + s * 0.22f, g.y)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -85,6 +86,9 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   // v14: home is the play world unless a parent picked the tile menu; "MENU"/"WORLD" force one (screenshots, tests).
   var homeMap by remember { mutableStateOf(when (start) { "MENU" -> false; "WORLD" -> true; else -> Prefs.homeMap }) }
   var area by remember { mutableStateOf<Area?>(null) }
+  // v14 stars: active play earns them (StarBank); the toast shows each new one flying into the jar
+  val bank = remember { Prefs.starBank() }
+  var earned by remember { mutableIntStateOf(0) }
   var enabled by remember { mutableStateOf(Prefs.enabled) }
   val menuOrder = remember { MenuOrder() }
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
@@ -95,7 +99,19 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     val pick = MusicDirector.trackFor(screen, musicSlots, musicVol) { BgMusic.has(ctx, it) }
     if (pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
   }
-  Box(Modifier.fillMaxSize()) {
+  LaunchedEffect(screen) {
+    if (!StarBank.earns(screen)) return@LaunchedEffect
+    var last = withFrameNanos { it }
+    try {
+      while (true) { val n = withFrameNanos { it }
+        if (bank.tick((n - last) / 1e9f, screen, java.time.LocalDate.now().toEpochDay())) { Prefs.saveStars(bank); earned++; GameSound.play(Sfx.twinkle, 0.35f) }
+        last = n }
+    } finally { Prefs.saveStars(bank) }
+  }
+  Box(Modifier.fillMaxSize().pointerInput(Unit) {
+    // sees every touch first without taking it, so games work exactly as before; a touch marks "she's playing"
+    awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.changes.any { it.pressed && !it.previousPressed }) bank.touch() } }
+  }) {
     AnimatedContent(screen, transitionSpec = {
       (fadeIn(tween(260)) + scaleIn(spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessLow), initialScale = 0.88f)) togetherWith
         (fadeOut(tween(200)) + scaleOut(tween(220), targetScale = 1.06f))
@@ -121,11 +137,14 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.BLOCKS -> BlocksScreen()
         Mode.WHERE -> WhereScreen()
         Mode.FAMILY -> FamilyScreen()
+        Mode.BOOK -> BookScreen()
       }
     }
-    if (screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.FAMILY) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
+    if (screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.FAMILY && screen != Mode.BOOK) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
+    if (screen != null) StarToast(earned, bank.stars)
+    if (screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { screen = Mode.BOOK; onLock(true) }
     if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { settings = true }
     else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); screen = null }
     if (settings) SettingsPanel(enabled, onToggle = { mo ->

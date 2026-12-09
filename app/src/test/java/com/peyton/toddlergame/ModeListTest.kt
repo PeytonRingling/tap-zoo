@@ -26,7 +26,8 @@ class ModeListTest {
   @Test fun tilesIncludingBedtimeSinceV139() {
     assertEquals(listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW, Mode.TILES)
     assertTrue(Mode.BEDTIME in Mode.TILES)
-    assertEquals(Mode.TILES, Mode.entries)
+    assertEquals("every mode is a tile except the v14 sticker book", Mode.TILES + Mode.BOOK, Mode.entries)
+    assertFalse(Mode.BOOK.tile)
   }
 
   /** Cars & trains (v13.4) is gone: a saved menu that had it, or a start name for it, just loses it. */
