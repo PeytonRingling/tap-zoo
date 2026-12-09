@@ -82,13 +82,24 @@ object BgMusic {
 
 /** Family photos chosen by a parent via the system Photo Picker; copied into app-private storage, never uploaded. */
 object Photos {
+  /** At most this many family photos (v13.9: so every face on the Family board stays at least 90 dp, even folded). */
+  const val MAX = 20
   val images = mutableStateListOf<Pair<File, ImageBitmap>>()
+  /** Photos on disk that can't be decoded (v13.9): kept so their voice still plays in Family and a parent can delete them. */
+  val broken = mutableStateListOf<File>()
   private fun dir(c: Context) = File(c.filesDir, "photos").apply { mkdirs() }
-  fun load(c: Context) { if (images.isNotEmpty()) return; dir(c).listFiles()?.sortedBy { it.lastModified() }?.forEach { f -> decode(f)?.let { images += f to it } } }
+  fun load(c: Context) {
+    if (images.isNotEmpty() || broken.isNotEmpty()) return
+    FamilyStore(c.filesDir).cleanOrphans()
+    dir(c).listFiles()?.filter { it.isFile }?.sortedBy { it.lastModified() }?.forEach { f -> val img = decode(f); if (img != null) images += f to img else broken += f }
+  }
+  /** Forget what's loaded (tests, or after files changed outside the app). */
+  internal fun reset() { images.clear(); broken.clear() }
   private fun decode(f: File): ImageBitmap? = try { BitmapFactory.decodeFile(f.path)?.asImageBitmap() } catch (_: Exception) { null }
   fun add(c: Context, uris: List<Uri>) {
     Thread {
-      val added = uris.take(20).mapNotNull { u ->
+      val room = (MAX - images.size - broken.size).coerceAtLeast(0)
+      val added = uris.take(room).mapNotNull { u ->
         try {
           val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
           c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -101,7 +112,8 @@ object Photos {
       Handler(Looper.getMainLooper()).post { images += added }
     }.start()
   }
-  fun remove(f: File) { f.delete(); images.removeAll { it.first == f } }
+  /** Deletes the photo and its family voice (v13.9). Needs the photos dir's parent: filesDir. */
+  fun remove(f: File) { f.parentFile?.parentFile?.let { FamilyStore(it).removePhoto(f) } ?: f.delete(); images.removeAll { it.first == f }; broken.remove(f) }
 }
 
 /** Center-cropped photo in a rounded white frame. */

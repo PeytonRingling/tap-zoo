@@ -15,8 +15,8 @@ import org.robolectric.annotation.Config
 /** The v13.5 modes, newest last: they go after the old default order (Favorites first moves them up once played). */
 /** Tiles added since v13.4 (v13.5: ball pit, flap, piano; v13.6: block tower): all start on after an update. */
 internal val V13_5_NEW = listOf(Mode.BALLPIT, Mode.FLAP, Mode.PIANO, Mode.BLOCKS)
-/** Tiles added in v13.9: Where's the cow?, and Bedtime became a tile. They start on after an update too. */
-internal val V13_9_NEW = listOf(Mode.WHERE, Mode.BEDTIME)
+/** Tiles added in v13.9: Where's the cow?, Family, and Bedtime became a tile. They start on after an update too. */
+internal val V13_9_NEW = listOf(Mode.WHERE, Mode.FAMILY, Mode.BEDTIME)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
