@@ -17,8 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,10 +104,11 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   }
   LaunchedEffect(screen) {
     if (!StarBank.earns(screen)) return@LaunchedEffect
-    var last = withFrameNanos { it }
+    var last = withFrameNanos { it }; var day = java.time.LocalDate.now().toEpochDay(); var dayAt = last
     try {
       while (true) { val n = withFrameNanos { it }
-        if (bank.tick((n - last) / 1e9f, screen, java.time.LocalDate.now().toEpochDay())) { Prefs.saveStars(bank); earned++; GameSound.play(Sfx.twinkle, 0.35f) }
+        if (n - dayAt > 60_000_000_000L) { day = java.time.LocalDate.now().toEpochDay(); dayAt = n }   // the date, re-read once a minute (no per-frame allocation)
+        if (bank.tick((n - last) / 1e9f, screen, day)) { Prefs.saveStars(bank); earned++; GameSound.play(Sfx.twinkle, 0.35f) }
         last = n }
     } finally { Prefs.saveStars(bank) }
   }
