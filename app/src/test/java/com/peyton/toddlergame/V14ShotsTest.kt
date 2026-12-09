@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assume
 import org.junit.Rule
@@ -97,4 +99,41 @@ class V14ShotsTest {
   @Config(qualifiers = FOLDED) @Test fun toastFlyFolded() = toastShot("B2c_star_flies_into_jar_folded", 1150)
   @Config(qualifiers = FOLDED) @Test fun tileMenuBookButtonFolded() = appShot("B3a_tile_menu_with_book_button_folded", "MENU")
   @Test fun tileMenuBookButtonUnfolded() = appShot("B3b_tile_menu_with_book_button_unfolded", "MENU")
+
+  // ---- D: fresh look. REVIEW_V14_PHASE=before|after names the render, so the same scene can be compared across the change.
+  private val phase = System.getenv("REVIEW_V14_PHASE") ?: "after"
+  private fun modeShot(mode: Mode, screen: String) {
+    Assume.assumeTrue(dir != null)
+    rule.mainClock.autoAdvance = false
+    Prefs.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+    rule.setContent { Box(Modifier.fillMaxSize()) { App(mode.name, onExit = {}) } }
+    rule.mainClock.advanceTimeBy(1800)
+    rule.onRoot().captureRoboImage("$dir/D_${mode.name.lowercase()}_${screen}_$phase.png")
+  }
+  @Test fun dBalloons() = modeShot(Mode.BALLOONS, "unfolded")
+  @Test fun dBubbles() = modeShot(Mode.BUBBLES, "unfolded")
+  @Test fun dBallpit() = modeShot(Mode.BALLPIT, "unfolded")
+  @Test fun dWash() = modeShot(Mode.WASH, "unfolded")
+  @Test fun dPiano() = modeShot(Mode.PIANO, "unfolded")
+  @Test fun dAnimals() = modeShot(Mode.ANIMALS, "unfolded")
+  @Config(qualifiers = FOLDED) @Test fun dBlocksF() = modeShot(Mode.BLOCKS, "folded")
+  @Config(qualifiers = FOLDED) @Test fun dFlapF() = modeShot(Mode.FLAP, "folded")
+  @Config(qualifiers = FOLDED) @Test fun dWhereF() = modeShot(Mode.WHERE, "folded")
+  @Config(qualifiers = FOLDED) @Test fun dBalloonsF() = modeShot(Mode.BALLOONS, "folded")
+  @Config(qualifiers = FOLDED) @Test fun dFireworksF() = modeShot(Mode.FIREWORKS, "folded")
+  @Config(qualifiers = FOLDED) @Test fun dPondF() = modeShot(Mode.POND, "folded")
+
+  private fun irisShot(name: String, ms: Long) {
+    Assume.assumeTrue(dir != null)
+    rule.mainClock.autoAdvance = false
+    Prefs.init(androidx.test.core.app.ApplicationProvider.getApplicationContext()); Prefs.homeMap = false
+    rule.setContent { Box(Modifier.fillMaxSize()) { App(null, onExit = {}) } }
+    rule.mainClock.advanceTimeBy(800)
+    rule.onNodeWithTag("book_button").performClick()
+    rule.mainClock.advanceTimeBy(ms)
+    rule.onRoot().captureRoboImage("$dir/$name.png")
+  }
+  @Test fun irisCoverUnfolded() = irisShot("D1a_iris_covering_from_tap_unfolded", 150)
+  @Test fun irisOpenUnfolded() = irisShot("D1b_iris_opening_on_next_screen_unfolded", 430)
+  @Config(qualifiers = FOLDED) @Test fun irisOpenFolded() = irisShot("D1c_iris_opening_on_next_screen_folded", 430)
 }

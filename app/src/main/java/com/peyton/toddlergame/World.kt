@@ -138,7 +138,7 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
   var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
   val pick by rememberUpdatedState(onPick); val setFocus by rememberUpdatedState(onFocus)
   var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
-  val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.32f) { opening = null; pick(mo) } } }
+  val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.15f) { opening = null; pick(mo) } } }   // a quick pop, then the iris (App) takes her in
   val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
   m.setup(size.width.toFloat(), size.height.toFloat(), cornerPx, enabled, focus)
   Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p ->
@@ -179,6 +179,7 @@ internal fun DrawScope.worldBackdrop(t: Float, alpha: Float = 1f) {
   hills(Color(0xFFCDEBC1), size.height * 0.35f, size.height * 0.05f, 0f)
   hills(Color(0xFFB5E1A7), size.height * 0.62f, size.height * 0.05f, 1f)
   hills(Color(0xFFA2D893), size.height * 0.86f, size.height * 0.04f, 0f)
+  edgeGlow(Color(0xFFA2D893))   // the same soft edge as every game
   if (alpha < 1f) drawRect(Color.White.copy(alpha = (1f - alpha) * 0.5f))
 }
 

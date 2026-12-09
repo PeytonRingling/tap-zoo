@@ -365,7 +365,7 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { _, p -> m.tap(p) }, onMove = { _, p -> m.drag(p) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = min(size.width, size.height)
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF3FA9F5), Color(0xFF7CC8FA), Color(0xFFC6E9FF))))
+    modeBackdrop(Color(0xFF3FA9F5), Color(0xFFC6E9FF), t, calm = true)   // v14 house backdrop, kept uncluttered: colours and edge only
     val sunC = Offset(size.width * 0.85f, size.height * 0.13f)
     drawCircle(Brush.radialGradient(listOf(Color(0x99FFF6C9), Color(0x00FFF6C9)), sunC, mm * 0.28f), mm * 0.28f, sunC)
     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF8D6), Color(0xFFFFD45C)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.12f), mm * 0.085f, sunC)

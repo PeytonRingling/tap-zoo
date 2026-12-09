@@ -148,7 +148,7 @@ internal fun WhereScreenFor(m: WhereModel) {
   }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.resize(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p -> m.touch(p) })) {
     val t = time.value; val mm = min(size.width, size.height)
-    drawRect(Brush.verticalGradient(listOf(Color(0xFFE6F6FF), Color(0xFFFFF4DC), Color(0xFFD9F2C4))))
+    modeBackdrop(Color(0xFFE6F6FF), Color(0xFFD9F2C4), t)
     drawCircle(Color.White.copy(alpha = 0.5f), mm * 0.12f, Offset(size.width * 0.12f, mm * 0.12f))
     // speech bubble: tap to hear the question again; its dots bounce while she is asking
     val b = m.bubble

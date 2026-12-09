@@ -161,7 +161,7 @@ internal fun PondScreenFor(m: PondModel) {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = m.m
-    drawRect(Brush.verticalGradient(listOf(WATER_TOP, WATER_BOT)))
+    modeBackdrop(WATER_TOP, WATER_BOT, t, calm = true)   // water: no clouds, just the house colours and edge
     for (i in 0 until 9) { val y = size.height * (i + 0.5f) / 9; val x = (sin(t * 0.4f + i * 1.7f) * 0.5f + 0.5f) * size.width   // gentle sparkle streaks
       drawLine(Color.White.copy(alpha = 0.18f), Offset(x - mm * 0.08f, y), Offset(x + mm * 0.08f, y), mm * 0.008f) }
     for (r in m.ripples) { val k = ((t - r.t0) / PondModel.RIPPLE_LIFE).coerceIn(0f, 1f); val rad = mm * (0.03f + 0.22f * r.big * k)

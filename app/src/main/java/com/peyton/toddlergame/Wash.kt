@@ -215,7 +215,7 @@ internal fun WashScreenFor(m: WashModel) {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = min(size.width, size.height)
-    drawRect(Color(0xFFDDF3FF))
+    modeBackdrop(Color(0xFFE8F7FF), Color(0xFFC6E6FA), t)
     val tile = mm * 0.12f; var y = 0f
     while (y < size.height) { var x = if ((y / tile).toInt() % 2 == 0) 0f else tile / 2; while (x < size.width) { drawRoundRect(Color(0xFFC6E8FB), Offset(x + 3f, y + 3f), Size(tile - 6f, tile - 6f), CornerRadius(tile * 0.15f)); x += tile }; y += tile }
     val c = m.center; val r = m.radius; val k = t - m.phaseAt

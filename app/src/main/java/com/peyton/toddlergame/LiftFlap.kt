@@ -137,7 +137,7 @@ fun LiftFlapScreen() {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = size.minDimension
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF9ED8FF), Color(0xFFDDF2FF))))
+    modeBackdrop(Color(0xFF9ED8FF), Color(0xFFDDF2FF), t)
     for (i in 0 until 2) softCloud(Offset(((t * 10f + i * size.width / 1.8f) % (size.width * 1.4f)) - size.width * 0.2f, size.height * 0.06f), mm * 0.05f, 0.85f)
     val b = m.barn()
     // roof + wall + grass

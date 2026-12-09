@@ -110,6 +110,7 @@ fun PeekabooScreen() {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {
     val t = time.value; m.w = size.width; m.h = size.height
     meshBg(Color(0xFFFFF1D6), Color(0xFFE2F6D6), listOf(Pal.blush to Offset(0.85f, 0.3f), Pal.lilac to Offset(0.1f, 0.7f)), t)
+    edgeGlow(Color(0xFFE2F6D6))   // v14 shared soft edge
     for (i in 0 until 3) softCloud(Offset(((t * 15f + i * size.width / 2.5f) % (size.width * 1.4f)) - size.width * 0.2f, size.height * 0.07f), size.minDimension * 0.06f, 0.8f)
     m.rects().forEachIndexed { i, rc ->
       val s = m.spots[i]; val p = t - s.revealAt

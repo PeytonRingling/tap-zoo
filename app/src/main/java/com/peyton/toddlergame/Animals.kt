@@ -208,6 +208,7 @@ fun AnimalsScreen() {
     val t = time.value; m.w = size.width; m.h = size.height
     val sky = Color(0xFFC4E8FF); val ground = Color(0xFFB4E3A0)
     meshBg(sky, ground.lighten(0.45f), listOf(Pal.blush to Offset(0.1f, 0.2f), Color(0xFFFFF3C4) to Offset(0.9f, 0.05f)), t)
+    edgeGlow(ground.lighten(0.45f))   // v14 shared soft edge
     for (i in 0 until 3) softCloud(Offset(((t * 12f + i * size.width / 2.3f) % (size.width * 1.5f)) - size.width * 0.25f, size.height * (0.06f + 0.05f * i)), size.minDimension * 0.06f, 0.7f)
     hills(ground.lighten(0.25f), size.height * 0.62f, size.height * 0.06f, 0f)
     drawRect(Brush.verticalGradient(listOf(ground, ground.darken(0.1f)), size.height * 0.62f, size.height), Offset(0f, size.height * 0.62f), Size(size.width, size.height * 0.38f))

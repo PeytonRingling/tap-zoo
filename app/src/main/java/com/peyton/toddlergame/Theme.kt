@@ -79,3 +79,24 @@ fun DrawScope.hills(color: Color, baseY: Float, amp: Float, phase: Float) {
   p.lineTo(w, size.height); p.close()
   drawPath(p, Brush.verticalGradient(listOf(color.lighten(0.15f), color.darken(0.05f)), baseY - amp, size.height))
 }
+
+/** v14 house style for every screen's backdrop: the screen's own two colours as a soft mesh (light pooling from the top left, a
+ *  deeper tone bottom right), optional gentle sky life (two drifting clouds by day, a few slow twinkles at night) and the same soft
+ *  edge glow everywhere, so all games feel like one world while keeping their own colours. [calm] = colours and edge only (Balloons,
+ *  Paint, Bedtime: nothing extra moving behind the play). */
+fun DrawScope.modeBackdrop(top: Color, bottom: Color, t: Float, night: Boolean = false, calm: Boolean = false) {
+  meshBg(top, bottom, listOf(top.lighten(if (night) 0.12f else 0.45f) to Offset(0.12f, 0.08f), bottom.darken(0.08f) to Offset(0.9f, 0.92f)), t)
+  val m = kotlin.math.min(size.width, size.height)
+  if (!calm) {
+    if (night) for (i in 0 until 7) drawStar(Offset(size.width * ((i * 0.37f + 0.11f) % 1f), size.height * ((i * 0.23f + 0.07f) % 0.45f)), m * 0.008f,
+      Color.White.copy(alpha = 0.25f + 0.2f * kotlin.math.sin(t * 0.9f + i * 1.7f)))
+    else for (i in 0 until 2) softCloud(Offset(((t * 6f + i * size.width * 0.55f) % (size.width * 1.3f)) - size.width * 0.15f, m * (0.07f + 0.05f * i)), m * 0.045f, 0.35f)
+  }
+  edgeGlow(bottom, night)
+}
+
+/** The shared soft edge: corners sink a touch toward the screen's deeper colour, centring the eye on the play. */
+fun DrawScope.edgeGlow(tint: Color, night: Boolean = false) {
+  val r = kotlin.math.hypot(size.width, size.height) * 0.62f
+  drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, tint.darken(0.35f).copy(alpha = if (night) 0.30f else 0.16f)), center, r))
+}

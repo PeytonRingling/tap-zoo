@@ -203,6 +203,7 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
     val t = time.value; val mm = min(size.width, size.height); m.gear = 80.dp.toPx()
     val px = m.px * mm + sin(t * 0.15f) * mm * 0.02f; val py = m.py * mm * 0.5f
     meshBg(Color(0xFFB9E2FF), Color(0xFFFFEEF5), listOf(Pal.lilac to Offset(0.9f, 0.3f), Color(0xFFFFF0C2) to Offset(0.08f, 0.05f), Pal.blush to Offset(0.2f, 0.9f)), t)
+    edgeGlow(Color(0xFFFFEEF5))   // v14 shared soft edge
     val sunC = Offset(size.width * 0.1f - px * 0.02f, size.height * 0.1f - py * 0.02f)
     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.32f), mm * 0.32f, sunC)
     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6C9), Color(0xFFFFCF5A)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.13f), mm * 0.1f, sunC)
