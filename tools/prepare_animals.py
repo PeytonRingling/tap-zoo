@@ -7,7 +7,8 @@ Each clip = the animal sound + 0.15 s of silence + the spoken name, like the pri
  * Animal sound: one or more cuts from a recording (start, length in s, gap before in s; gap None = 50 ms crossfade into the
    previous cut), mono 44.1 kHz, 80 Hz high-pass, 8 ms fade-in and 60 ms fade-out, loudness-matched to the private clips (RMS over the
    loud part about -19 dBFS), peak at most -1 dBFS.
- * Name: sounds/names/<word>.wav, the ElevenLabs "Jessica" callout (ElevenLabs TTS, same processing as the originals), RMS about -17.5 dBFS like the
+ * Name: sounds/names/<word>.wav, the ElevenLabs "Jessica" callout (lion/froggy: the original ElevenLabs names of those clips;
+   horsey: v13.9 the same take with its bright "s" softened by a de-esser) (ElevenLabs TTS, same processing as the originals), RMS about -17.5 dBFS like the
    original private callouts (about 2 dB louder than their animal noise), peak at most -1 dBFS.
 The names are ElevenLabs output, so the finished clips live in sounds/res/raw (private repo), never in this public repo.
 Encoded as Ogg Vorbis q4. Sources and licences: SOUND_CREDITS.md. Needs ffmpeg and numpy.
@@ -27,8 +28,11 @@ CLIPS = {
     "sheep":    ("Sheep bleating.ogg", [(0.58, 1.12, 0)], "sheep"),
     "rooster":  ("Medium rooster crowing.ogg", [(2.86, 2.25, 0)], "rooster"),
     "owl":      ("Barred Owl, Yellowstone National Park.oga", [(1.80, 0.95, 0)], "owl"),
-    # the long "hee" with its steady middle cut short (crossfaded), then two honks: hee-haw haw
-    "donkey":   ("BremerLoch-Esel.ogg", [(0.10, 0.85, 0), (1.35, 0.53, None), (3.02, 1.00, 0.10)], "donkey"),
+    # v13.9: a real hee-haw (two hee/haw cycles; the Bremer recording rated as music, not a donkey)
+    "donkey":   (FS + "759/759893_14889307-hq.mp3", [(8.00, 2.40, 0)], "donkey"),
+    # v13.9: real recordings replace the ElevenLabs lion and frog noises (they rated as a cat and a pig); same ElevenLabs names
+    "lion":     (FS + "559/559600_11490791-hq.mp3", [(11.40, 1.10, 0)], "lion"),
+    "frog":     (FS + "852/852657_2520418-hq.mp3", [(22.25, 1.05, 0)], "froggy"),
     "piggy":    ("Pig grunt - Erdie.ogg", [(0.04, 0.60, 0)], "piggy"),
     "elephant": ("Elephant sound effect.wav", [(12.18, 1.80, 0)], "elephant"),
     "goat":     ("Herd of goats bleating.ogg", [(3.00, 0.50, 0), (4.30, 0.70, 0.12)], "goat"),

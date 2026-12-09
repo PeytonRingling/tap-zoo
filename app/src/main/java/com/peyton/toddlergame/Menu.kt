@@ -342,9 +342,10 @@ internal val CREDITS = listOf("Monkeys Spinning Monkeys", "Beachfront Celebratio
   "(creativecommons.org/licenses/by/4.0), trimmed. Sheep, rooster (PDSounds), owl (US National Park Service): public domain. " +
   "Pig: \"Pig grunt\" by erdie (Wikimedia Commons, CC BY 3.0, creativecommons.org/licenses/by/3.0), trimmed. " +
   "Monkey: chimpanzee recordings \"monkeys3\" and \"monkey2\" by Radio_fragola_gorizia (freesound.org, CC0). " +
-  "Donkey (BremerLoch-Esel, Jürgen Howaldt), goat, hen and turkey (PDSounds): public domain. Elephant: Zagzav12 (CC0). " +
+  "Goat, hen and turkey (PDSounds): public domain. Elephant: Zagzav12 (CC0). " +
+  "Donkey: \"Donkey Braying in mountain\" by Sacha.Julien; lion: \"LION ROAR\" by Podcapocalipsis; frog: \"Pacific Tree Frogs in Secluded Pond\" by CVLTIV8R (freesound.org, CC0). " +
   "Second sheep and elephant calls are from the same recordings; second goat call: \"Goat Baa\" by satoristudios3 (freesound.org, CC0). " +
-  "\nAll animal names, and the other animal sounds, made with elevenlabs.io (voice \"Jessica\"). Other music and sounds are original to Tap Zoo."
+  "\nAll animal names, the Where's the cow? voice, and the other animal sounds, made with elevenlabs.io (voice \"Jessica\"). Other music and sounds are original to Tap Zoo."
 
 /** Six bars, 0 = muted (red). */
 @Composable

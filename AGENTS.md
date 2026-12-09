@@ -8,8 +8,8 @@ Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `Pe
 submodule at `sounds/` (`sounds/res/raw/`), which Gradle adds as an extra res dir. Clone with
 `git clone --recurse-submodules https://github.com/PeytonRingling/tap-zoo.git` (or run `git submodule update --init` after a plain clone).
 Without it (public clones, no access) the app still builds and plays the synthesized animal voices. Shipped APKs must be built
-WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c animal_` prints 23, all private (8 ElevenLabs incl.
-the unused animal_pig + 15 made from free recordings + ElevenLabs names by tools/prepare_animals.py, credited in SOUND_CREDITS.md and in-app `CREDITS`).
+WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c animal_` prints 23, all private (6 ElevenLabs incl.
+the unused animal_pig + 17 made from free recordings + ElevenLabs names by tools/prepare_animals.py; lion, frog and donkey changed in v13.9, credited in SOUND_CREDITS.md and in-app `CREDITS`).
 v13.9 adds 19 private `where_*.ogg` (18 "Where's the ...?" prompts + `where_yay`, ElevenLabs Jessica, same settings as the names;
 `grep -c where_` prints 19), played through `SoundSink.clip`; a build without them says the animal's clip instead.
 Never copy the `.ogg` files into this repo or make tap-zoo-sounds public (ElevenLabs terms: no standalone distribution).
