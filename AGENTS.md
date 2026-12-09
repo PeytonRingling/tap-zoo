@@ -8,8 +8,8 @@ Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `Pe
 submodule at `sounds/` (`sounds/res/raw/`), which Gradle adds as an extra res dir. Clone with
 `git clone --recurse-submodules https://github.com/PeytonRingling/tap-zoo.git` (or run `git submodule update --init` after a plain clone).
 Without it (public clones, no access) the app still builds and plays the synthesized animal voices. Shipped APKs must be built
-WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c animal_` prints 19 (8 private + 11 public
-recordings in app/src/main/res/raw, rebuilt by tools/prepare_animals.py, credited in SOUND_CREDITS.md and in-app `CREDITS`).
+WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c animal_` prints 23, all private (8 ElevenLabs incl.
+the unused animal_pig + 15 made from free recordings + ElevenLabs names by tools/prepare_animals.py, credited in SOUND_CREDITS.md and in-app `CREDITS`).
 Never copy the `.ogg` files into this repo or make tap-zoo-sounds public (ElevenLabs terms: no standalone distribution).
 Load sounds by name (`getIdentifier`), never `R.raw.animal_*`, so the build works without them.
 
@@ -51,7 +51,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   Tap the water: food sinks, nearest 2 fish swim to it; every 5th sprinkle is a golden treat (chime + happy wiggle). Bubbles pop.
 * Animals soundboard: all 18 `Critter`s on one page, in a tidy 6×3 (landscape) or 3×6 (portrait) grid (`Layout.grid(tidy = true)`), with no habitat pages or swiping. Dog, cat, cow, frog, lion, chick, duck are private
   ElevenLabs clips (never touch dog/cat: Peyton likes them). Horse, sheep, rooster, owl, donkey, pig, elephant, goat, hen, turkey, monkey are
-  CC0/PD/CC BY recordings + a Piper-spoken name, built by tools/prepare_animals.py (SOUND_CREDITS.md). Every clip is animal + 0.15 s + name,
+  CC0/PD/CC BY recordings + an ElevenLabs "Jessica" name (sounds/names), built by tools/prepare_animals.py (SOUND_CREDITS.md). Every clip is animal + 0.15 s + name,
   and a tap makes the animal bounce, glow (ring in its own colour, wraps) and "talk" for `AnimalSounds.CLIP_SECS`. Critter.entries also feeds
   Peekaboo, Balloons and the parade, so a new critter needs art in `drawCritter`, a clip name, `CLIP_SECS` and an `Sfx.animal` fallback.
   v13.6: `AnimalsModel` plays through `SoundSink.animalTap` (variant + cut): a tap stops the clip before it instead of being dropped by the

@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-/** The soundboard has 18 animals: 7 private clips plus 11 real public recordings (v13.3 horse, sheep, rooster, owl, donkey; v13.4 pig, elephant, goat, hen, turkey, monkey). */
+/** The soundboard has 18 animals: 7 fully ElevenLabs clips plus 11 built from real free recordings + ElevenLabs names (v13.3 horse, sheep, rooster, owl, donkey; v13.4 pig, elephant, goat, hen, turkey, monkey). */
 class NewAnimalsTest {
   private val added = listOf(Critter.HORSE, Critter.SHEEP, Critter.ROOSTER, Critter.OWL, Critter.DONKEY, Critter.ELEPHANT, Critter.GOAT, Critter.HEN, Critter.TURKEY, Critter.MONKEY)
 
@@ -15,8 +15,9 @@ class NewAnimalsTest {
 
   @Test fun eachHasAShortRealRecordingThatsCredited() {
     val credits = File("../SOUND_CREDITS.md").readText()
-    for (k in added) { val f = File("src/main/res/raw/animal_${k.name.lowercase()}.ogg")
-      assertTrue("$f exists", f.exists()); assertTrue("$f small: ${f.length()}", f.length() in 3_000L..40_000L)
+    val priv = File("../sounds/res/raw"); val hasSubmodule = (priv.listFiles { f -> f.name.startsWith("animal_") }?.size ?: 0) > 0
+    for (k in added) { val f = File(priv, "animal_${k.name.lowercase()}.ogg")
+      assertTrue("$f exists", !hasSubmodule || f.exists()); if (!f.exists()) continue; assertTrue("$f small: ${f.length()}", f.length() in 3_000L..40_000L)
       assertTrue("animal_${k.name.lowercase()}.ogg credited", credits.contains("animal_${k.name.lowercase()}.ogg")) }
     assertTrue("CC BY credit in the app", CREDITS.contains("Lemasson") && CREDITS.contains("CC BY 4.0"))
     assertFalse("only free licences", Regex("animal_(horse|sheep|rooster|owl|donkey|piggy|elephant|goat|hen|turkey|monkey).*(NC|ND|BY-SA)").containsMatchIn(credits))

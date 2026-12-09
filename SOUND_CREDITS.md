@@ -9,11 +9,12 @@ The noise and name were joined, trimmed to under 1.6 s, peak-normalized to -1 dB
 License note: ElevenLabs output from a free plan is non-commercial only and must be credited to "elevenlabs.io" when shared; paid plans allow
 commercial use. ElevenLabs' Sound Effects terms also say generated sound effects may be distributed as part of an app/production, not
 as standalone audio files or a sound library. That's why they're kept in a private repo and only ship inside the APK; do not reuse them separately.
-## Animal clips in this repo (app/src/main/res/raw/animal_{horse,sheep,rooster,owl,donkey,piggy,elephant,goat,hen,turkey,monkey}.ogg)
-Real recordings under free licences (public domain, CC0, CC BY), so they can live in this public repo. tools/prepare_animals.py downloads each
+## Animal clips from real recordings (sounds/res/raw/animal_{horse,sheep,rooster,owl,donkey,piggy,elephant,goat,hen,turkey,monkey}.ogg)
+Real recordings under free licences (public domain, CC0, CC BY) plus an ElevenLabs spoken name. Since v13.8 the finished clips contain
+ElevenLabs output, so they live in the private `sounds/` submodule like the 7 above, not in this public repo. tools/prepare_animals.py downloads each
 source from Wikimedia Commons and makes the clip: the animal sound (one or more cuts, mono 44.1 kHz, 80 Hz high-pass, short fades, loudness-matched
 to the private clips at about -19 dBFS RMS, peak at most -1 dBFS) + 0.15 s of silence + the spoken name (below), saved as Ogg Vorbis q4.
-All 18 animals now say their name after the sound; the 7 private ElevenLabs clips (dog, cat, cow, frog, lion, chick, duck) always did.
+All 18 animals say their name after the sound, all in the same ElevenLabs "Jessica" voice.
 - animal_horse.ogg (whinny, 2.05 s from 0.66 s; "Horsey!"): S2 Sound from Lemasson A, Remeuf K, Trabalon M, Cuir F, Hausberger M (2015),
   "Mares Prefer the Voices of Highly Fertile Stallions", PLOS ONE 10(2): e0118468. **CC BY 4.0**
   (https://creativecommons.org/licenses/by/4.0/). Edited: trimmed, filtered, loudness-matched.
@@ -51,13 +52,12 @@ Second calls (v13.5; a quick second tap on the tile plays these): same edit chai
 No second call for the other animals: their recordings had no second clean call (or, for dog, cat, cow, frog, lion, chick and duck, they stay as they are).
 Not used: wolf ("Wolf howls", public domain: a noisy pack recording) and bear ("Bear growl", CC BY 3.0: a cub), as neither was convincing enough.
 
-### Spoken names (tools/name_callouts/*.wav, tools/make_name_callouts.py)
-"Piggy!", "Horsey!", "Sheep!", "Rooster!", "Owl!", "Donkey!", "Elephant!", "Goat!", "Hen!", "Turkey!", "Monkey!" are spoken offline by Piper
-(neural text-to-speech, https://github.com/OHF-Voice/piper1-gpl, used only as a build-time tool: none of its code is in the app) with the
-voice **en_US-ljspeech-high**, trained on the LJ Speech dataset (Keith Ito), which is **public domain** (https://keithito.com/LJ-Speech-Dataset/;
-model from huggingface.co/rhasspy/piper-voices). Each word is pitched up 3 semitones (about 220 Hz, like the ElevenLabs "Jessica" callouts it sits
-next to) and trimmed; every word was checked by a speech recogniser prompted with the animal names (a rough clarity check, not a listening test).
-The private ElevenLabs callouts are "Kitty!", "Chick!", "Cow!", "Doggy!", "Ducky!", "Froggy!", "Lion!" (heard by the same recogniser).
+### Spoken names (v13.8; private: sounds/names/*.wav)
+"Piggy!", "Horsey!", "Sheep!", "Rooster!", "Owl!", "Donkey!", "Elephant!", "Goat!", "Hen!", "Turkey!", "Monkey!" are made with elevenlabs.io:
+Text to Speech, premade voice "Jessica", model eleven_multilingual_v2 (stability 0.35, similarity 0.75, style 0.6), the same voice as the
+original callouts "Kitty!", "Chick!", "Cow!", "Doggy!", "Ducky!", "Froggy!", "Lion!". Three takes per word; the one closest to the originals
+in length, pitch, loudness and brightness was kept. Each is trimmed of silence (-40 dB), loudness-normalized (-16 LUFS, -1.5 dBTP), mono 44.1 kHz,
+capped at 0.65 s. (v13.4-v13.7 used Piper text-to-speech names; they didn't match the originals and were removed.)
 
 ## Music
 ### music_balloons.ogg (Balloons, Splash pond) and music_bubbles.ogg (Bubbles, Wash, Ball pit): Kevin MacLeod, CC BY 4.0

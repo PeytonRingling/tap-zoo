@@ -327,8 +327,7 @@ internal val CREDITS = listOf("Monkeys Spinning Monkeys", "Beachfront Celebratio
   "Monkey: chimpanzee recordings \"monkeys3\" and \"monkey2\" by Radio_fragola_gorizia (freesound.org, CC0). " +
   "Donkey (BremerLoch-Esel, Jürgen Howaldt), goat, hen and turkey (PDSounds): public domain. Elephant: Zagzav12 (CC0). " +
   "Second sheep and elephant calls are from the same recordings; second goat call: \"Goat Baa\" by satoristudios3 (freesound.org, CC0). " +
-  "Animal names spoken by the Piper text-to-speech voice trained on LJ Speech (public domain)." +
-  "\nOther animal sounds made with elevenlabs.io. Other music and sounds are original to Tap Zoo."
+  "\nAll animal names, and the other animal sounds, made with elevenlabs.io (voice \"Jessica\"). Other music and sounds are original to Tap Zoo."
 
 /** Six bars, 0 = muted (red). */
 @Composable

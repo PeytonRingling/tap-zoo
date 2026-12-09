@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the public-domain / CC animal clips in app/src/main/res/raw (animal_<name>.ogg) from Wikimedia Commons.
+"""Rebuild the animal clips made from public-domain / CC recordings (animal_<name>.ogg) into the PRIVATE sounds submodule.
 
   tools/prepare_animals.py [download dir] [clip names to rebuild, default all]
 
@@ -7,16 +7,17 @@ Each clip = the animal sound + 0.15 s of silence + the spoken name, like the pri
  * Animal sound: one or more cuts from a recording (start, length in s, gap before in s; gap None = 50 ms crossfade into the
    previous cut), mono 44.1 kHz, 80 Hz high-pass, 8 ms fade-in and 60 ms fade-out, loudness-matched to the private clips (RMS over the
    loud part about -19 dBFS), peak at most -1 dBFS.
- * Name: tools/name_callouts/<word>.wav (tools/make_name_callouts.py, Piper TTS), RMS about -17.5 dBFS like the private callouts
-   (which are about 2 dB louder than their animal noise), peak at most -1 dBFS.
+ * Name: sounds/names/<word>.wav, the ElevenLabs "Jessica" callout (ElevenLabs TTS, same processing as the originals), RMS about -17.5 dBFS like the
+   original private callouts (about 2 dB louder than their animal noise), peak at most -1 dBFS.
+The names are ElevenLabs output, so the finished clips live in sounds/res/raw (private repo), never in this public repo.
 Encoded as Ogg Vorbis q4. Sources and licences: SOUND_CREDITS.md. Needs ffmpeg and numpy.
 """
 import os, subprocess, sys, urllib.parse, urllib.request, wave
 import numpy as np
 
 RATE = 44100
-RAW = "app/src/main/res/raw"
-CALLOUTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "name_callouts")
+RAW = "sounds/res/raw"
+CALLOUTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sounds", "names")
 UA = {"User-Agent": "TapZoo-prepare-animals/1.0 (github.com/PeytonRingling/tap-zoo)"}
 NAME_GAP = 0.15
 FS = "https://cdn.freesound.org/previews/"   # freesound.org public HQ previews (CC0 sounds only, see SOUND_CREDITS.md)
