@@ -36,7 +36,8 @@ private fun darker(c: Color, k: Float = 0.75f) = Color(c.red * k, c.green * k, c
 private fun DrawScope.tri(a: Offset, b: Offset, c: Offset, color: Color) { drawPath(tmpPath().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close() }, color) }
 
 /** Hand-drawn critter face. look: -1..1 direction pupils point, blink 0..1, mouth 0..1 open. */
-fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: Float, mouth: Float) {
+/** [baby] (v14): the same face with bigger, rounder eyes, so a little one reads as a baby next to its parent. */
+fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: Float, mouth: Float, baby: Boolean = false) {
   val body = k.body
   fun o(x: Float, y: Float) = c + Offset(x * r, y * r)
   // ears / mane behind head
@@ -84,7 +85,7 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
   // cheeks
   for (s in listOf(-1f, 1f)) drawCircle(Color(0xFFFF6F91).copy(alpha = 0.35f), r * 0.15f, o(s * 0.62f, 0.25f))
   // eyes
-  val eyeY = if (k == Critter.FROG) -0.75f else -0.15f; val er = r * (if (k == Critter.FROG) 0.24f else 0.2f)
+  val eyeY = if (k == Critter.FROG) -0.75f else -0.15f; val er = r * (if (k == Critter.FROG) 0.24f else 0.2f) * (if (baby) 1.3f else 1f)
   for (s in listOf(-1f, 1f)) {
     val p = o(s * (if (k == Critter.FROG) 0.42f else 0.35f), eyeY)
     val h = er * 2 * (1 - blink).coerceAtLeast(0.08f)
@@ -134,7 +135,19 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
 }
 
 internal class Friend(val k: Critter) { var hit = -10f; var talkUntil = -10f; var nextBlink = 1f + Random.nextFloat() * 3f; var blinkAt = -10f
-  var nextWiggle = 3f + Random.nextFloat() * 5f; var wiggleAt = -10f; var variant = 0 }
+  var nextWiggle = 3f + Random.nextFloat() * 5f; var wiggleAt = -10f; var variant = 0
+  /** v14: the little one snuggled into this parent's tile, if it has one. */
+  val baby: BabyFriend? = BABIES.firstOrNull { it.parent == k }?.let { BabyFriend(it) } }
+
+/** A baby animal (v14): drawn as [look] (the hen's baby is a chick), says [clip] (a real baby call + Jessica's name, private sounds). */
+enum class Baby(val parent: Critter, val look: Critter, val clip: String, val secs: Float) {
+  PUPPY(Critter.DOG, Critter.DOG, "baby_puppy", 1.42f), KITTEN(Critter.CAT, Critter.CAT, "baby_kitten", 1.36f),
+  CALF(Critter.COW, Critter.COW, "baby_calf", 2.18f), PIGLET(Critter.PIG, Critter.PIG, "baby_piglet", 1.97f),
+  FOAL(Critter.HORSE, Critter.HORSE, "baby_foal", 1.76f), LAMB(Critter.SHEEP, Critter.SHEEP, "baby_lamb", 1.72f),
+  CHICK(Critter.HEN, Critter.CHICK, "baby_chick", 2.01f)
+}
+internal val BABIES = Baby.entries
+internal class BabyFriend(val b: Baby) { var hit = -10f; var talkUntil = -10f }
 
 /** Favourites first, then the farm animals, then the wild ones. All 18 sit on one page. */
 internal val ANIMALS_BOARD = listOf(
@@ -144,7 +157,8 @@ internal val ANIMALS_BOARD = listOf(
 )
 
 /** Animals soundboard: all 18 friends on one page, in a tidy 6×3 (landscape) or 3×6 (portrait) grid. A tap plays
- *  the animal's clip (sound + name); tapping it again soon plays its second call where it has one. */
+ *  the animal's clip (sound + name); tapping it again soon plays its second call where it has one. v14: seven parents have their
+ *  baby tucked into their tile ([Baby]); tapping the baby plays its own softer, higher call and name. */
 internal class AnimalsModel(private val sink: SoundSink = GameSound) {
   companion object { const val SECOND_TAP = 3f }
   val friends = ANIMALS_BOARD.map { Friend(it) }
@@ -167,9 +181,32 @@ internal class AnimalsModel(private val sink: SoundSink = GameSound) {
   fun down(id: Long, p: Offset) { touches[id] = p; tap(p) }
   fun move(id: Long, p: Offset) { touches[id] = p; lastTouch = t }
   fun up(id: Long) { touches.remove(id) }
+  /** Where tile [i]'s baby sits: tucked into the bottom-right corner, touching but not covering its parent. */
+  fun babySpot(i: Int): Pair<Offset, Float>? {
+    if (friends.getOrNull(i)?.baby == null) return null
+    val rc = rects().getOrNull(i) ?: return null
+    return Offset(rc.right - rc.width * 0.13f, rc.bottom - rc.height * 0.11f) to rc.width * 0.17f
+  }
+  /** The baby under [p] (its hit circle is a bit bigger than it looks, reaching into the gap), or -1. */
+  fun babyAt(p: Offset): Int {
+    var best = -1; var bd = Float.MAX_VALUE
+    for (i in friends.indices) { val (c, r) = babySpot(i) ?: continue; val d = (p - c).getDistance(); if (d < r * 1.6f && d < bd) { bd = d; best = i } }
+    return best
+  }
   fun tap(p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite()) return
     lastTouch = t
+    val bi = babyAt(p)
+    if (bi >= 0) { val bf = friends[bi].baby!!; val (bc, br) = babySpot(bi)!!
+      if (t - bf.hit > 0.25f) {
+        // the baby's own call; a build without the private sounds gets a soft squeak instead of silence
+        if (!sink.clip(bf.b.clip, 0.95f)) sink.play(Sfx.squeak, 0.5f)
+        sink.haptic(); bf.talkUntil = t + bf.b.secs
+      }
+      bf.hit = t
+      parts.burst(bc.x, bc.y - br * 0.5f, 10, kind = 2, speed = 600f, size = br * 0.18f)
+      return
+    }
     val i = tileAt(p)
     val rs = rects()
     if (i < 0) { parts.burst(p.x, p.y, 6, kind = 1, speed = 300f, size = 12f); return }
@@ -241,6 +278,17 @@ fun AnimalsScreen() {
           for (sd in listOf(-1f, 1f)) drawArc(wc.copy(alpha = 0.6f * (1 - ph)), if (sd > 0) -30f else 150f, 60f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2),
             style = Stroke(r * 0.07f, cap = StrokeCap.Round)) } }
       if (idle && i == attract) drawHand(c + Offset(r * 0.4f, r * 0.4f), r * 0.35f, abs(sin(t * 3f)))
+      f.baby?.let { bf -> val (bc0, br) = m.babySpot(i) ?: return@let
+        val bs = t - bf.hit; val btalk = t < bf.talkUntil && bs < 4f; val bsyl = abs(sin(bs * 14f))
+        val bhop = if (bs < 1f) -abs(sin(bs * 15f)) * exp(-bs * 4.5f) * br * 0.7f else 0f
+        val bsq = if (bs < 1f) 0.22f * exp(-bs * 5f) * sin(bs * 28f) else 0.03f * sin(t * 3f + i * 1.3f)   // babies breathe a bit quicker
+        val bc = bc0 + Offset(0f, bhop)
+        softShadow(Rect(bc0.x - br * 0.7f, bc0.y + br * 0.9f, bc0.x + br * 0.7f, bc0.y + br * 1.12f), br * 0.2f, br * 0.12f, Pal.shadow.copy(alpha = 0.2f))
+        val bl = if (((t + i * 0.7f) % 3.3f) < 0.15f) 1f else 0f
+        scale(1 + bsq, 1 - bsq, bc) { drawCritter(bf.b.look, bc, br, Offset(-0.5f, -0.3f), bl, if (btalk) 0.2f + 0.8f * bsyl else 0f, baby = true) }
+        if (btalk) for (j in 0..1) { val ph = (bs * 1.6f + j * 0.5f) % 1f; val rr = br * (1.2f + 0.5f * ph)
+          drawArc(Pal.pink.copy(alpha = 0.6f * (1 - ph)), -30f, 60f, false, Offset(bc.x - rr, bc.y - rr), Size(rr * 2, rr * 2), style = Stroke(br * 0.08f, cap = StrokeCap.Round)) }
+      }
     }
     m.parts.draw(this)
   }

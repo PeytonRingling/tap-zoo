@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assume
 import org.junit.Rule
@@ -136,4 +137,25 @@ class V14ShotsTest {
   @Test fun irisCoverUnfolded() = irisShot("D1a_iris_covering_from_tap_unfolded", 150)
   @Test fun irisOpenUnfolded() = irisShot("D1b_iris_opening_on_next_screen_unfolded", 430)
   @Config(qualifiers = FOLDED) @Test fun irisOpenFolded() = irisShot("D1c_iris_opening_on_next_screen_folded", 430)
+
+  @Config(qualifiers = FOLDED) @Test fun dAnimalsF() = modeShot(Mode.ANIMALS, "folded")
+
+  // ---- E: baby animals (tap a baby so it's mid-call)
+  private fun babyShot(name: String, tapBabyOf: Critter?) {
+    Assume.assumeTrue(dir != null)
+    rule.mainClock.autoAdvance = false
+    Prefs.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+    rule.setContent { Box(Modifier.fillMaxSize()) { App("ANIMALS", onExit = {}) } }
+    rule.mainClock.advanceTimeBy(1500)
+    if (tapBabyOf != null) {
+      rule.onRoot().performTouchInput { val m = AnimalsModel(FakeSink()).apply { w = width.toFloat(); h = height.toFloat() }
+        down(m.babySpot(ANIMALS_BOARD.indexOf(tapBabyOf))!!.first); up() }
+      rule.mainClock.advanceTimeBy(260)
+    }
+    rule.onRoot().captureRoboImage("$dir/$name.png")
+  }
+  @Test fun babiesUnfolded() = babyShot("E1a_after_animals_with_babies_unfolded", null)
+  @Config(qualifiers = FOLDED) @Test fun babiesFolded() = babyShot("E1b_after_animals_with_babies_folded", null)
+  @Test fun puppyTalksUnfolded() = babyShot("E1c_after_puppy_tapped_unfolded", Critter.DOG)
+  @Config(qualifiers = FOLDED) @Test fun lambTalksFolded() = babyShot("E1d_after_lamb_tapped_folded", Critter.SHEEP)
 }

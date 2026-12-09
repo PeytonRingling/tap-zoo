@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the animal clips made from public-domain / CC recordings (animal_<name>.ogg) into the PRIVATE sounds submodule.
+"""Rebuild the animal clips made from public-domain / CC recordings (animal_<name>.ogg, v14 babies baby_<name>.ogg) into the PRIVATE sounds submodule.
 
   tools/prepare_animals.py [download dir] [clip names to rebuild, default all]
 
@@ -46,6 +46,18 @@ CLIPS = {
     "elephant_2": ("Elephant sound effect.wav", [(8.18, 1.80, 0)], "elephant"),
     "monkey_2":   (FS + "400/400087_7681954-hq.mp3", [(0.00, 1.80, 0)], "monkey"),
 }
+# v14 baby animals (baby_<name>.ogg): naturally higher calls, levelled 3 dB softer than the grown-ups, then the Jessica name.
+# All CC0 except the foal (CC BY 4.0, credited); see SOUND_CREDITS.md.
+BABIES = {
+    "puppy":  (FS + "583/583142_3403708-hq.mp3", [(0.05, 0.85, 0)], "puppy"),     # Puppy Bark, AntumDeluge (CC0): two yips
+    "kitten": (FS + "196/196251_544580-hq.mp3", [(0.42, 0.75, 0)], "kitten"),     # Kitten Meowing, lolamadeus (CC0): one mew
+    "calf":   (FS + "860/860984_15895934-hq.mp3", [(0.10, 1.45, 0)], "calf"),     # Calf Bawling, Single, TheKingOfGeeks360 (CC0)
+    "lamb":   (FS + "692/692899_14166079-hq.mp3", [(0.05, 1.05, 0)], "lamb"),     # Lambs bleating, satoristudios3 (CC0)
+    "piglet": (FS + "618/618483_13582756-hq.mp3", [(0.00, 1.35, 0)], "piglet"),   # Piglet_Squeal_01, wwstudioswastaken (CC0)
+    "chick":  (FS + "826/826677_15895934-hq.mp3", [(3.30, 1.40, 0)], "chick"),    # Baby Chick, Peep, TheKingOfGeeks360 (CC0): four peeps
+    "foal":   (FS + "439/439670_7965922-hq.mp3", [(0.10, 1.05, 0)], "foal"),      # Horse Small Whinny, DrinkingWindGames (CC BY 4.0)
+}
+BABY_SOFTER_DB = 3.0
 ANIMAL_RMS_DB = -19.0
 NAME_RMS_DB = -17.5
 PEAK = 10 ** (-1 / 20)
@@ -80,10 +92,10 @@ def level(x, target_db):
     g = 10 ** (target_db / 20) / loud_rms(x); g = min(g, PEAK / np.abs(x).max())
     return x * g, 20 * np.log10(g)
 
-def shape(x):
+def shape(x, softer=0.0):
     fi, fo = int(0.008 * RATE), int(0.06 * RATE)
     x = x.copy(); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
-    return level(x, ANIMAL_RMS_DB)
+    return level(x, ANIMAL_RMS_DB - softer)
 
 def callout(word):
     with wave.open(os.path.join(CALLOUTS, word + ".wav")) as f:
@@ -94,11 +106,12 @@ def callout(word):
 def main():
     d = sys.argv[1] if len(sys.argv) > 1 else "/tmp/tapzoo-animals"; os.makedirs(d, exist_ok=True)
     only = set(sys.argv[2:])
-    for name, (title, pieces, word) in CLIPS.items():
-        if only and name not in only: continue
-        animal, gdb = shape(cut(fetch(title, d), pieces))
+    jobs = [(f"animal_{n}", v, 0.0) for n, v in CLIPS.items()] + [(f"baby_{n}", v, BABY_SOFTER_DB) for n, v in BABIES.items()]
+    for clip, (title, pieces, word), softer in jobs:
+        if only and clip.split("_", 1)[1] not in only and clip not in only: continue
+        animal, gdb = shape(cut(fetch(title, d), pieces), softer)
         y = np.concatenate([animal, np.zeros(int(NAME_GAP * RATE)), callout(word)])
-        out = f"{RAW}/animal_{name}.ogg"
+        out = f"{RAW}/{clip}.ogg"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f64le", "-ac", "1", "-ar", str(RATE), "-i", "-", "-c:a", "libvorbis", "-q:a", "4",
                         "-map_metadata", "-1", out], input=y.tobytes(), check=True)
         print(f"{out}: {len(y) / RATE:.2f} s (animal {len(animal) / RATE:.2f} s, gain {gdb:+.1f} dB), peak {20 * np.log10(np.abs(y).max()):.1f} dBFS, {os.path.getsize(out)} B")

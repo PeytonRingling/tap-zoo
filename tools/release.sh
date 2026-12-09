@@ -38,6 +38,11 @@ echo "where's-the-cow prompts: $where"
 wantw=19  # v13.9: 18 "Where's the ...?" prompts + the cheer, private ElevenLabs Jessica
 [[ "$(ls sounds/res/raw/where_*.ogg 2>/dev/null | wc -l)" == "$wantw" && "$where" == "$wantw" ]] || { echo "FAIL: expected $wantw res/raw/where_* prompts from the private submodule" >&2; exit 1; }
 
+babies=$(unzip -l "$OUT" | grep -c 'res/raw/baby_' || true)
+echo "baby animal calls: $babies"
+wantb=7   # v14: puppy, kitten, calf, lamb, piglet, chick, foal (CC0/CC BY calls + private ElevenLabs names)
+[[ "$(ls sounds/res/raw/baby_*.ogg 2>/dev/null | wc -l)" == "$wantb" && "$babies" == "$wantb" ]] || { echo "FAIL: expected $wantb res/raw/baby_* calls from the private submodule" >&2; exit 1; }
+
 # Music + balloon pop are in the public repo (res/raw); make sure they made it into the APK.
 listing=$(unzip -l "$OUT")
 for f in music_balloons.ogg music_bubbles.ogg music_menu.ogg music_lullaby.ogg pop_balloon.wav; do

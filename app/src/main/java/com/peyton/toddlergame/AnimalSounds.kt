@@ -42,6 +42,8 @@ object AnimalSounds {
   internal fun has(c: Context, name: String): Boolean = rawId(c, name) != 0
   /** How many animal clips this build uses: 22 (18 + 4 second calls) with the sounds submodule, 0 without. */
   internal fun available(c: Context): Int = (clipName.values + VARIANTS.values).count { has(c, it) }
+  /** v14 baby calls in this build (7 with the private sounds, 0 in a public clone: the babies squeak instead). */
+  internal fun babiesAvailable(c: Context): Int = BABIES.count { has(c, it.clip) }
 
   fun init(c: Context) {
     if (pool != null) return
@@ -50,7 +52,7 @@ object AnimalSounds {
     p.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(ready) { ready += id } }
     clipName.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids[k] = p.load(c, r, 1) } }
     VARIANTS.forEach { (k, n) -> val r = rawId(c, n); if (r != 0) runCatching { ids2[k] = p.load(c, r, 1) } }
-    (PROMPTS.values + YAY).forEach { n -> val r = rawId(c, n); if (r != 0) runCatching { named[n] = p.load(c, r, 1) } }
+    (PROMPTS.values + YAY + BABIES.map { it.clip }).forEach { n -> val r = rawId(c, n); if (r != 0) runCatching { named[n] = p.load(c, r, 1) } }
     pool = p
   }
   /** False between onPause and onResume: no clip starts (a delayed one is dropped) and playing ones are paused. */

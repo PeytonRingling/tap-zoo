@@ -12,6 +12,8 @@ WITH the submodule: check `unzip -l app/build/outputs/apk/debug/app-debug.apk | 
 the unused animal_pig + 17 made from free recordings + ElevenLabs names by tools/prepare_animals.py; lion, frog and donkey changed in v13.9, credited in SOUND_CREDITS.md and in-app `CREDITS`).
 v13.9 adds 19 private `where_*.ogg` (18 "Where's the ...?" prompts + `where_yay`, ElevenLabs Jessica, same settings as the names;
 `grep -c where_` prints 19), played through `SoundSink.clip`; a build without them says the animal's clip instead.
+v14 adds 7 private `baby_*.ogg` (puppy, kitten, calf, lamb, piglet, chick, foal: CC0/CC BY calls + ElevenLabs Jessica names, built by
+`tools/prepare_animals.py` `BABIES`; `grep -c baby_` prints 7), played through `SoundSink.clip`; without them a baby squeaks.
 Never copy the `.ogg` files into this repo or make tap-zoo-sounds public (ElevenLabs terms: no standalone distribution).
 Load sounds by name (`getIdentifier`), never `R.raw.animal_*`, so the build works without them.
 
@@ -88,6 +90,9 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   moving behind the play) or keeps its meshBg and adds `edgeGlow`. Every trip between screens goes through `go()` in App: an `Iris`
   grows from her last touch in the next screen's `MODE_BG` colour, the screen swaps at 0.26 s, and it opens by 0.62 s; taps are
   swallowed while it runs. A new mode needs a `MODE_BG` entry (TransitionTest checks).
+* Baby animals (v14, `Baby` in Animals.kt, BabyAnimalsTest): puppy, kitten, calf, piglet, foal, lamb and (by the hen) a chick sit in
+  the bottom-right corner of their parent's tile (`AnimalsModel.babySpot`), drawn with `drawCritter(baby = true)` (bigger eyes). A tap
+  inside 1.6Ã— the baby's radius goes to the baby (`babyAt`, checked before the parent). All 18 parents stay on one page, unchanged.
 * Menu order (`Favorites.kt`, FavoritesTest): per-mode play counts kept on the device (`Prefs.playCounts`); most played first, ties and
   never-played in the default `Mode.TILES` order (Balloons, Animals, Bubbles, Paint first on a fresh install). `MenuOrder` snapshots the order
   when the menu is entered, so tiles never move under a finger. Parent settings: "Favorites first" (default on) and "Reset favorites".
