@@ -70,7 +70,7 @@ fun BubblesScreen() {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) }, onMove = { _, p -> m.bubs.lastOrNull { hypot(it.x - p.x, it.y - p.y) < it.r }?.let { m.pop(it, 0) } })) {
     val t = time.value; m.w = size.width; m.h = size.height
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF7FE0F5), Color(0xFF4FB3E8), Color(0xFF3A7BD5))))
+    modeBackdrop(Color(0xFF7FE0F5), Color(0xFF3A7BD5), t, calm = true)   // v14 house backdrop; bubbles are the only things floating
     for (i in 0 until 5) { val x = size.width * (0.1f + i * 0.2f) + sin(t * 0.3f + i) * 40f
       drawLine(Color.White.copy(alpha = 0.07f), Offset(x, 0f), Offset(x - size.height * 0.3f, size.height), size.width * 0.06f) }
     for (b in m.bubs) {

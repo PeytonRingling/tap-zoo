@@ -163,6 +163,7 @@ internal fun AquariumScreenFor(m: AquaModel) {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {
     val t = time.value; val mm = min(size.width, size.height)
     meshBg(Color(0xFF7FDBFF), Color(0xFF2F6BD8), listOf(Color(0xFFB6F3FF) to Offset(0.2f, 0.1f), Color(0xFF6C5CE7) to Offset(0.9f, 0.9f)), t)
+    edgeGlow(Color(0xFF2F6BD8))   // v14 shared soft edge
     for (i in 0 until 5) { val x = size.width * (0.1f + i * 0.22f) + sin(t * 0.4f + i) * mm * 0.03f
       drawPath(tmpPath().apply { moveTo(x - mm * 0.03f, 0f); lineTo(x + mm * 0.04f, 0f); lineTo(x + mm * 0.2f - size.height * 0.2f, size.height); lineTo(x - mm * 0.05f - size.height * 0.2f, size.height); close() },
         Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0f)))) }

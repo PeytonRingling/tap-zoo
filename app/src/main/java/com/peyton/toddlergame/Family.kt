@@ -184,7 +184,7 @@ internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBit
   Box(Modifier.fillMaxSize()) {
     Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p -> board.tap(p) })) {
       val t = time.value; val mm = min(this.size.width, this.size.height)
-      drawRect(Brush.verticalGradient(listOf(Color(0xFFFFEEF4), Color(0xFFFFF7E6), Color(0xFFEAF6FF))))
+      modeBackdrop(Color(0xFFFFEEF4), Color(0xFFEAF6FF), t)
       for (i in 0 until 7) drawHeart(Offset(this.size.width * ((i * 37 % 100) / 100f), this.size.height * (((i * 53 + (t * 2).toInt()) % 100) / 100f)), mm * 0.03f, Pal.pink.copy(alpha = 0.12f))
       if (faces.isEmpty()) { drawHeart(Offset(this.size.width / 2, this.size.height * 0.36f), mm * 0.22f * (1 + 0.04f * sin(t * 2f)), Pal.pink.copy(alpha = 0.8f)); return@Canvas }
       board.rects.forEachIndexed { i, r ->

@@ -83,6 +83,11 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   is spent. `Mode.BOOK` (not a tile) is the book: pages of 6, round arrows, unlocked stickers sing and dance, locked ones are soft
   silhouettes that wiggle, new ones glow (`Prefs.stickersSeen`). Opened from the world's book place or the tile menu's book button.
   `StarToast` shows a new star flying into a jar (decorative, no touches). Saved in Prefs `stars/starsecs/starday/startoday`.
+* House look (v14, Theme.kt `modeBackdrop`/`edgeGlow`, `Transition.kt`, TransitionTest): every screen paints its backdrop with
+  `modeBackdrop(top, bottom, t, night, calm)` in its own colours (Balloons, Bubbles, Pond, Paint and Bedtime are `calm`: nothing extra
+  moving behind the play) or keeps its meshBg and adds `edgeGlow`. Every trip between screens goes through `go()` in App: an `Iris`
+  grows from her last touch in the next screen's `MODE_BG` colour, the screen swaps at 0.26 s, and it opens by 0.62 s; taps are
+  swallowed while it runs. A new mode needs a `MODE_BG` entry (TransitionTest checks).
 * Menu order (`Favorites.kt`, FavoritesTest): per-mode play counts kept on the device (`Prefs.playCounts`); most played first, ties and
   never-played in the default `Mode.TILES` order (Balloons, Animals, Bubbles, Paint first on a fresh install). `MenuOrder` snapshots the order
   when the menu is entered, so tiles never move under a finger. Parent settings: "Favorites first" (default on) and "Reset favorites".

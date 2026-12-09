@@ -54,6 +54,7 @@ fun DrumsScreen() {
     .multiTouch(Unit, onDown = { id, p -> m.hit(id, p, true) }, onMove = { id, p -> m.hit(id, p, false) }, onUp = { m.up(it) })) {
     val t = time.value; val mm = min(size.width, size.height)
     meshBg(Color(0xFFFFF0E0), Color(0xFFEDE4FF), listOf(Pal.blush to Offset(0.1f, 0.2f), Color(0xFFD7F5FF) to Offset(0.9f, 0.8f)), t)
+    edgeGlow(Color(0xFFEDE4FF))   // v14 shared soft edge
     val a = m.xyloArea()
     clayRect(Rect(a.left - mm * 0.02f, a.center.y - a.height * 0.32f, a.right + mm * 0.02f, a.center.y - a.height * 0.22f), mm * 0.02f, Color(0xFFC08A5B), 0.6f)
     clayRect(Rect(a.left - mm * 0.02f, a.center.y + a.height * 0.22f, a.right + mm * 0.02f, a.center.y + a.height * 0.32f), mm * 0.02f, Color(0xFFC08A5B), 0.6f)

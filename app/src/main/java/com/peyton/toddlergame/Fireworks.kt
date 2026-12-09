@@ -158,7 +158,7 @@ internal fun FireworksScreenFor(m: FireworksModel) {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = min(size.width, size.height)
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF070B2A), Color(0xFF17206A), Color(0xFF3A2D7A))))
+    modeBackdrop(Color(0xFF070B2A), Color(0xFF3A2D7A), t, night = true)
     stars.forEachIndexed { i, s -> drawStar(Offset(s.x * size.width, s.y * size.height), 2.5f + (i % 3) * 2f, Color.White.copy(alpha = 0.3f + 0.3f * sin(t * (1 + i % 3) + i))) }
     for (i in 0 until 5) drawCircle(Color(0xFF0C1238), size.width * 0.16f, Offset(size.width * (0.1f + i * 0.2f), size.height * 1.04f))
     val glow = m.fireflyGlow()

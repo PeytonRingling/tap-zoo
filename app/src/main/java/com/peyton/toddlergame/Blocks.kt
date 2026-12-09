@@ -255,7 +255,7 @@ fun BlocksScreen() {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val s = m.size(); val fl = m.floor()
-    drawRect(Brush.verticalGradient(listOf(Color(0xFFFFF3D6), Color(0xFFFFE2EC)), 0f, fl))
+    modeBackdrop(Color(0xFFFFF3D6), Color(0xFFFFE2EC), t)   // v14 house backdrop; the wooden floor still goes on top
     drawRect(Brush.verticalGradient(listOf(Color(0xFFE9B98A), Color(0xFFD69E6E)), fl, size.height), Offset(0f, fl), Size(size.width, size.height - fl))
     for (i in 0..8) drawLine(Color(0xFFC98E5E), Offset(size.width * i / 8f, fl), Offset(size.width * i / 8f, size.height), s * 0.02f)
     // a soft rug under the tower

@@ -98,7 +98,7 @@ fun PianoScreen() {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; m.inset = 84.dp.toPx(); val mm = size.minDimension
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF2B2160), Color(0xFF15123A))))
+    modeBackdrop(Color(0xFF2B2160), Color(0xFF15123A), t, night = true)
     for (i in 0 until 14) drawStar(Offset(size.width * ((i * 37 % 100) / 100f), size.height * ((i * 53 % 100) / 100f)), mm * 0.008f, Color.White.copy(alpha = 0.25f + 0.2f * sin(t * 1.5f + i)))
     val vert = m.vertical()
     m.keys().forEachIndexed { i, k ->

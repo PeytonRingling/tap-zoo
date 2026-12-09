@@ -220,6 +220,7 @@ internal fun FeedScreenFor(m: FeedModel) {
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = min(size.width, size.height)
     meshBg(Color(0xFFFFF1C9), Color(0xFFFFD6E8), listOf(Pal.sky.copy(alpha = 0.5f) to Offset(0.85f, 0.15f), Pal.mint.copy(alpha = 0.4f) to Offset(0.1f, 0.8f)), t)
+    edgeGlow(Color(0xFFFFD6E8))   // v14 shared soft edge
     drawRect(Color(0xFFB8E68C), Offset(0f, size.height * 0.88f), Size(size.width, size.height * 0.12f))
     val target = m.foods.firstOrNull { it.state == FoodState.FLYING || it.state == FoodState.HELD }
     val look = target?.let { val d = Offset(it.x - m.monster.x, it.y - m.monster.y); d / max(1f, d.getDistance()) } ?: Offset(sin(t * 0.7f) * 0.6f, -0.3f)

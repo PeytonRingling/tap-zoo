@@ -242,7 +242,7 @@ fun BallPitScreen() {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = size.minDimension
-    drawRect(Brush.verticalGradient(listOf(Color(0xFFFFF4E0), Color(0xFFFFE1EC))))
+    modeBackdrop(Color(0xFFFFF4E0), Color(0xFFFFE1EC), t)   // v14 house backdrop, same colours
     // a soft pink glow low down, so it reads as a play pit, not a box
     drawRect(Brush.verticalGradient(listOf(Color(0x00FFC6D9), Color(0x55FFC6D9)), size.height * 0.6f, size.height), Offset(0f, size.height * 0.6f), Size(size.width, size.height * 0.4f))
     for (b in m.balls) drawBall(b, t)

@@ -57,7 +57,7 @@ fun PaintScreen() {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = m::down, onMove = m::move, onUp = m::up)) {
     val t = time.value; m.w = size.width; m.h = size.height
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0B2E), Color(0xFF241050), Color(0xFF3A0F4F))))
+    modeBackdrop(Color(0xFF0B0B2E), Color(0xFF3A0F4F), t, night = true, calm = true)   // nothing moving behind her drawing
     m.stars.forEachIndexed { i, s -> drawCircle(Color.White.copy(alpha = 0.25f + 0.25f * sin(t * 2f + i)), 2.5f + (i % 3), Offset(s.x * size.width, s.y * size.height)) }
     val base = min(size.width, size.height) * 0.035f
     for (tr in m.trails) {

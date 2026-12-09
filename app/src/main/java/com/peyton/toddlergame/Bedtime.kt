@@ -96,7 +96,7 @@ internal fun BedtimeScreenFor(m: BedtimeModel) {
   DisposableEffect(Unit) { onDispose { act?.window?.let { w -> w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }; BgMusic.setFade(1f) } }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {
     val t = time.value; val mm = min(size.width, size.height); val dim = m.dim(); val slow = 1f - 0.5f * m.progress
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF0B1030), Color(0xFF1C1F4A), Color(0xFF2B2660))))
+    modeBackdrop(Color(0xFF0B1030), Color(0xFF2B2660), t * slow, night = true, calm = true)   // its own stars twinkle; nothing extra
     for (s in m.stars) drawStar(Offset(s.x * size.width, s.y * size.height), mm * (0.003f + 0.006f * s.depth),
       Color.White.copy(alpha = ((0.2f + 0.35f * s.depth) * (0.7f + 0.3f * sin(t * 0.6f * slow + s.phase)) * dim).coerceIn(0f, 1f)))
     val mc = Offset(size.width * 0.78f, size.height * 0.2f); val mr = mm * 0.11f

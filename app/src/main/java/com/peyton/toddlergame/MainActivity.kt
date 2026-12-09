@@ -22,6 +22,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.core.view.WindowInsetsCompat
@@ -90,6 +91,10 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   val bank = remember { Prefs.starBank() }
   var earned by remember { mutableIntStateOf(0) }
   var enabled by remember { mutableStateOf(Prefs.enabled) }
+  // v14: every trip between screens goes through one iris (Transition.kt) that opens from her last touch
+  var iris by remember { mutableStateOf<Iris?>(null) }
+  val lastDown = remember { floatArrayOf(Float.NaN, Float.NaN) }
+  fun go(to: Mode?) { if (iris == null && to != screen) iris = Iris(to, Offset(lastDown[0], lastDown[1])) }
   val menuOrder = remember { MenuOrder() }
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
   var musicVol by remember { mutableIntStateOf(Prefs.musicVolume) }
@@ -110,15 +115,13 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   }
   Box(Modifier.fillMaxSize().pointerInput(Unit) {
     // sees every touch first without taking it, so games work exactly as before; a touch marks "she's playing"
-    awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.changes.any { it.pressed && !it.previousPressed }) bank.touch() } }
+    awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { bank.touch(); lastDown[0] = it.position.x; lastDown[1] = it.position.y } } }
   }) {
-    AnimatedContent(screen, transitionSpec = {
-      (fadeIn(tween(260)) + scaleIn(spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessLow), initialScale = 0.88f)) togetherWith
-        (fadeOut(tween(200)) + scaleOut(tween(220), targetScale = 1.06f))
-    }, label = "screens") { scr ->
+    // the iris hides the swap, so the content itself just changes (a short fade only for any direct jump without an iris)
+    AnimatedContent(screen, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) }, label = "screens") { scr ->
       when (scr) {
-        null -> if (homeMap) WorldScreen(enabled, area, onFocus = { area = it }) { Prefs.recordPlay(it); screen = it; onLock(true) }
-                else MenuScreen(menuOrder.order.filter { it in enabled }) { Prefs.recordPlay(it); screen = it; onLock(true) }
+        null -> if (homeMap) WorldScreen(enabled, area, onFocus = { area = it }) { Prefs.recordPlay(it); go(it); onLock(true) }
+                else MenuScreen(menuOrder.order.filter { it in enabled }) { Prefs.recordPlay(it); go(it); onLock(true) }
         Mode.BALLOONS -> BalloonsScreen()
         Mode.AQUARIUM -> AquariumScreen()
         Mode.DRUMS -> DrumsScreen()
@@ -144,14 +147,15 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (screen != null) StarToast(earned, bank.stars)
-    if (screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { screen = Mode.BOOK; onLock(true) }
+    if (screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }
     if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { settings = true }
-    else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); screen = null }
+    else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); go(null) }
+    iris?.let { ir -> IrisOverlay(ir, onSwap = { screen = it }, onDone = { iris = null }) }
     if (settings) SettingsPanel(enabled, onToggle = { mo ->
       val n = if (mo in enabled) enabled - mo else enabled + mo
       if (n.isNotEmpty()) { enabled = n; Prefs.enabled = n }
     }, onClose = { menuOrder.refresh(); settings = false; onLock(true) }, onExit = onExit, onKidLock = { on -> Prefs.kidLock = on; onLock(on) }, onMusicSlots = { musicSlots = it }, onMusicVolume = { musicVol = it },
-      onBedtime = { settings = false; screen = Mode.BEDTIME; onLock(true) },
+      onBedtime = { settings = false; go(Mode.BEDTIME); onLock(true) },
       homeMap = homeMap, onHome = { homeMap = it; Prefs.homeMap = it; area = null })
   }
 }
