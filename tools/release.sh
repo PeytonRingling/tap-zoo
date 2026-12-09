@@ -31,8 +31,8 @@ echo "signer: $certs"
 [[ "$certs" == "$CERT" ]] || { echo "FAIL: not signed with the release key (see RELEASING.md)" >&2; exit 1; }
 sounds=$(unzip -l "$OUT" | grep -c 'res/raw/animal_' || true)
 echo "animal sounds: $sounds"
-want=$(( $(ls sounds/res/raw/animal_*.ogg 2>/dev/null | wc -l) + $(ls app/src/main/res/raw/animal_*.ogg | wc -l) ))   # private (8) + public recordings
-[[ "$(ls sounds/res/raw/animal_*.ogg 2>/dev/null | wc -l)" == 8 && "$sounds" == "$want" ]] || { echo "FAIL: expected $want res/raw/animal_* sounds, 8 of them private (is the sounds submodule checked out?)" >&2; exit 1; }
+want=23   # all private: 8 ElevenLabs + 15 recordings with ElevenLabs names
+[[ "$(ls sounds/res/raw/animal_*.ogg 2>/dev/null | wc -l)" == "$want" && "$sounds" == "$want" ]] || { echo "FAIL: expected $want res/raw/animal_* sounds from the private submodule (is it checked out?)" >&2; exit 1; }
 
 # Music + balloon pop are in the public repo (res/raw); make sure they made it into the APK.
 listing=$(unzip -l "$OUT")

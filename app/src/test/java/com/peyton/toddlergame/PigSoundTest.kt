@@ -31,7 +31,7 @@ class PigSoundTest {
   @Test fun synthOinkIsOnlyTheFallbackForTheRealPigClip() {
     assertSame(o, Sfx.animal.getValue(Critter.PIG))
     assertEquals("animal_piggy", AnimalSounds.clipName[Critter.PIG])   // real grunt + "Piggy!" (v13.4); never the squealy private animal_pig
-    assertTrue(Critter.PIG in AnimalSounds.PUBLIC)
+    assertTrue(Critter.PIG in AnimalSounds.RECORDED)
   }
 
   @Test fun twoShortOinks() {

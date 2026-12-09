@@ -6,11 +6,13 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** v13.4: every animal clip is the animal's sound, a short gap, then its spoken name; the donkey and pig are real recordings; every source is credited. */
+/** v13.4: every animal clip is the animal's sound, a short gap, then its spoken name; the donkey and pig are real recordings; every source is credited.
+ *  v13.8: the 11 names that were Piper are ElevenLabs "Jessica" like the originals, and those 15 clips moved into the private sounds submodule. */
 class AnimalNamesTest {
   private val raw = File("src/main/res/raw")
   private val privateRaw = File("../sounds/res/raw")
-  private fun file(k: Critter): File? = listOf(raw, privateRaw).map { File(it, AnimalSounds.clipName.getValue(k) + ".ogg") }.firstOrNull { it.exists() }
+  private val hasSubmodule = (privateRaw.listFiles { f -> f.name.startsWith("animal_") && f.name.endsWith(".ogg") }?.size ?: 0) > 0
+  private fun file(k: Critter): File? = listOf(privateRaw, raw).map { File(it, AnimalSounds.clipName.getValue(k) + ".ogg") }.firstOrNull { it.exists() }
 
   /** Seconds in an Ogg Vorbis file: the last page's granule position over the sample rate in the identification header. Null if it isn't Ogg Vorbis. */
   private fun oggSeconds(f: File): Double? {
@@ -22,29 +24,53 @@ class AnimalNamesTest {
     return ByteBuffer.wrap(b, last + 6, 8).order(ByteOrder.LITTLE_ENDIAN).long.toDouble() / rate
   }
   private fun wavSeconds(f: File): Double {
-    val b = ByteBuffer.wrap(f.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
-    assertEquals("RIFF", String(b.array(), 0, 4)); val rate = b.getInt(24); val bytes = b.getInt(40); return bytes / 2.0 / rate
+    val a = f.readBytes(); val b = ByteBuffer.wrap(a).order(ByteOrder.LITTLE_ENDIAN)
+    assertEquals("RIFF", String(a, 0, 4)); val rate = b.getInt(24)
+    var i = 12   // walk the chunks: ffmpeg may add a LIST chunk before "data"
+    while (i + 8 <= a.size) {
+      val size = b.getInt(i + 4)
+      if (String(a, i, 4) == "data") return size / 2.0 / rate
+      i += 8 + size + (size and 1)
+    }
+    error("$f has no data chunk")
   }
 
-  /** Each public clip = the animal cut (see tools/prepare_animals.py CLIPS) + 0.15 s + the name callout, so its length gives the name away. */
+  /** Each clip from a real recording = the animal cut (see tools/prepare_animals.py CLIPS) + 0.15 s + the ElevenLabs name, so its length gives the name away. */
   private val animalSecs = mapOf(Critter.HORSE to 2.05, Critter.SHEEP to 1.12, Critter.ROOSTER to 2.24, Critter.OWL to 0.95, Critter.DONKEY to 2.43, Critter.PIG to 0.61,
     Critter.ELEPHANT to 1.80, Critter.GOAT to 1.32, Critter.HEN to 1.27, Critter.TURKEY to 1.05, Critter.MONKEY to 2.25)
   private val word = mapOf(Critter.HORSE to "horsey", Critter.SHEEP to "sheep", Critter.ROOSTER to "rooster", Critter.OWL to "owl", Critter.DONKEY to "donkey", Critter.PIG to "piggy",
     Critter.ELEPHANT to "elephant", Critter.GOAT to "goat", Critter.HEN to "hen", Critter.TURKEY to "turkey", Critter.MONKEY to "monkey")
 
-  @Test fun everyPublicClipEndsWithItsSpokenName() {
-    assertEquals(AnimalSounds.PUBLIC, animalSecs.keys); assertEquals(animalSecs.keys, word.keys)
-    for (k in AnimalSounds.PUBLIC) {
-      val clip = File(raw, AnimalSounds.clipName.getValue(k) + ".ogg"); assertTrue("$clip is in the repo", clip.exists())
-      val name = File("../tools/name_callouts/${word.getValue(k)}.wav"); assertTrue("$name exists", name.exists())
+  private val originalSeven = setOf(Critter.DOG, Critter.CAT, Critter.COW, Critter.FROG, Critter.LION, Critter.CHICK, Critter.DUCK)
+
+  @Test fun all18AnimalsHaveAnAnimalNameClipWhenTheSubmoduleIsPresent() {
+    assertEquals(18, Critter.entries.size); assertEquals(18, AnimalSounds.clipName.values.toSet().size)
+    assertEquals("the new names cover exactly the 11 animals whose names were Piper", Critter.entries.toSet() - originalSeven, word.keys)
+    assertEquals(word.keys, animalSecs.keys)
+    if (!hasSubmodule) return   // public clone: see theMissingPrivateClipFallsBackToTheSynthVoice
+    for (k in Critter.entries) assertTrue("$k: ${AnimalSounds.clipName[k]}.ogg is in the private submodule", File(privateRaw, AnimalSounds.clipName.getValue(k) + ".ogg").exists())
+    for ((k, n) in AnimalSounds.VARIANTS) assertTrue("$k second call $n.ogg", File(privateRaw, "$n.ogg").exists())
+  }
+
+  @Test fun everyRecordedClipEndsWithItsElevenLabsName() {
+    if (!hasSubmodule) return
+    for (k in AnimalSounds.RECORDED) {
+      val clip = File(privateRaw, AnimalSounds.clipName.getValue(k) + ".ogg")
+      val name = File("../sounds/names/${word.getValue(k)}.wav"); assertTrue("$name exists", name.exists())
       val nameSecs = wavSeconds(name); assertTrue("$k name ${nameSecs}s is a short word", nameSecs in 0.25..0.8)
       assertEquals("$k: animal ${animalSecs.getValue(k)} s + 0.15 s gap + name $nameSecs s", animalSecs.getValue(k) + 0.15 + nameSecs, oggSeconds(clip)!!, 0.07)
     }
   }
 
+  @Test fun noElevenLabsOrPiperAssetIsInThePublicRepo() {
+    val publicAnimals = (raw.listFiles { f -> f.name.startsWith("animal_") } ?: emptyArray()).map { it.name }
+    assertEquals("animal clips with ElevenLabs names live only in the private submodule", emptyList<String>(), publicAnimals)
+    assertFalse(File("../tools/name_callouts").exists()); assertFalse(File("../tools/make_name_callouts.py").exists())
+  }
+
   @Test fun everyAnimalTileHasAClipOfASaneLength() {
     for (k in Critter.entries) {
-      val f = file(k) ?: run { assertTrue("only a private clip may be absent (public clone): $k", k !in AnimalSounds.PUBLIC); null } ?: continue
+      val f = file(k) ?: run { assertTrue("only a private clip may be absent (public clone): $k", !hasSubmodule); null } ?: continue
       val secs = oggSeconds(f)!!
       assertTrue("$k clip $secs s is 1.0-3.3 s (animal + name, short enough not to drag)", secs in 1.0..3.3)
       assertEquals("$k: the table the mouth uses matches the file", secs, AnimalSounds.talkSecs(k).toDouble(), 0.07)
@@ -55,14 +81,14 @@ class AnimalNamesTest {
   }
 
   @Test fun theOriginalSevenWithTheirNamesAreUntouchedAndPrivate() {
-    val before = setOf(Critter.DOG, Critter.CAT, Critter.COW, Critter.FROG, Critter.LION, Critter.CHICK, Critter.DUCK)
-    assertTrue("cat and dog keep their ElevenLabs clips", before.all { it !in AnimalSounds.PUBLIC })
+    val before = originalSeven
+    assertTrue("cat and dog keep their ElevenLabs clips", before.all { it !in AnimalSounds.RECORDED })
     assertEquals("animal_dog", AnimalSounds.clipName[Critter.DOG]); assertEquals("animal_cat", AnimalSounds.clipName[Critter.CAT])
     assertFalse("no private clip was copied into the public repo", before.any { File(raw, AnimalSounds.clipName.getValue(it) + ".ogg").exists() })
   }
 
   @Test fun pigIsARealGruntPlusPiggyAndTheSynthOinkIsOnlyTheFallback() {
-    assertEquals("animal_piggy", AnimalSounds.clipName[Critter.PIG]); assertTrue(File(raw, "animal_piggy.ogg").exists())
+    assertEquals("animal_piggy", AnimalSounds.clipName[Critter.PIG]); assertTrue(!hasSubmodule || File(privateRaw, "animal_piggy.ogg").exists())
     assertSame(Sfx.oinkOink, Sfx.animal.getValue(Critter.PIG))
     assertFalse("the squealy generated pig clip isn't referenced", AnimalSounds.clipName.values.contains("animal_pig"))
   }
@@ -71,21 +97,24 @@ class AnimalNamesTest {
     val credits = File("../SOUND_CREDITS.md").readText()
     assertTrue(credits.contains("BremerLoch-Esel") && credits.contains("Public domain", ignoreCase = true))
     assertFalse("the felix.blume clip is gone from the donkey", Regex("animal_donkey.ogg[^\\n]*felix", RegexOption.IGNORE_CASE).containsMatchIn(credits))
-    val secs = oggSeconds(File(raw, "animal_donkey.ogg"))!!; assertTrue("hee + haws + name, $secs s", secs in 2.5..3.4)
+    if (!hasSubmodule) return
+    val secs = oggSeconds(File(privateRaw, "animal_donkey.ogg"))!!; assertTrue("hee + haws + name, $secs s", secs in 2.5..3.4)
   }
 
   @Test fun everySourceAndTheVoiceAreCredited() {
     val credits = File("../SOUND_CREDITS.md").readText()
-    for (k in AnimalSounds.PUBLIC) assertTrue("${AnimalSounds.clipName[k]}.ogg credited", credits.contains(AnimalSounds.clipName.getValue(k) + ".ogg"))
+    for (k in AnimalSounds.RECORDED) assertTrue("${AnimalSounds.clipName[k]}.ogg credited", credits.contains(AnimalSounds.clipName.getValue(k) + ".ogg"))
     for (s in listOf("Lemasson", "Sheep bleating", "Medium rooster crowing", "Barred Owl", "BremerLoch-Esel", "Pig grunt", "Elephant sound effect", "Herd of goats bleating",
-      "Hen announcing", "Gobbler", "monkeys3", "Goat Baa", "Piper", "LJ Speech", "ljspeech-high")) assertTrue("credits mention $s", credits.contains(s))
-    for (s in listOf("Lemasson", "erdie", "Radio_fragola_gorizia", "satoristudios3", "CC BY 4.0", "CC BY 3.0", "LJ Speech", "Piper")) assertTrue("in-app credits mention $s", CREDITS.contains(s))
+      "Hen announcing", "Gobbler", "monkeys3", "Goat Baa", "elevenlabs.io", "Jessica", "eleven_multilingual_v2")) assertTrue("credits mention $s", credits.contains(s))
+    for (s in listOf("Lemasson", "erdie", "Radio_fragola_gorizia", "satoristudios3", "CC BY 4.0", "CC BY 3.0", "elevenlabs.io", "Jessica")) assertTrue("in-app credits mention $s", CREDITS.contains(s))
+    assertFalse("the retired Piper voice isn't credited in the app", CREDITS.contains("Piper") || CREDITS.contains("LJ Speech"))
     assertFalse("only free licences (no NC, ND or share-alike)", Regex("animal_\\w+\\.ogg.*(CC BY-NC|CC BY-ND|BY-SA)").containsMatchIn(credits))
   }
 
   @Test fun secondCallsAreRealClipsCreditedAndAboutAsLongAsTheTalk() {
     val credits = File("../SOUND_CREDITS.md").readText()
-    for ((k, n) in AnimalSounds.VARIANTS) { val f = File(raw, "$n.ogg"); assertTrue("$n exists", f.exists())
+    if (!hasSubmodule) return
+    for ((k, n) in AnimalSounds.VARIANTS) { val f = File(privateRaw, "$n.ogg"); assertTrue("$n exists", f.exists())
       assertTrue("$n credited", credits.contains("$n.ogg")); assertNotEquals(AnimalSounds.clipName[k], n)
       val secs = oggSeconds(f)!!; assertEquals("$n talk length", AnimalSounds.VARIANT_SECS.getValue(k).toDouble(), secs, 0.08) }
     assertFalse("dog and cat stay as they are", AnimalSounds.VARIANTS.keys.any { it == Critter.DOG || it == Critter.CAT })
