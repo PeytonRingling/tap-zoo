@@ -359,6 +359,9 @@ internal val CREDITS = listOf("Monkeys Spinning Monkeys", "Beachfront Celebratio
   "Goat, hen and turkey (PDSounds): public domain. Elephant: Zagzav12 (CC0). " +
   "Donkey: \"Donkey Braying in mountain\" by Sacha.Julien; lion: \"LION ROAR\" by Podcapocalipsis; frog: \"Pacific Tree Frogs in Secluded Pond\" by CVLTIV8R (freesound.org, CC0). " +
   "Second sheep and elephant calls are from the same recordings; second goat call: \"Goat Baa\" by satoristudios3 (freesound.org, CC0). " +
+  "\nBaby animals (v14): foal: \"Horse Small Whinny\" by DrinkingWindGames (freesound.org, CC BY 4.0, creativecommons.org/licenses/by/4.0), trimmed. " +
+  "Puppy: \"Puppy Bark\" by AntumDeluge; kitten: \"Kitten Meowing\" by lolamadeus; calf and chick: TheKingOfGeeks360; lamb: \"Lambs bleating\" by satoristudios3; " +
+  "piglet: \"Piglet_Squeal_01\" by wwstudioswastaken (freesound.org, CC0). " +
   "\nAll animal names, the Where's the cow? voice, and the other animal sounds, made with elevenlabs.io (voice \"Jessica\"). Other music and sounds are original to Tap Zoo."
 
 /** Six bars, 0 = muted (red). */

@@ -70,6 +70,20 @@ capped at 0.65 s. (v13.4-v13.7 used Piper text-to-speech names; they didn't matc
 v13.9: "Horsey!" is the same take with its bright "s" softened by a de-esser (energy above 4.5 kHz cut by up to 9 dB where it dominated;
 pitch, length and loudness unchanged), so the voice stays the same.
 
+## Baby animals (v14; private: sounds/res/raw/baby_{puppy,kitten,calf,lamb,piglet,chick,foal}.ogg)
+Each clip = a real baby-animal call (trimmed, levelled 3 dB softer than the grown-ups) + 0.15 s + the ElevenLabs "Jessica" name
+(voice cgSgspJ2msm6clMCkdW9, eleven_multilingual_v2, stability 0.35, similarity 0.75, style 0.6; private sounds/names/<word>.wav).
+Built by tools/prepare_animals.py (`BABIES`) from Freesound's public HQ previews:
+- Puppy: "Puppy Bark" by AntumDeluge, https://freesound.org/people/AntumDeluge/sounds/583142/ (CC0 1.0), 0.05–0.90 s
+- Kitten: "Kitten Meowing.wav" by lolamadeus, https://freesound.org/people/lolamadeus/sounds/196251/ (CC0 1.0), 0.42–1.17 s
+- Calf: "Bovines - Cattle; Calf Bawling, Single" by TheKingOfGeeks360, https://freesound.org/people/TheKingOfGeeks360/sounds/860984/ (CC0 1.0), 0.10–1.55 s
+- Lamb: "Lambs bleating" by satoristudios3, https://freesound.org/people/satoristudios3/sounds/692899/ (CC0 1.0), 0.05–1.10 s
+- Piglet: "Piglet_Squeal_01.flac" by wwstudioswastaken, https://freesound.org/people/wwstudioswastaken/sounds/618483/ (CC0 1.0), 0.00–1.35 s
+- Chick: "Fowl - Chicken; Baby Chick, Peep" by TheKingOfGeeks360, https://freesound.org/people/TheKingOfGeeks360/sounds/826677/ (CC0 1.0), 3.30–4.70 s
+- Foal: "Horse Small Whinny" by DrinkingWindGames, https://freesound.org/people/DrinkingWindGames/sounds/439670/ (CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/), 0.10–1.15 s, trimmed, faded and levelled. No real foal recording under a free
+  licence was found; this small whinny stands in. Credited in the app too (Parent settings › Credits).
+
 ## Music
 ### music_balloons.ogg (Balloons, Splash pond) and music_bubbles.ogg (Bubbles, Wash, Ball pit): Kevin MacLeod, CC BY 4.0
 In this public repo (CC BY 4.0 allows redistribution with credit). The same credit appears in the app: Parent settings › Credits.
