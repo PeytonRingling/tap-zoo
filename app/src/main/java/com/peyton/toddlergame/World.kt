@@ -1,0 +1,256 @@
+package com.peyton.toddlergame
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
+import kotlin.math.*
+
+/** The play world's places (v14, WorldTest). Every menu tile lives in exactly one place; a place shows only the games a parent left on. */
+enum class Area(val modes: List<Mode>) {
+  FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH)),
+  POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES)),
+  FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO)),
+  STAGE(listOf(Mode.DRUMS, Mode.PIANO)),
+  ART(listOf(Mode.PAINT, Mode.FIREWORKS)),
+  HOME(listOf(Mode.FAMILY, Mode.WHERE, Mode.BEDTIME));
+  companion object { fun of(m: Mode): Area? = entries.firstOrNull { m in it.modes } }
+}
+
+/** What a tap on the world did. */
+sealed interface WorldTap {
+  data class Open(val mode: Mode, val at: Offset) : WorldTap
+  data class Enter(val area: Area) : WorldTap
+  data object Back : WorldTap
+  data object Nothing : WorldTap
+}
+
+/** The play world (v14, WorldTest): a friendly farm-and-zoo scene she explores by tapping, instead of a grid of tiles. The places
+ *  (barn, pond, fair, stage, art corner, home) are big landmarks; a tap walks in (the camera zooms into that place) and shows its
+ *  games as big picture cards; a tap on a card opens it. A place with one game left on opens it straight away. The big round back
+ *  button (top left, no words) walks back out. Nothing to read, no fail state, every target ≥ 90 dp. Pure layout + state. */
+internal class WorldModel {
+  var w = 0f; private set; var h = 0f; private set
+  /** Reserved corner size: the parent gear (top right) and the back button (top left). 80 dp in px. */
+  var corner = 0f; private set
+  var enabled: Set<Mode> = Mode.TILES.toSet(); private set
+  var areas: List<Area> = emptyList(); private set
+  var areaRects: List<Rect> = emptyList(); private set
+  var focus: Area? = null; private set
+  /** The place the camera is (or was last) zoomed toward, so zooming back out stays anchored there. */
+  var lastFocus: Area? = null; private set
+  var cards: List<Pair<Mode, Rect>> = emptyList(); private set
+  var back = Rect.Zero; private set
+  /** 0 = whole world, 1 = inside [focus]; eases toward the target. */
+  var zoom = 0f; private set
+  var t = 0f; private set
+  val pressAt = HashMap<Any, Float>()
+
+  /** Syncs size, the parent's game list and the place the app remembers (e.g. coming back from a game lands inside its place,
+   *  already zoomed in). A remembered place that no longer has 2+ games is the whole world. */
+  fun setup(width: Float, height: Float, corner: Float, enabled: Set<Mode>, focus: Area?) {
+    val ar = Area.entries.filter { a -> a.modes.any { it in enabled } }
+    val f = focus?.takeIf { it in ar && it.modes.count { m -> m in enabled } > 1 }
+    if (width == w && height == h && corner == this.corner && enabled == this.enabled && f == this.focus) return
+    val jump = f != this.focus
+    w = width; h = height; this.corner = corner; this.enabled = enabled; areas = ar; this.focus = f; if (f != null) lastFocus = f
+    if (jump) zoom = if (f != null) 1f else 0f
+    layout()
+  }
+  fun shown(a: Area) = a.modes.filter { it in enabled }
+
+  private fun layout() {
+    if (!(w > 0f && h > 0f)) { areaRects = emptyList(); cards = emptyList(); return }
+    val top = max(corner, min(w, h) * 0.08f)
+    areaRects = Layout.grid(areas.size, w, h - top, min(w, h) * 0.04f, square = false, tidy = true).map { it.translate(Offset(0f, top)) }
+    back = Rect(0f, 0f, corner * 1.25f, corner * 1.25f)
+    val ct = back.bottom   // cards sit below the back button, so the two never overlap
+    cards = focus?.let { a -> val ms = shown(a); Layout.grid(ms.size, w, h - ct, min(w, h) * 0.06f, square = true, tidy = true).mapIndexed { i, r -> ms[i] to r.translate(Offset(0f, ct)) } } ?: emptyList()
+  }
+
+  fun step(dtIn: Float) {
+    val dt = if (dtIn.isFinite()) dtIn.coerceIn(0f, 0.1f) else 0f
+    t += dt; val target = if (focus != null) 1f else 0f; zoom += (target - zoom) * min(1f, dt * 6f); if (abs(target - zoom) < 0.002f) zoom = target
+  }
+
+  fun tap(p: Offset): WorldTap {
+    if (!p.x.isFinite() || !p.y.isFinite() || areaRects.isEmpty()) return WorldTap.Nothing
+    val f = focus
+    if (f != null) {
+      if (back.contains(p)) { pressAt[WorldTap.Back] = t; focus = null; cards = emptyList(); return WorldTap.Back }
+      val c = cards.firstOrNull { it.second.contains(p) } ?: return WorldTap.Nothing
+      pressAt[c.first] = t; return WorldTap.Open(c.first, p)
+    }
+    val i = areaRects.indexOfFirst { it.contains(p) }; if (i < 0) return WorldTap.Nothing
+    val a = areas[i]; pressAt[a] = t
+    val ms = shown(a)
+    if (ms.size == 1) return WorldTap.Open(ms[0], p)
+    focus = a; lastFocus = a; layout(); return WorldTap.Enter(a)
+  }
+}
+
+/** One sound per place when she walks in, so each place has a voice. */
+private fun enterSound(a: Area, sink: SoundSink) = when (a) {
+  Area.FARM -> sink.animal(Critter.COW, 0.8f)
+  Area.POND -> sink.animal(Critter.DUCK, 0.8f)
+  Area.FAIR -> sink.play(Sfx.wheee, 0.4f)
+  Area.STAGE -> sink.play(Sfx.xylo[4], 0.5f)
+  Area.ART -> sink.play(Sfx.twinkle, 0.45f)
+  Area.HOME -> sink.play(Sfx.chime, 0.4f)
+}
+
+@Composable
+fun WorldScreen(enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPick: (Mode) -> Unit) =
+  WorldScreenFor(remember { WorldModel() }, enabled, focus, onFocus, onPick)
+
+@Composable
+internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPick: (Mode) -> Unit, sink: SoundSink = GameSound) {
+  var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+  val pick by rememberUpdatedState(onPick); val setFocus by rememberUpdatedState(onFocus)
+  var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
+  val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.32f) { opening = null; pick(mo) } } }
+  val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
+  m.setup(size.width.toFloat(), size.height.toFloat(), cornerPx, enabled, focus)
+  Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p ->
+    if (opening != null) return@multiTouch
+    when (val r = m.tap(p)) {
+      is WorldTap.Open -> { sink.play(Sfx.chime, 0.5f); sink.haptic(false); opening = r.mode to m.t }
+      is WorldTap.Enter -> { enterSound(r.area, sink); sink.haptic(false); setFocus(r.area) }
+      WorldTap.Back -> { sink.play(Sfx.whoosh, 0.3f); setFocus(null) }
+      WorldTap.Nothing -> sink.play(Sfx.bells[(p.x / max(1f, m.w) * 9).toInt().coerceIn(0, 9)], 0.25f)
+    }
+  })) {
+    val t = time.value; val z = m.zoom
+    val fr = m.lastFocus?.let { m.areaRects.getOrNull(m.areas.indexOf(it)) }
+    val pivot = fr?.center ?: center; val k = 1f + z * 1.6f
+    // the whole world, zooming toward the place she walked into
+    scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f)
+      drawTrail(m.areaRects)
+      m.areas.forEachIndexed { i, a -> val r = m.areaRects[i]; val since = t - (m.pressAt[a] ?: -10f)
+        val s = 1f + (if (since < 0.6f) 0.1f * exp(-since * 7f) * sin(since * 24f) else 0f) + (if (m.focus == null) 0.015f * sin(t * 1.4f + i) else 0f)
+        scale(s, s, r.center) { drawLandmark(a, r, t, if (m.lastFocus == null || m.lastFocus == a) 1f else 1f - z) } } }
+    if (z > 0.01f) {
+      drawRect(Color.White.copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
+      m.cards.forEachIndexed { i, (mo, r) -> val since = t - (m.pressAt[mo] ?: -10f)
+        val pop = z * (1f + (if (since < 0.6f) 0.12f * exp(-since * 7f) * sin(since * 24f) else 0f)) * (1f + 0.012f * sin(t * 1.6f + i))
+        scale(pop, pop, r.center) { drawModeIcon(mo, r, t) } }
+      drawBackButton(m.back, z)
+    }
+  }
+}
+
+/** Shared sky + hills + path used by the world (and, from v14, the house style other screens borrow). */
+internal fun DrawScope.worldBackdrop(t: Float, alpha: Float = 1f) {
+  val mm = min(size.width, size.height)
+  meshBg(Color(0xFFB9E2FF), Color(0xFFE9F7DC), listOf(Pal.lilac to Offset(0.9f, 0.2f), Color(0xFFFFF0C2) to Offset(0.1f, 0.05f), Pal.blush to Offset(0.3f, 0.95f)), t)
+  val sunC = Offset(size.width * 0.5f, mm * 0.02f)
+  drawCircle(Brush.radialGradient(listOf(Color(0x88FFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.3f), mm * 0.3f, sunC)
+  for (i in 0 until 3) softCloud(Offset(((t * 10f + i * size.width / 2.4f) % (size.width * 1.4f)) - size.width * 0.2f, mm * (0.05f + 0.04f * i)), mm * 0.05f, 0.7f)
+  hills(Color(0xFFCDEBC1), size.height * 0.35f, size.height * 0.05f, 0f)
+  hills(Color(0xFFB5E1A7), size.height * 0.62f, size.height * 0.05f, 1f)
+  hills(Color(0xFFA2D893), size.height * 0.86f, size.height * 0.04f, 0f)
+  if (alpha < 1f) drawRect(Color.White.copy(alpha = (1f - alpha) * 0.5f))
+}
+
+/** A soft sandy trail winding from place to place, so the world reads as one walkable map. */
+private fun DrawScope.drawTrail(rs: List<Rect>) {
+  if (rs.size < 2) return
+  val pts = rs.map { val s = min(it.width, it.height); Offset(it.center.x, it.center.y + s * 0.3f) }
+  val path = tmpPath().apply { moveTo(pts[0].x, pts[0].y)
+    for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; quadraticBezierTo((a.x + b.x) / 2, max(a.y, b.y) + min(size.width, size.height) * 0.08f, b.x, b.y) } }
+  val wid = min(size.width, size.height) * 0.035f
+  drawPath(path, Color(0xFFF3E2B8), style = Stroke(wid, cap = StrokeCap.Round))
+  drawPath(path, Color(0xFFFFF3D6), style = Stroke(wid * 0.25f, cap = StrokeCap.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(wid * 0.6f, wid * 0.9f))))
+}
+
+/** Big round "walk back out" button: a white disc with a left arrow, no words. */
+private fun DrawScope.drawBackButton(r: Rect, alpha: Float) {
+  val c = r.center; val rad = r.width * 0.36f
+  drawCircle(Pal.shadow.copy(alpha = 0.15f * alpha), rad * 1.05f, c + Offset(0f, rad * 0.12f))
+  drawCircle(Color.White.copy(alpha = 0.95f * alpha), rad, c)
+  val ink = Pal.blue.copy(alpha = alpha); val a = rad * 0.5f
+  drawLine(ink, c + Offset(a * 0.9f, 0f), c + Offset(-a * 0.8f, 0f), rad * 0.16f, StrokeCap.Round)
+  drawLine(ink, c + Offset(-a * 0.8f, 0f), c + Offset(-a * 0.15f, -a * 0.65f), rad * 0.16f, StrokeCap.Round)
+  drawLine(ink, c + Offset(-a * 0.8f, 0f), c + Offset(-a * 0.15f, a * 0.65f), rad * 0.16f, StrokeCap.Round)
+}
+
+/** One illustrated place. [alpha] fades the others while the camera zooms into one. */
+internal fun DrawScope.drawLandmark(a: Area, r: Rect, t: Float, alpha: Float) {
+  if (alpha <= 0.01f) return
+  val s = min(r.width, r.height); val c = r.center; val g = Offset(c.x, c.y + s * 0.3f)   // ground line: drawings sit centred in their place
+  // soft ground island under every place: the shared style
+  drawOval(Pal.shadow.copy(alpha = 0.10f * alpha), Offset(c.x - s * 0.46f, g.y - s * 0.02f), Size(s * 0.92f, s * 0.16f))
+  drawOval(Color(0xFF9ED68B).copy(alpha = alpha), Offset(c.x - s * 0.44f, g.y - s * 0.06f), Size(s * 0.88f, s * 0.16f))
+  when (a) {
+    Area.FARM -> { // red barn with a cow peeking out and a little fence
+      val b = Rect(c.x - s * 0.25f, g.y - s * 0.42f, c.x + s * 0.25f, g.y)
+      drawPath(tmpPath().apply { moveTo(b.left - s * 0.05f, b.top + s * 0.02f); lineTo(c.x, b.top - s * 0.2f); lineTo(b.right + s * 0.05f, b.top + s * 0.02f); close() }, Color(0xFF8A3B32).copy(alpha = alpha))
+      drawRoundRect(Color(0xFFD9483B).copy(alpha = alpha), b.topLeft, b.size, CornerRadius(s * 0.02f))
+      val d = Rect(c.x - s * 0.1f, b.top + s * 0.16f, c.x + s * 0.1f, b.bottom); drawRect(Color(0xFF4A2A22).copy(alpha = alpha), d.topLeft, d.size)
+      drawCritter(Critter.COW, d.center + Offset(0f, s * 0.04f), s * 0.085f, Offset(0f, 0.3f), if ((t % 3.5f) < 0.15f) 1f else 0f, 0f)
+      for (i in 0 until 4) drawRoundRect(Color(0xFFFFF2DE).copy(alpha = alpha), Offset(b.right + s * 0.06f + i * s * 0.035f, g.y - s * 0.12f), Size(s * 0.018f, s * 0.12f), CornerRadius(s * 0.008f))
+      drawCritter(Critter.CHICK, Offset(b.left - s * 0.09f, g.y - s * 0.05f - abs(sin(t * 3f)) * s * 0.02f), s * 0.05f, Offset.Zero, 0f, 0f)
+    }
+    Area.POND -> { // blue pond with a lily pad, a duck bobbing and ripples
+      val p = Rect(c.x - s * 0.4f, g.y - s * 0.3f, c.x + s * 0.4f, g.y + s * 0.02f)
+      drawOval(Color(0xFF4FB3E8).copy(alpha = alpha), p.topLeft, p.size)
+      drawOval(Color(0xFF8ED6F5).copy(alpha = alpha), p.topLeft + Offset(s * 0.06f, s * 0.04f), Size(p.width - s * 0.12f, p.height - s * 0.1f))
+      for (i in 0 until 2) { val k = ((t * 0.5f + i * 0.5f) % 1f); drawOval(Color.White.copy(alpha = (1 - k) * 0.6f * alpha), p.center + Offset(-s * 0.1f * (1 + k * 2), -s * 0.03f * (1 + k * 2)), Size(s * 0.2f * (1 + k * 2), s * 0.06f * (1 + k * 2)), style = Stroke(s * 0.008f)) }
+      drawCircle(Color(0xFF5DBB63).copy(alpha = alpha), s * 0.06f, Offset(p.left + s * 0.18f, p.center.y + s * 0.02f))
+      drawCritter(Critter.DUCK, Offset(c.x + s * 0.08f, p.center.y - s * 0.05f + sin(t * 2f) * s * 0.01f), s * 0.08f, Offset.Zero, 0f, 0f)
+      drawCritter(Critter.FROG, Offset(p.left + s * 0.18f, p.center.y - s * 0.03f), s * 0.05f, Offset.Zero, 0f, 0f)
+    }
+    Area.FAIR -> { // striped tent with a flag and three balloons
+      val tw = s * 0.5f; val tt = g.y - s * 0.4f
+      drawPath(tmpPath().apply { moveTo(c.x - tw / 2, g.y); lineTo(c.x - tw / 2, tt + s * 0.16f); lineTo(c.x, tt); lineTo(c.x + tw / 2, tt + s * 0.16f); lineTo(c.x + tw / 2, g.y); close() }, Color.White.copy(alpha = alpha))
+      // stripes fan from the top of the tent; the tent is convex, so each fan slice stays inside it
+      for (i in 0 until 6 step 2) drawPath(tmpPath().apply { val x0 = c.x - tw / 2 + i * tw / 6; moveTo(c.x, tt); lineTo(x0, g.y); lineTo(x0 + tw / 6, g.y); close() }, Pal.coral.copy(alpha = alpha))
+      drawLine(Pal.ink.copy(alpha = alpha), Offset(c.x, tt), Offset(c.x, tt - s * 0.1f), s * 0.01f)
+      drawPath(tmpPath().apply { moveTo(c.x, tt - s * 0.1f); lineTo(c.x + s * 0.07f + sin(t * 4f) * s * 0.01f, tt - s * 0.08f); lineTo(c.x, tt - s * 0.06f); close() }, Pal.sun.copy(alpha = alpha))
+      listOf(Pal.sky, Pal.sun, Pal.pink).forEachIndexed { i, col -> drawBalloon(Offset(c.x + s * (0.28f + i * 0.06f), tt + s * (0.02f + 0.04f * i) + sin(t * 1.8f + i) * s * 0.015f), s * 0.05f, col.copy(alpha = alpha), t, i.toFloat()) }
+    }
+    Area.STAGE -> { // little round stage with a drum and bouncing notes
+      val st = Rect(c.x - s * 0.36f, g.y - s * 0.1f, c.x + s * 0.36f, g.y)
+      drawRoundRect(Color(0xFFB07A4A).copy(alpha = alpha), st.topLeft, st.size, CornerRadius(s * 0.04f))
+      drawArc(Pal.grape.copy(alpha = alpha), 180f, 180f, true, Offset(st.left, st.top - s * 0.36f), Size(st.width, s * 0.6f))
+      drawArc(Color(0xFF7B49C9).copy(alpha = alpha), 180f, 180f, true, Offset(st.left + s * 0.08f, st.top - s * 0.28f), Size(st.width - s * 0.16f, s * 0.48f))
+      drawRoundRect(Pal.coral.copy(alpha = alpha), Offset(c.x - s * 0.1f, st.top - s * 0.12f), Size(s * 0.2f, s * 0.12f), CornerRadius(s * 0.03f))
+      drawOval(Color(0xFFFFF0D0).copy(alpha = alpha), Offset(c.x - s * 0.1f, st.top - s * 0.15f), Size(s * 0.2f, s * 0.06f))
+      for (i in 0 until 3) { val k = ((t * 0.6f + i / 3f) % 1f); drawNote(Offset(c.x + (i - 1) * s * 0.18f, st.top - s * 0.2f - k * s * 0.18f), s * 0.05f, RAINBOW[i * 2].copy(alpha = (1 - k) * alpha)) }
+    }
+    Area.ART -> { // easel with a rainbow and a rocket ready for fireworks
+      val e = Rect(c.x - s * 0.22f, g.y - s * 0.44f, c.x + s * 0.12f, g.y - s * 0.12f)
+      drawLine(Color(0xFF9A6A3A).copy(alpha = alpha), Offset(e.left + s * 0.03f, g.y), Offset(e.center.x, e.top - s * 0.02f), s * 0.018f)
+      drawLine(Color(0xFF9A6A3A).copy(alpha = alpha), Offset(e.right - s * 0.03f, g.y), Offset(e.center.x, e.top - s * 0.02f), s * 0.018f)
+      drawRoundRect(Color.White.copy(alpha = alpha), e.topLeft, e.size, CornerRadius(s * 0.02f))
+      for (i in 0 until 5) drawArc(RAINBOW[i].copy(alpha = alpha), 180f, 180f, false, Offset(e.left + s * (0.05f + i * 0.02f), e.top + s * (0.08f + i * 0.02f)), Size(e.width - s * (0.1f + i * 0.04f), e.height * 1.1f - s * i * 0.04f), style = Stroke(s * 0.018f))
+      val rk = Offset(c.x + s * 0.27f, g.y - s * 0.16f - abs(sin(t * 1.2f)) * s * 0.03f)
+      drawRoundRect(Pal.blue.copy(alpha = alpha), rk - Offset(s * 0.035f, s * 0.12f), Size(s * 0.07f, s * 0.2f), CornerRadius(s * 0.035f))
+      drawCircle(Pal.sun.copy(alpha = alpha), s * 0.02f, rk - Offset(0f, s * 0.05f))
+      drawStar(rk - Offset(0f, s * 0.2f), s * 0.03f, Pal.sun.copy(alpha = alpha * (0.6f + 0.4f * sin(t * 4f))))
+    }
+    Area.HOME -> { // cozy house with a heart window and a moon over the roof
+      val b = Rect(c.x - s * 0.22f, g.y - s * 0.32f, c.x + s * 0.22f, g.y)
+      drawPath(tmpPath().apply { moveTo(b.left - s * 0.05f, b.top + s * 0.01f); lineTo(c.x, b.top - s * 0.18f); lineTo(b.right + s * 0.05f, b.top + s * 0.01f); close() }, Color(0xFF6F6AC9).copy(alpha = alpha))
+      drawRoundRect(Color(0xFFFFE3B8).copy(alpha = alpha), b.topLeft, b.size, CornerRadius(s * 0.02f))
+      drawRoundRect(Color(0xFFB0744A).copy(alpha = alpha), Offset(c.x - s * 0.06f, b.bottom - s * 0.16f), Size(s * 0.12f, s * 0.16f), CornerRadius(s * 0.05f, s * 0.05f))
+      drawHeart(Offset(b.left + s * 0.1f, b.top + s * 0.12f), s * 0.05f * (1 + 0.06f * sin(t * 3f)), Pal.pink.copy(alpha = alpha))
+      drawCircle(Color(0xFFFFF1B8).copy(alpha = alpha), s * 0.05f, Offset(b.right + s * 0.06f, b.top - s * 0.14f))
+      drawCircle(Color(0xFFB9E2FF).copy(alpha = alpha), s * 0.042f, Offset(b.right + s * 0.085f, b.top - s * 0.155f))
+      drawCritter(Critter.CAT, Offset(b.right + s * 0.1f, g.y - s * 0.05f), s * 0.055f, Offset.Zero, 1f, 0f)
+    }
+  }
+}

@@ -63,6 +63,8 @@ object Prefs {
   /** Music volume 0..5. Until a parent sets it, it follows the old single volume so loudness doesn't change on update. */
   var musicVolume: Int get() = sp?.getInt("mvol", volume) ?: volume; set(v) { sp?.edit()?.putInt("mvol", v)?.apply() }
   var bedtimeMinutes: Int get() = sp?.getInt("bedmin", 15) ?: 15; set(v) { sp?.edit()?.putInt("bedmin", v)?.apply() }
+  /** Home screen (v14): the play world (default) or the classic tile menu, chosen in Parent settings. */
+  var homeMap: Boolean get() = sp?.getBoolean("homemap", true) ?: true; set(v) { sp?.edit()?.putBoolean("homemap", v)?.apply() }
   /** Whether Parent settings has asked for the microphone before (v13.9 family voices); tells "denied for good" from "never asked". */
   var micAsked: Boolean get() = sp?.getBoolean("micasked", false) ?: false; set(v) { sp?.edit()?.putBoolean("micasked", v)?.apply() }
   var kidLock: Boolean get() = sp?.getBoolean("klock", true) ?: true; set(v) { sp?.edit()?.putBoolean("klock", v)?.apply() }

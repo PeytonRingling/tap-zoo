@@ -82,6 +82,9 @@ class MainActivity : ComponentActivity() {
 fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var screen by remember { mutableStateOf(start?.let { runCatching { Mode.valueOf(it) }.getOrNull() }) }
   var settings by remember { mutableStateOf(start == "SETTINGS") }
+  // v14: home is the play world unless a parent picked the tile menu; "MENU"/"WORLD" force one (screenshots, tests).
+  var homeMap by remember { mutableStateOf(when (start) { "MENU" -> false; "WORLD" -> true; else -> Prefs.homeMap }) }
+  var area by remember { mutableStateOf<Area?>(null) }
   var enabled by remember { mutableStateOf(Prefs.enabled) }
   val menuOrder = remember { MenuOrder() }
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
@@ -98,7 +101,8 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         (fadeOut(tween(200)) + scaleOut(tween(220), targetScale = 1.06f))
     }, label = "screens") { scr ->
       when (scr) {
-        null -> MenuScreen(menuOrder.order.filter { it in enabled }) { Prefs.recordPlay(it); screen = it; onLock(true) }
+        null -> if (homeMap) WorldScreen(enabled, area, onFocus = { area = it }) { Prefs.recordPlay(it); screen = it; onLock(true) }
+                else MenuScreen(menuOrder.order.filter { it in enabled }) { Prefs.recordPlay(it); screen = it; onLock(true) }
         Mode.BALLOONS -> BalloonsScreen()
         Mode.AQUARIUM -> AquariumScreen()
         Mode.DRUMS -> DrumsScreen()
@@ -128,6 +132,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
       val n = if (mo in enabled) enabled - mo else enabled + mo
       if (n.isNotEmpty()) { enabled = n; Prefs.enabled = n }
     }, onClose = { menuOrder.refresh(); settings = false; onLock(true) }, onExit = onExit, onKidLock = { on -> Prefs.kidLock = on; onLock(on) }, onMusicSlots = { musicSlots = it }, onMusicVolume = { musicVol = it },
-      onBedtime = { settings = false; screen = Mode.BEDTIME; onLock(true) })
+      onBedtime = { settings = false; screen = Mode.BEDTIME; onLock(true) },
+      homeMap = homeMap, onHome = { homeMap = it; Prefs.homeMap = it; area = null })
   }
 }

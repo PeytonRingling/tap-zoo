@@ -230,7 +230,8 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
 
 @Composable
 fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> Unit, onExit: () -> Unit, onKidLock: (Boolean) -> Unit = {},
-                  onMusicSlots: (Set<MusicSlot>) -> Unit = {}, onMusicVolume: (Int) -> Unit = {}, onBedtime: () -> Unit = {}) {
+                  onMusicSlots: (Set<MusicSlot>) -> Unit = {}, onMusicVolume: (Int) -> Unit = {}, onBedtime: () -> Unit = {},
+                  homeMap: Boolean = Prefs.homeMap, onHome: (Boolean) -> Unit = {}) {
   var slots by remember { mutableStateOf(Prefs.musicSlots) }
   var mvol by remember { mutableIntStateOf(Prefs.musicVolume) }
   var bed by remember { mutableIntStateOf(Prefs.bedtimeMinutes) }
@@ -250,6 +251,16 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       verticalArrangement = Arrangement.spacedBy(14.dp)) {
       BasicText("Parent settings", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222233)))
       UpdatesRow(label)
+      // v14: the play world is the home screen; the classic tile menu stays one tap away for parents.
+      @OptIn(ExperimentalLayoutApi::class)
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BasicText("Home screen", style = label, modifier = Modifier.align(Alignment.CenterVertically))
+        for ((map, text) in listOf(true to "World map", false to "Tile menu")) { val on = homeMap == map
+          Box(Modifier.testTag(if (map) "home_map" else "home_tiles").background(if (on) Color(0xFF6BCB77) else Color(0xFFE4E2F2), RoundedCornerShape(14.dp))
+            .clickable { onHome(map) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            BasicText((if (on) "✓ " else "") + text, style = label.copy(color = if (on) Color.White else Color(0xFF333344))) }
+        }
+      }
       BasicText("Sound effects volume", style = label)
       VolumeBars(vol, label) { i -> vol = i; Prefs.volume = i; Audio.volume = Prefs.volumeGain(i); Audio.play(Sfx.chime) }
       BasicText("Music volume", style = label)
