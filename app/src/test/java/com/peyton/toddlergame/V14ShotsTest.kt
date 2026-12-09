@@ -63,4 +63,38 @@ class V14ShotsTest {
     rule.mainClock.advanceTimeBy(1000)
     rule.onRoot().captureRoboImage("$dir/A3a_parent_settings_home_screen_choice_unfolded.png")
   }
+
+  // ---- B: stars and sticker book
+  private fun bookShot(name: String, stars: Int, seen: Int, page: Int = -1, tap: Int = -1) {
+    Assume.assumeTrue(dir != null)
+    rule.mainClock.autoAdvance = false
+    val m = BookModel(stars, seen)
+    rule.setContent { Box(Modifier.fillMaxSize()) { BookScreenFor(m, FakeSink()) } }
+    rule.mainClock.advanceTimeBy(600)
+    if (page >= 0) rule.runOnIdle { while (m.page < page) m.tap(m.next.center); while (m.page > page) m.tap(m.prev.center) }
+    rule.mainClock.advanceTimeBy(600)
+    if (tap >= 0) { rule.runOnIdle { m.tap(m.onPage()[tap].second.center) }; rule.mainClock.advanceTimeBy(250) }
+    rule.onRoot().captureRoboImage("$dir/$name.png")
+  }
+  @Test fun bookUnfolded() = bookShot("B1a_sticker_book_4_stars_new_ones_glow_unfolded", 4, 0, tap = 0)
+  @Config(qualifiers = FOLDED) @Test fun bookFolded() = bookShot("B1b_sticker_book_4_stars_new_ones_glow_folded", 4, 0)
+  @Test fun bookLaterUnfolded() = bookShot("B1c_sticker_book_page2_after_more_play_unfolded", 22, 7, page = 1, tap = 2)
+  @Config(qualifiers = FOLDED) @Test fun bookFullFolded() = bookShot("B1d_sticker_book_full_last_page_folded", 200, 24, page = 3)
+  @Config(qualifiers = "w851dp-h393dp-land-xxhdpi") @Test fun bookPhoneLand() = bookShot("B1e_sticker_book_phone_landscape", 9, 9)
+
+  private fun toastShot(name: String, ms: Long) {
+    Assume.assumeTrue(dir != null)
+    rule.mainClock.autoAdvance = false
+    var earned by mutableStateOf(0)
+    rule.setContent { Box(Modifier.fillMaxSize()) { DrumsScreen(); StarToast(earned, 6) } }
+    rule.mainClock.advanceTimeBy(500)
+    rule.runOnIdle { earned = 1 }
+    rule.mainClock.advanceTimeBy(ms)
+    rule.onRoot().captureRoboImage("$dir/$name.png")
+  }
+  @Test fun toastPopUnfolded() = toastShot("B2a_star_earned_pops_up_unfolded", 400)
+  @Test fun toastFlyUnfolded() = toastShot("B2b_star_flies_into_jar_unfolded", 1150)
+  @Config(qualifiers = FOLDED) @Test fun toastFlyFolded() = toastShot("B2c_star_flies_into_jar_folded", 1150)
+  @Config(qualifiers = FOLDED) @Test fun tileMenuBookButtonFolded() = appShot("B3a_tile_menu_with_book_button_folded", "MENU")
+  @Test fun tileMenuBookButtonUnfolded() = appShot("B3b_tile_menu_with_book_button_unfolded", "MENU")
 }

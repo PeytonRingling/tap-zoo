@@ -35,7 +35,9 @@ val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9,
  *  parent can still start it from Parent settings. */
 enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
-  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME;
+  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME,
+  /** v14 sticker book: not a tile; opened from the world's book or the tile menu's book button. */
+  BOOK(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
 }
 
@@ -63,6 +65,10 @@ object Prefs {
   /** Music volume 0..5. Until a parent sets it, it follows the old single volume so loudness doesn't change on update. */
   var musicVolume: Int get() = sp?.getInt("mvol", volume) ?: volume; set(v) { sp?.edit()?.putInt("mvol", v)?.apply() }
   var bedtimeMinutes: Int get() = sp?.getInt("bedmin", 15) ?: 15; set(v) { sp?.edit()?.putInt("bedmin", v)?.apply() }
+  /** v14 stars and stickers, kept on the device. Bad saved values can only mean less, never a crash (StarsTest). */
+  fun starBank() = StarBank(sp?.getInt("stars", 0) ?: 0, sp?.getFloat("starsecs", 0f) ?: 0f, sp?.getLong("starday", 0L) ?: 0L, sp?.getInt("startoday", 0) ?: 0)
+  fun saveStars(b: StarBank) { sp?.edit()?.putInt("stars", b.stars)?.putFloat("starsecs", b.secs)?.putLong("starday", b.day)?.putInt("startoday", b.today)?.apply() }
+  var stickersSeen: Int get() = sp?.getInt("stkseen", 0) ?: 0; set(v) { sp?.edit()?.putInt("stkseen", v)?.apply() }
   /** Home screen (v14): the play world (default) or the classic tile menu, chosen in Parent settings. */
   var homeMap: Boolean get() = sp?.getBoolean("homemap", true) ?: true; set(v) { sp?.edit()?.putBoolean("homemap", v)?.apply() }
   /** Whether Parent settings has asked for the microphone before (v13.9 family voices); tells "denied for good" from "never asked". */
