@@ -31,7 +31,7 @@ echo "signer: $certs"
 [[ "$certs" == "$CERT" ]] || { echo "FAIL: not signed with the release key (see RELEASING.md)" >&2; exit 1; }
 sounds=$(unzip -l "$OUT" | grep -c 'res/raw/animal_' || true)
 echo "animal sounds: $sounds"
-want=23   # all private: 8 ElevenLabs + 15 recordings with ElevenLabs names
+want=23   # all private: 6 ElevenLabs (v13.9: lion and frog became recordings) + 17 recordings with ElevenLabs names
 [[ "$(ls sounds/res/raw/animal_*.ogg 2>/dev/null | wc -l)" == "$want" && "$sounds" == "$want" ]] || { echo "FAIL: expected $want res/raw/animal_* sounds from the private submodule (is it checked out?)" >&2; exit 1; }
 where=$(unzip -l "$OUT" | grep -c 'res/raw/where_' || true)
 echo "where's-the-cow prompts: $where"

@@ -18,11 +18,11 @@ object AnimalSounds {
   private var lastPlay = 0L; private var lastStream = 0
   /** Resource name of each critter's clip. The pig's is `animal_piggy` (real grunt + "Piggy!"), not the private `animal_pig`. */
   internal val clipName: Map<Critter, String> = Critter.entries.associateWith { if (it == Critter.PIG) "animal_piggy" else "animal_${it.name.lowercase()}" }
-  /** The clips built from real free recordings by tools/prepare_animals.py (the other 7 are fully ElevenLabs). */
-  internal val RECORDED = setOf(Critter.PIG, Critter.HORSE, Critter.SHEEP, Critter.ROOSTER, Critter.OWL, Critter.DONKEY, Critter.ELEPHANT, Critter.GOAT, Critter.HEN, Critter.TURKEY, Critter.MONKEY)
+  /** The clips built from real free recordings by tools/prepare_animals.py (the other 5 are fully ElevenLabs; lion and frog since v13.9). */
+  internal val RECORDED = setOf(Critter.LION, Critter.FROG, Critter.PIG, Critter.HORSE, Critter.SHEEP, Critter.ROOSTER, Critter.OWL, Critter.DONKEY, Critter.ELEPHANT, Critter.GOAT, Critter.HEN, Critter.TURKEY, Critter.MONKEY)
   /** Length of each clip in seconds (animal + name); an animal "talks" (mouth moves) that long. Checked against the files by AnimalNamesTest. */
-  internal val CLIP_SECS = mapOf(Critter.DOG to 1.38f, Critter.CAT to 1.31f, Critter.COW to 1.33f, Critter.FROG to 1.26f, Critter.LION to 1.40f, Critter.CHICK to 1.17f,
-    Critter.DUCK to 1.24f, Critter.PIG to 1.16f, Critter.HORSE to 2.67f, Critter.SHEEP to 1.61f, Critter.ROOSTER to 2.91f, Critter.OWL to 1.52f, Critter.DONKEY to 3.03f,
+  internal val CLIP_SECS = mapOf(Critter.DOG to 1.38f, Critter.CAT to 1.31f, Critter.COW to 1.33f, Critter.FROG to 1.66f, Critter.LION to 1.74f, Critter.CHICK to 1.17f,
+    Critter.DUCK to 1.24f, Critter.PIG to 1.16f, Critter.HORSE to 2.67f, Critter.SHEEP to 1.61f, Critter.ROOSTER to 2.91f, Critter.OWL to 1.52f, Critter.DONKEY to 3.00f,
     Critter.ELEPHANT to 2.40f, Critter.GOAT to 1.85f, Critter.HEN to 1.84f, Critter.TURKEY to 1.72f, Critter.MONKEY to 2.84f)
   fun talkSecs(k: Critter, variant: Int = 0): Float = (if (variant % 2 == 1) VARIANT_SECS[k] else null) ?: CLIP_SECS[k] ?: 1.3f
   /** A second real call from the same recording (+ the same name), played on a quick second tap. Only where the recording had a clear one. */

@@ -4,15 +4,18 @@ These files are NOT in this repo. They live in the private repo PeytonRingling/t
 submodule (`sounds/res/raw/`). Builds without it use the synthesized animal voices instead (Sound.kt).
 Generated with ElevenLabs (elevenlabs.io) on the owner's account. No API key is stored in this repo. Credit: sounds made with elevenlabs.io.
 - Animal noise: ElevenLabs Sound Effects API (/v1/sound-generation). 3 variants per animal; the best was picked by trimmed duration and loudness.
+  Since v13.9 this is dog, cat, cow, chick and duck (and the unused animal_pig); lion and frog are real recordings now (below).
+- v13.9 "Where's the cow?" prompts (`where_<animal>.ogg`, 18) and the cheer (`where_yay.ogg`, "Yay, you found it!"): ElevenLabs Text to Speech,
+  voice "Jessica", eleven_multilingual_v2 (stability 0.35, similarity 0.75, style 0.6), trimmed at -40 dB and loudness-normalized like the names.
 - Spoken name ("Cow!", "Doggy!"...): ElevenLabs Text to Speech, premade voice "Jessica", model eleven_multilingual_v2.
 The noise and name were joined, trimmed to under 1.6 s, peak-normalized to -1 dBFS, and saved as Ogg Vorbis.
 License note: ElevenLabs output from a free plan is non-commercial only and must be credited to "elevenlabs.io" when shared; paid plans allow
 commercial use. ElevenLabs' Sound Effects terms also say generated sound effects may be distributed as part of an app/production, not
 as standalone audio files or a sound library. That's why they're kept in a private repo and only ship inside the APK; do not reuse them separately.
-## Animal clips from real recordings (sounds/res/raw/animal_{horse,sheep,rooster,owl,donkey,piggy,elephant,goat,hen,turkey,monkey}.ogg)
+## Animal clips from real recordings (sounds/res/raw/animal_{horse,sheep,rooster,owl,donkey,piggy,elephant,goat,hen,turkey,monkey,lion,frog}.ogg)
 Real recordings under free licences (public domain, CC0, CC BY) plus an ElevenLabs spoken name. Since v13.8 the finished clips contain
 ElevenLabs output, so they live in the private `sounds/` submodule like the 7 above, not in this public repo. tools/prepare_animals.py downloads each
-source from Wikimedia Commons and makes the clip: the animal sound (one or more cuts, mono 44.1 kHz, 80 Hz high-pass, short fades, loudness-matched
+source from Wikimedia Commons or freesound.org (CC0 public previews) and makes the clip: the animal sound (one or more cuts, mono 44.1 kHz, 80 Hz high-pass, short fades, loudness-matched
 to the private clips at about -19 dBFS RMS, peak at most -1 dBFS) + 0.15 s of silence + the spoken name (below), saved as Ogg Vorbis q4.
 All 18 animals say their name after the sound, all in the same ElevenLabs "Jessica" voice.
 - animal_horse.ogg (whinny, 2.05 s from 0.66 s; "Horsey!"): S2 Sound from Lemasson A, Remeuf K, Trabalon M, Cuir F, Hausberger M (2015),
@@ -25,9 +28,15 @@ All 18 animals say their name after the sound, all in the same ElevenLabs "Jessi
   https://commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg
 - animal_owl.ogg (two hoots, 0.95 s from 1.80 s; "Owl!"): "Barred Owl, Yellowstone National Park", US National Park Service (a work of the
   US federal government), **public domain**. https://commons.wikimedia.org/wiki/File:Barred_Owl,_Yellowstone_National_Park.oga
-- animal_donkey.ogg (hee-haw; "Donkey!"): "BremerLoch-Esel.ogg" by Jürgen Howaldt (own recording, released by the author), **public domain**. Cuts: the long "hee" 0.10-0.95 s crossfaded (50 ms) into 1.35-1.88 s, then two honks
-  3.02-4.02 s. https://commons.wikimedia.org/wiki/File:BremerLoch-Esel.ogg
-  (v13.3 used felix.blume's CC0 clip 157763 from freesound.org; Peyton said it didn't sound like a donkey, so it was replaced.)
+- animal_donkey.ogg (v13.9: hee-haw, two cycles, 2.40 s from 8.00 s; "Donkey!"): "Donkey Braying in mountain (Blumlein)" by Sacha.Julien,
+  **CC0 1.0**, credited anyway; from the freesound.org public HQ preview. https://freesound.org/people/Sacha.Julien/sounds/759893/
+  (v13.3 used felix.blume's CC0 clip 157763 and v13.4-v13.8 "BremerLoch-Esel.ogg" by Jürgen Howaldt (public domain); the Bremer cut rated as
+  music rather than a donkey, so v13.9 picked this one from three CC0 candidates by a listening model and spectrograms.)
+- animal_lion.ogg (v13.9: roar, 1.10 s from 11.40 s; "Lion!"): "LION ROAR" by Podcapocalipsis, **CC0 1.0**, credited anyway; from the
+  freesound.org public HQ preview. https://freesound.org/people/Podcapocalipsis/sounds/559600/ (replaces the ElevenLabs lion noise, which rated as a cat)
+- animal_frog.ogg (v13.9: ribbits, 1.05 s from 22.25 s; "Froggy!"): "Pacific Tree Frogs in Secluded Pond, Petrolia, CA" by CVLTIV8R, **CC0 1.0**,
+  credited anyway; from the freesound.org public HQ preview. https://freesound.org/people/CVLTIV8R/sounds/852657/ (replaces the ElevenLabs frog noise, which rated as a pig)
+  Lion and frog keep their original ElevenLabs names ("Lion!", "Froggy!"), now in sounds/names/lion.wav and froggy.wav.
 - animal_piggy.ogg (grunt, 0.60 s from 0.04 s; "Piggy!"): "Pig grunt" by erdie (originally from freesound.org), **CC BY 3.0**
   (https://creativecommons.org/licenses/by/3.0/). Edited: trimmed, filtered, loudness-matched. https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg
   The synthesized cartoon oink (Sound.kt) is only the fallback before this clip loads. The generated ElevenLabs `animal_pig.ogg` is not used.
@@ -49,7 +58,7 @@ Second calls (v13.5; a quick second tap on the tile plays these): same edit chai
 - animal_elephant_2.ogg (another trumpet, 1.80 s from 8.18 s; "Elephant!"): "Elephant sound effect.wav" by Zagzav12, **CC0 1.0**.
 - animal_monkey_2.ogg (v13.6: a run of pant-hoots, 1.80 s from 0 s; "Monkey!"): "monkey2.wav" by Radio_fragola_gorizia (chimpanzees, Zoom H4n), **CC0 1.0**,
   credited anyway; from the freesound.org public HQ preview. https://freesound.org/people/Radio_fragola_gorizia/sounds/400087/
-No second call for the other animals: their recordings had no second clean call (or, for dog, cat, cow, frog, lion, chick and duck, they stay as they are).
+No second call for the other animals: their recordings had no second clean call (or, for dog, cat, cow, chick and duck, they stay as they are).
 Not used: wolf ("Wolf howls", public domain: a noisy pack recording) and bear ("Bear growl", CC BY 3.0: a cub), as neither was convincing enough.
 
 ### Spoken names (v13.8; private: sounds/names/*.wav)
@@ -58,6 +67,8 @@ Text to Speech, premade voice "Jessica", model eleven_multilingual_v2 (stability
 original callouts "Kitty!", "Chick!", "Cow!", "Doggy!", "Ducky!", "Froggy!", "Lion!". Three takes per word; the one closest to the originals
 in length, pitch, loudness and brightness was kept. Each is trimmed of silence (-40 dB), loudness-normalized (-16 LUFS, -1.5 dBTP), mono 44.1 kHz,
 capped at 0.65 s. (v13.4-v13.7 used Piper text-to-speech names; they didn't match the originals and were removed.)
+v13.9: "Horsey!" is the same take with its bright "s" softened by a de-esser (energy above 4.5 kHz cut by up to 9 dB where it dominated;
+pitch, length and loudness unchanged), so the voice stays the same.
 
 ## Music
 ### music_balloons.ogg (Balloons, Splash pond) and music_bubbles.ogg (Bubbles, Wash, Ball pit): Kevin MacLeod, CC BY 4.0
