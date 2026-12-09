@@ -30,7 +30,8 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
 * Downloaded audio in `app/src/main/res/raw` (Kevin MacLeod music, CC BY 4.0; CC0 balloon pop) is rebuilt by tools/prepare_audio.py and
   must stay credited in SOUND_CREDITS.md **and** in the app (`CREDITS` in Menu.kt, Parent settings â€º Credits). Recorded one-shots
   (`Samples`) are 16-bit WAV loaded by name with a synthesized fallback.
-* Balloons is tuned for an 18-month-old: plain round balloons only, 5-7 on screen (hard cap 10), an animal balloon about 1 in 15,
+* Balloons is tuned for an 18-month-old: plain round balloons only, 5-7 on screen (hard cap 10), a surprise animal balloon about 1 in 15 (v13.9, BalloonsSurpriseTest: it looks like the
+  others; popping it reveals one of the 18 animals from a shuffled bag, which plays its Animals clip, springs out for `REVEAL_SECS`, then parachutes),
   a soft combo note, an idle wiggle at 5 s that never pops anything, quiet after 90 s. `BalloonModel`
   constants are pinned in BalloonsTest; v13.6 (BalloonsPolishTest): a tap within `TAP_REACH` radii or on the string under the knot pops
   (drags don't pop by the string), the pop pitch step never repeats twice in a row, and a pop's puff nudges close neighbours sideways/up

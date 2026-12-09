@@ -48,7 +48,7 @@ fun DrawScope.drawBalloon(c: Offset, r: Float, color: Color, t: Float, phase: Fl
   }
 }
 
-/** BIG: a rare big balloon with a star that splits into 3 when popped. */
+/** ANIMAL: looks like any other balloon; popping it reveals an animal (v13.9). BIG: a rare big balloon with a star that splits into 3 when popped. */
 internal enum class BKind { ROUND, ANIMAL, BIG }
 
 internal class Balloon(var x: Float, var y: Float, val r: Float, val color: Color, val phase: Float, var vx: Float, var vy: Float,
@@ -61,7 +61,10 @@ internal class Balloon(var x: Float, var y: Float, val r: Float, val color: Colo
   val live get() = !leaving && popAt < 0f
 }
 internal class SoapBubble(var x: Float, var y: Float, val r: Float, val phase: Float, var vy: Float) { var born = 0f }
-/** An animal that was inside a see-through balloon, floating down on a little parachute. */
+/** An animal that just popped out of a surprise balloon: it springs out big and says its sound and name for [BalloonModel.REVEAL_SECS],
+ *  then floats down on a [Parachute]. */
+internal class Reveal(val x: Float, val y: Float, val critter: Critter, val t0: Float, val r: Float)
+/** An animal that popped out of a balloon, floating down on a little parachute. */
 internal class Parachute(var x: Float, var y: Float, val critter: Critter, val t0: Float, val r: Float, val color: Color)
 internal class PhotoFloat(var x: Float, var y: Float, val img: androidx.compose.ui.graphics.ImageBitmap, val t0: Float, val s: Float)
 internal class Flash(val x: Float, val y: Float, val r: Float, val t0: Float, val color: Color)
@@ -71,15 +74,20 @@ private val BY_SIZE = Comparator<Balloon> { a, b -> a.r.compareTo(b.r) }
 /** Balloons, sized for an 18-month-old: a calm sky with 5-7 big, slow, plain round balloons (a gentle stream rises from the
  *  bottom), or with the parent option off, classic "only what you make, they stay until popped". Touching empty sky blows one
  *  up under the finger. Every pop squashes then bursts with a cartoon POP and confetti; quick pops add a soft note that climbs
- *  the scale. About one balloon in [ANIMAL_ODDS] has an animal inside that parachutes down. Nothing to win or lose. */
+ *  the scale. About one balloon in [ANIMAL_ODDS] is a surprise: it looks like the rest, and popping it reveals one of the 18 animals,
+ *  which says its sound and name (its Animals clip), then parachutes down. Nothing to win or lose. */
 internal class BalloonModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default,
                             private val popSound: (Float) -> FloatArray = Samples::balloonPop,
-                            val stream: Boolean = Prefs.balloonStream, val theme: Int = 0) {
+                            val stream: Boolean = Prefs.balloonStream, val theme: Int = 0,
+                            /** Shuffles the surprise animals; apart from [rnd] so it can't change what spawns. */
+                            private val surpriseRnd: Random = Random.Default) {
   companion object {
     const val SQUASH = 0.06f; const val COMBO_GAP = 1.2f; const val COMBO_GAIN = 0.15f
     const val MIN_LIVE = 5; const val MAX_LIVE = 7; const val HARD_CAP = 10
     const val R_MIN = 0.125f; const val R_SPAN = 0.06f
     const val ANIMAL_ODDS = 15; const val MAX_PARACHUTES = 3
+    /** How long a revealed animal stays big where its balloon was before it floats down; its size in balloon radii. */
+    const val REVEAL_SECS = 1.4f; const val REVEAL_R = 0.85f
     const val IDLE_HINT = 5f; const val IDLE_GIVE_UP = 90f
     /** A gentle reward (sparkle shower, chime, every balloon does a little wiggle) after this many pops. Never a score, never shown as a number. */
     const val REWARD_EVERY = 10
@@ -97,7 +105,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
   }
   private val colors = THEMES[theme.mod(THEMES.size)]
   private var risers = 0
-  val balloons = ArrayList<Balloon>(); internal val drawOrder = ArrayList<Balloon>(); val bubbles = ArrayList<SoapBubble>(); val parachutes = ArrayList<Parachute>()
+  val balloons = ArrayList<Balloon>(); internal val drawOrder = ArrayList<Balloon>(); val bubbles = ArrayList<SoapBubble>(); val parachutes = ArrayList<Parachute>(); val reveals = ArrayList<Reveal>()
   val photos = ArrayList<PhotoFloat>(); val flashes = ArrayList<Flash>()
   val parts = Particles(600).apply { gravity = 700f }
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var pops = 0; var lastSpawn = 0f; var emptySince = 0f; var started = false
@@ -116,6 +124,12 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
   var rewards = 0; private set
   var cheerAt = -10f; private set
   private var colorIdx = rnd.nextInt(9) % colors.size
+  /** Surprise animals come out of a shuffled bag of all 18, so every animal turns up before any repeats (and never twice in a row). */
+  private val bag = ArrayList<Critter>(); private var lastRevealed: Critter? = null
+  internal fun nextSurprise(): Critter {
+    if (bag.isEmpty()) { bag += Critter.entries.shuffled(surpriseRnd); if (bag.size > 1 && bag.last() == lastRevealed) bag.add(0, bag.removeAt(bag.size - 1)) }
+    return bag.removeAt(bag.size - 1).also { lastRevealed = it }
+  }
   /** Room for big balloons: Fold inner (squarish) 6, folded (tall) 9, never under [MIN_LIVE] or over [HARD_CAP]. */
   val cap get() = (w * h / (min(w, h) * min(w, h) * 0.2f)).toInt().coerceIn(MIN_LIVE, HARD_CAP)
   /** Most the stream keeps on screen. */
@@ -130,11 +144,12 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     val m = min(w, h)
     val r = m * (R_MIN + rnd.nextFloat() * R_SPAN).let { if (kind == BKind.BIG) BIG_R else it }
     colorIdx = (colorIdx + 1 + rnd.nextInt(3)) % colors.size   // never the same color twice in a row
-    val color = if (kind == BKind.ANIMAL) Color(0xFFBFE6FF) else colors[colorIdx]
+    val color = colors[colorIdx]   // a surprise balloon looks like the rest
+    val anyCritter = Critter.entries.random(rnd)
     val cx = x.coerceIn(r, max(r, w - r)); val cy = y.coerceIn(r * 1.2f, max(r * 1.2f, h - r * 1.3f))
     val b = Balloon(cx, if (rising) h + r * 1.5f else cy, r, color, rnd.nextFloat() * 6f,
       (rnd.nextFloat() - 0.5f) * m * 0.035f, if (rising) -h * 0.23f else -m * (0.007f + rnd.nextFloat() * 0.013f),
-      kind, Critter.entries.random(rnd)).also { it.born = t }
+      kind, if (kind == BKind.ANIMAL) nextSurprise() else anyCritter).also { it.born = t }
     balloons += b
     trim(if (stream) targetMax + 1 else cap)
     lastSpawn = t
@@ -197,6 +212,8 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     for (u in bubbles) { u.y += u.vy * dt; u.x += sin(t * 2f + u.phase) * u.r * 1.2f * dt }; bubbles.removeAll { it.y < -it.r * 2f }
     for (p in parachutes) { p.y += h * 0.075f * dt; p.x += sin((t - p.t0) * 1.6f) * p.r * 0.5f * dt }
     parachutes.removeAll { it.y > h + it.r * 3f || t - it.t0 > 20f }
+    if (reveals.any { t - it.t0 >= REVEAL_SECS }) reveals.filter { t - it.t0 >= REVEAL_SECS }.forEach { rv -> reveals.remove(rv)
+      parachutes += Parachute(rv.x, rv.y, rv.critter, t, rv.r * 0.6f, Pal.vivid[(colorIdx + 4) % Pal.vivid.size]); if (parachutes.size > MAX_PARACHUTES) parachutes.removeAt(0) }
     for (p in photos) { p.y -= h * 0.06f * dt; p.x += sin((t - p.t0) * 1.5f) * p.s * 0.15f * dt }; photos.removeAll { it.y < -it.s * 2f }
     flashes.removeAll { t - it.t0 > 0.35f }
     idle()
@@ -250,14 +267,15 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
     val k = if (parts.list.size > 400) 0.5f else 1f   // storm of pops: lighter bursts, keeps the Fold smooth
     fun n(x: Int) = max(1, (x * k).toInt())
     flashes += Flash(b.x, b.y, b.r, t, b.color)
-    val scrap = if (b.kind == BKind.ANIMAL) listOf(Color.White, Color(0xFFBFE6FF)) else listOf(b.color, b.color.darken(0.1f))
+    val scrap = listOf(b.color, b.color.darken(0.1f))
     parts.burst(b.x, b.y, n(14), scrap, kind = 5, speed = b.r * 9f, size = b.r * 0.16f, up = 50f, decay = 1.6f)
     parts.burst(b.x, b.y, n(10), listOf(b.color.lighten(0.35f), b.color, Color.White), kind = 0, speed = b.r * 7f, size = b.r * 0.07f, up = 0f, decay = 1.9f)   // quick round droplets in its own color
     parts.burst(b.x, b.y, n(30), Pal.vivid, kind = 4, speed = b.r * 11f, size = min(b.r, m * 0.13f) * 0.1f, up = b.r * 3f, decay = 0.55f)
     parts.burst(b.x, b.y, n(8), listOf(Color.White, Pal.sun), kind = 1, speed = b.r * 6f, size = min(b.r, m * 0.13f) * 0.13f, up = 100f, decay = 1.2f)
     bump(b)
     if (b.kind == BKind.BIG) split(b)
-    if (b.kind == BKind.ANIMAL) { parachutes += Parachute(b.x, b.y, b.critter, t, b.r * 0.5f, Pal.vivid[(colorIdx + 4) % Pal.vivid.size]); if (parachutes.size > MAX_PARACHUTES) parachutes.removeAt(0) }
+    if (b.kind == BKind.ANIMAL) { reveals += Reveal(b.x, b.y, b.critter, t, b.r * REVEAL_R)
+      parts.burst(b.x, b.y, n(10), listOf(Pal.sun, Color.White), kind = 1, speed = b.r * 4f, size = b.r * 0.12f, up = 60f, decay = 1f) }
   }
 
   /** The pop's puff of air: balloons close by drift a little away from it (sideways and up) and wobble (closer = more). Never pops anything. */
@@ -315,6 +333,18 @@ private fun DrawScope.drawParachute(p: Parachute, t: Float) {
   }
 }
 
+/** The surprise: the animal springs out of the pop (a little overshoot), glows, and talks; near the end it shrinks to its parachute size. */
+private fun DrawScope.drawReveal(rv: Reveal, t: Float) {
+  val a = t - rv.t0; val k = (a / 0.32f).coerceIn(0f, 1f)
+  val spring = 1f + 0.18f * sin(k * PI.toFloat()) * (1f - k * 0.3f)
+  val shrink = 1f - 0.4f * ((a - (BalloonModel.REVEAL_SECS - 0.3f)) / 0.3f).coerceIn(0f, 1f)
+  val r = rv.r * (0.2f + 0.8f * k) * spring * shrink; val c = Offset(rv.x, rv.y - rv.r * 0.15f * k)
+  drawCircle(Brush.radialGradient(listOf(Color(0x99FFF6C9), Color(0x00FFF6C9)), c, r * 1.9f), r * 1.9f, c)
+  for (i in 0 until 6) { val ang = i * PI.toFloat() / 3f + a * 0.8f; val d = r * (1.15f + 0.25f * k)
+    drawStar(c + Offset(cos(ang) * d, sin(ang) * d), r * 0.09f, Color.White.copy(alpha = 0.85f * (1f - a / BalloonModel.REVEAL_SECS).coerceIn(0f, 1f)), a * 60f) }
+  drawCritter(rv.critter, c, r, Offset(0f, 0.2f), 0f, 0.35f + 0.45f * abs(sin(a * 9f)))
+}
+
 /** Comic "POP!" starburst, no text: spiky, quick, then gone. */
 private fun DrawScope.drawStarburst(c: Offset, r: Float, k: Float) {
   if (k >= 1f) return
@@ -357,9 +387,7 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
       val pivot = Offset(b.x, b.y + b.r)
       rotate(sin(t * 0.9f + b.phase) * 6f + wig, pivot) { scale((1 + sq + 0.22f * pk) * grow, (1 - sq - 0.16f * pk) * grow, pivot) {
         val c = Offset(b.x, b.y)
-        if (b.kind == BKind.ANIMAL) { drawCritter(b.critter, c + Offset(0f, b.r * 0.05f), b.r * 0.52f, Offset(sin(t + b.phase) * 0.6f, 0f), 0f, 0.3f)
-          drawBalloon(c, b.r, b.color.copy(alpha = 0.38f), t, b.phase) }
-        else if (b.kind == BKind.BIG) { drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f + 0.1f * sin(t * 3f)), Color.Transparent), c, b.r * 1.7f), b.r * 1.7f, c)
+        if (b.kind == BKind.BIG) { drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f + 0.1f * sin(t * 3f)), Color.Transparent), c, b.r * 1.7f), b.r * 1.7f, c)
           drawBalloon(c, b.r, b.color, t, b.phase, symbol = 1) }
         else drawBalloon(c, b.r, b.color, t, b.phase)
       } }
@@ -369,6 +397,7 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
       drawStarburst(Offset(f.x, f.y), min(f.r, mm * 0.14f), (t - f.t0) / 0.25f)
       drawCircle(f.color.copy(alpha = (0.6f * (1 - k)).coerceIn(0f, 1f)), f.r * (0.7f + k * 0.9f), Offset(f.x, f.y), style = Stroke(f.r * 0.08f * (1 - k) + 1f)) }
     for (p in m.parachutes) drawParachute(p, t)
+    for (rv in m.reveals) drawReveal(rv, t)
     for (p in m.photos) { val age = t - p.t0; val sc = (age / 0.45f).coerceIn(0f, 1f); val c = Offset(p.x, p.y)
       scale(sc, sc, c) { drawLine(Color(0xFF9A93B8), c + Offset(0f, -p.s * 0.5f), c + Offset(0f, -p.s * 0.85f), 3f)
         drawBalloon(c + Offset(0f, -p.s * 1.05f), p.s * 0.2f, Pal.pink, t, 0f, 2, string = false)

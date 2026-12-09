@@ -109,6 +109,8 @@ class BalloonsTest {
     val b = m.make(W / 2, H * 0.3f, kind = BKind.ANIMAL); s.clear(); m.parachutes.clear()
     m.pop(b); m.busy(0.1f)
     assertEquals(listOf(b.critter to 0L), s.animals)
+    assertEquals("v13.9: it pops out big first", b.critter, m.reveals.single().critter); assertTrue(m.parachutes.isEmpty())
+    m.busy(BalloonModel.REVEAL_SECS)
     assertEquals(1, m.parachutes.size); assertEquals(b.critter, m.parachutes[0].critter)
     val y0 = m.parachutes[0].y; m.busy(2f); assertTrue("floats down", m.parachutes[0].y > y0)
     m.busy(25f); assertTrue("gone eventually", m.parachutes.none { it.critter == b.critter && it.t0 < 2f })
