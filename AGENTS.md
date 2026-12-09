@@ -36,8 +36,9 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   constants are pinned in BalloonsTest; v13.6 (BalloonsPolishTest): a tap within `TAP_REACH` radii or on the string under the knot pops
   (drags don't pop by the string), the pop pitch step never repeats twice in a row, and a pop's puff nudges close neighbours sideways/up
   (never down, never pops, risers left alone); the classic "only what you make" behaviour (`Prefs.balloonStream` off) stays pinned in GameModelsTest.
-* Modes: `Mode` in Common.kt; `Mode.TILES` are the menu tiles. Bedtime has `tile = false` and is started from Parent settings ›
-  Start bedtime. Saved tile sets go through `enabledFrom`, which drops names from older versions (Garden, Music pads, Night sky were
+* Modes: `Mode` in Common.kt; `Mode.TILES` are the menu tiles. Bedtime is a tile again since v13.9 and can also be started from
+  Parent settings › Start bedtime; `BedtimeModel` (Bedtime.kt, BedtimeTest) owns the wind-down: drifting stars, one gradual dim of
+  picture, phone brightness and lullaby (never brightening back), capped/throttled twinkles that get quieter, asleep = taps ignored. Saved tile sets go through `enabledFrom`, which drops names from older versions (Garden, Music pads, Night sky were
   removed in round 2; Stickers in v13) and never returns an empty menu (ModeListTest). `modeknown` records which tiles existed
   when the set was saved (missing = v12 tiles), so a tile added later (Splash pond) starts on.
 * Touch: every screen goes through `Modifier.multiTouch` → `FingerTracker` (FingerTrackerTest), which guarantees one `onUp` per

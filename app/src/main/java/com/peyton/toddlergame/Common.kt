@@ -31,10 +31,11 @@ import kotlin.random.Random
 
 val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9, 0xFF4CC9F0, 0xFF5B7CFA, 0xFF9B5DE5).map { Color(it) }
 
-/** Every screen a child can be in. [tile] = shown on the menu; Bedtime is started by a parent from Parent settings instead. */
+/** Every screen a child can be in. [tile] = shown on the menu. Bedtime is a tile again since v13.9 (it winds down by itself), and a
+ *  parent can still start it from Parent settings. */
 enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
-  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, BEDTIME(tile = false);
+  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, BEDTIME;
   companion object { val TILES = entries.filter { it.tile } }
 }
 
