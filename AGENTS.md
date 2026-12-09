@@ -72,6 +72,11 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   350 ms guard (other modes keep the guard). A tap in the gap between tiles goes to the nearest tile (`tileAt`). Sound-wave arcs while talking.
   Monkey (both calls) and goat_2 are CC0 freesound recordings (v13.6); check any new clip with an audio classifier + spectrogram, not by name.
   v13.7: the three habitat pages and their arrows, dots and swipe-to-turn are gone; `ANIMALS_BOARD` is the one-page order (favourites first).
+* Play world (v14, `World.kt`, WorldTest/WorldUiTest): the default home screen. `Area` maps every tile to exactly one place (farm,
+  pond, fair, stage, art, home); places with no enabled games disappear; tapping a place zooms in and shows its games as big cards
+  (a place with one game opens it directly); a round back button (top left, no words) zooms out. App remembers the place, so leaving a
+  game lands back inside it. Parent settings › Home screen switches between "World map" (`Prefs.homeMap`, default) and the classic
+  "Tile menu". `App("MENU")` / `App("WORLD")` force one (screenshots). Targets ≥ 90 dp on every screen; no text, no fail states.
 * Menu order (`Favorites.kt`, FavoritesTest): per-mode play counts kept on the device (`Prefs.playCounts`); most played first, ties and
   never-played in the default `Mode.TILES` order (Balloons, Animals, Bubbles, Paint first on a fresh install). `MenuOrder` snapshots the order
   when the menu is entered, so tiles never move under a finger. Parent settings: "Favorites first" (default on) and "Reset favorites".
