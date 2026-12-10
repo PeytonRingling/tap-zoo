@@ -163,10 +163,10 @@ internal fun FireworksScreenFor(m: FireworksModel) {
     for (i in 0 until 5) drawCircle(Color(0xFF0C1238), size.width * 0.16f, Offset(size.width * (0.1f + i * 0.2f), size.height * 1.04f))
     val glow = m.fireflyGlow()
     for (f in m.fireflies) { val a = glow * (0.55f + 0.45f * sin(t * 2.2f + f.phase)); val c = Offset(f.x, f.y)
-      drawCircle(Brush.radialGradient(listOf(Color(0xFFE8FF7A).copy(alpha = 0.5f * a), Color.Transparent), c, mm * 0.035f), mm * 0.035f, c)
+      drawCircle(softRadial(listOf(Color(0xFFE8FF7A).copy(alpha = 0.5f * a), Color.Transparent), c, mm * 0.035f), mm * 0.035f, c)
       drawCircle(Color(0xFFF4FFB0).copy(alpha = a), mm * 0.008f, c) }
     for (b in m.bursts) { val k = ((t - b.t0) / 0.5f).coerceIn(0f, 1f); val c = Offset(b.x, b.y); val gr = mm * 0.25f * (1f + b.power * 0.3f)
-      drawCircle(Brush.radialGradient(listOf(b.color.copy(alpha = 0.45f * (1 - k)), Color.Transparent), c, gr), gr, c)
+      drawCircle(softRadial(listOf(b.color.copy(alpha = 0.45f * (1 - k)), Color.Transparent), c, gr), gr, c)
       drawCircle(Color.White.copy(alpha = 0.9f * (1 - k)), mm * 0.04f * (1 + b.power * 0.4f) * (1 - k), c) }
     for (r in m.rockets) { val y = m.rocketY(r); val head = Offset(r.x, y)
       drawLine(Color(0xFFFFE680).copy(alpha = 0.5f), head, Offset(r.x, y + mm * 0.12f), mm * 0.012f, StrokeCap.Round)

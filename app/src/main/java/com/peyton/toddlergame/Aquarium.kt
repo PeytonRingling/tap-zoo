@@ -27,7 +27,7 @@ fun DrawScope.drawFish(c: Offset, s: Float, color: Color, stripe: Color, wag: Fl
   drawPath(tmpPath().apply { moveTo(c.x - s * 0.3f, c.y - s * 0.5f); quadraticBezierTo(c.x, c.y - s * 1.0f, c.x + s * 0.35f, c.y - s * 0.52f); close() }, color.darken(0.08f))
   softShadow(Rect(c.x - s * 0.85f, c.y - s * 0.4f, c.x + s * 0.85f, c.y + s * 0.75f), s * 0.6f, s * 0.25f, Pal.shadow.copy(alpha = 0.15f))
   val body = Rect(c.x - s * 0.9f, c.y - s * 0.62f, c.x + s * 0.95f, c.y + s * 0.62f)
-  drawOval(Brush.radialGradient(listOf(color.lighten(0.45f), color, color.darken(0.2f)), c + Offset(-s * 0.1f, -s * 0.35f), s * 1.4f), body.topLeft, body.size)
+  drawOval(softRadial(listOf(color.lighten(0.45f), color, color.darken(0.2f)), c + Offset(-s * 0.1f, -s * 0.35f), s * 1.4f), body.topLeft, body.size)
   clipPath(tmpPath().apply { addOval(body) }) { for (i in 0..1) drawRect(stripe.copy(alpha = 0.85f), Offset(c.x - s * (0.35f - i * 0.5f), body.top), Size(s * 0.18f, body.height)) }
   drawOval(Color.White.copy(alpha = 0.35f), Offset(c.x - s * 0.45f, c.y - s * 0.5f), Size(s * 0.8f, s * 0.25f))
   rotate(-20f + wag * 0.5f, c + Offset(-s * 0.05f, s * 0.15f)) { drawOval(color.darken(0.15f).copy(alpha = 0.8f), c + Offset(-s * 0.25f, s * 0.1f), Size(s * 0.4f, s * 0.22f)) }
@@ -192,7 +192,7 @@ internal fun AquariumScreenFor(m: AquaModel) {
     val cc = crab + Offset(0f, hop); val cs = mm * 0.05f
     for (sd in listOf(-1f, 1f)) { for (l in 0..2) drawLine(Color(0xFFE8504F), cc + Offset(sd * cs * 0.6f, cs * 0.2f), cc + Offset(sd * cs * (1.1f + l * 0.12f), cs * (0.5f + l * 0.2f) + sin(t * 10f + l) * 4f), cs * 0.12f, StrokeCap.Round)
       val claw = cc + Offset(sd * cs * 1.2f, -cs * 0.6f + sin(t * 4f) * cs * 0.1f); drawLine(Color(0xFFE8504F), cc + Offset(sd * cs * 0.7f, -cs * 0.1f), claw, cs * 0.16f, StrokeCap.Round); clayCircle(claw, cs * 0.3f, Color(0xFFFF6B6B), false) }
-    drawOval(Brush.radialGradient(listOf(Color(0xFFFF9A8B), Color(0xFFE8504F)), cc - Offset(cs * 0.3f, cs * 0.4f), cs * 1.4f), cc - Offset(cs, cs * 0.6f), Size(cs * 2, cs * 1.2f))
+    drawOval(softRadial(listOf(Color(0xFFFF9A8B), Color(0xFFE8504F)), cc - Offset(cs * 0.3f, cs * 0.4f), cs * 1.4f), cc - Offset(cs, cs * 0.6f), Size(cs * 2, cs * 1.2f))
     for (sd in listOf(-1f, 1f)) { drawLine(Color(0xFFE8504F), cc + Offset(sd * cs * 0.3f, -cs * 0.5f), cc + Offset(sd * cs * 0.35f, -cs * 0.95f), cs * 0.08f); drawCircle(Color.White, cs * 0.17f, cc + Offset(sd * cs * 0.35f, -cs * 1.0f)); drawCircle(Pal.ink, cs * 0.09f, cc + Offset(sd * cs * 0.35f, -cs * 1.0f)) }
     drawArc(Pal.ink, 20f, 140f, false, cc + Offset(-cs * 0.25f, -cs * 0.25f), Size(cs * 0.5f, cs * 0.3f), style = Stroke(cs * 0.07f, cap = StrokeCap.Round))
     m.parts.draw(this)

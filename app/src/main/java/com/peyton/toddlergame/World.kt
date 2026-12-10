@@ -183,7 +183,7 @@ internal fun DrawScope.worldBackdrop(t: Float, alpha: Float = 1f) {
   val mm = min(size.width, size.height)
   meshBg(Color(0xFFB9E2FF), Color(0xFFE9F7DC), listOf(Pal.lilac to Offset(0.9f, 0.2f), Color(0xFFFFF0C2) to Offset(0.1f, 0.05f), Pal.blush to Offset(0.3f, 0.95f)), t)
   val sunC = Offset(size.width * 0.5f, mm * 0.02f)
-  drawCircle(Brush.radialGradient(listOf(Color(0x88FFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.3f), mm * 0.3f, sunC)
+  drawCircle(softRadial(listOf(Color(0x88FFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.3f), mm * 0.3f, sunC)
   for (i in 0 until 3) softCloud(Offset(((t * 10f + i * size.width / 2.4f) % (size.width * 1.4f)) - size.width * 0.2f, mm * (0.05f + 0.04f * i)), mm * 0.05f, 0.7f)
   hills(Color(0xFFCDEBC1), size.height * 0.35f, size.height * 0.05f, 0f)
   hills(Color(0xFFB5E1A7), size.height * 0.62f, size.height * 0.05f, 1f)

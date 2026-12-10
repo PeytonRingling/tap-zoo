@@ -69,7 +69,7 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
     Critter.MONKEY -> for (s in listOf(-1f, 1f)) { drawCircle(darker(body, 0.9f), r * 0.42f, o(s * 1.0f, -0.15f)); drawCircle(Color(0xFFF2C7A5), r * 0.26f, o(s * 1.0f, -0.15f)) }
   }
   // head with soft shading
-  drawCircle(Brush.radialGradient(listOf(lighter(body), body, darker(body, 0.9f)), center = o(-0.3f, -0.35f), radius = r * 1.6f), r, c)
+  drawCircle(softRadial(listOf(lighter(body), body, darker(body, 0.9f)), center = o(-0.3f, -0.35f), radius = r * 1.6f), r, c)
   if (k == Critter.COW) clipPath(tmpPath().apply { addOval(Rect(c, r)) }) {
     drawCircle(Color(0xFF3A3A3A), r * 0.35f, o(0.7f, -0.55f)); drawCircle(Color(0xFF3A3A3A), r * 0.25f, o(-0.85f, 0.15f))
   }
@@ -267,7 +267,7 @@ fun AnimalsScreen() {
       softShadow(Rect(c.x - r * 0.75f * (1 + hop / r * 0.3f), c.y + r * 0.98f, c.x + r * 0.75f * (1 + hop / r * 0.3f), c.y + r * 1.22f), r * 0.2f, r * 0.12f, Pal.shadow.copy(alpha = 0.2f))
       c += Offset(0f, hop)
       if (react > 0f) { val gc = Pal.vivid[i % Pal.vivid.size]
-        drawCircle(Brush.radialGradient(listOf(gc.copy(alpha = 0.45f * react), Color.Transparent), c, r * 1.6f), r * 1.6f, c)
+        drawCircle(softRadial(listOf(gc.copy(alpha = 0.45f * react), Color.Transparent), c, r * 1.6f), r * 1.6f, c)
         val ring = (since / 0.6f).coerceIn(0f, 1f); if (ring < 1f) drawCircle(gc.copy(alpha = 0.5f * (1 - ring)), r * (1.1f + 0.7f * ring), c, style = Stroke(r * 0.07f * (1 - ring) + 1f)) }
       rotate(wig, Offset(c.x, c.y + r)) { scale(1 + sq, 1 - sq, c) {
         drawCritter(f.k, c, r, Offset(d.x / len, d.y / len), if (since < 0.6f) 0.75f else blink, mouthOpen)
