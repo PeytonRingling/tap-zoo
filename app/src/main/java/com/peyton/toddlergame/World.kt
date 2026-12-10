@@ -51,8 +51,11 @@ internal class WorldModel {
   /** Reserved corner size: the parent gear (top right) and the back button (top left). 80 dp in px. */
   var corner = 0f; private set
   var enabled: Set<Mode> = Mode.TILES.toSet(); private set
-  var areas: List<Area> = emptyList(); private set
-  var areaRects: List<Rect> = emptyList(); private set
+  /** Each place shown and where it is, as one list so a place can never be without its rect (v14.1: the first frame on a
+   *  phone drew 7 places with 0 rects and crashed). Empty until there's a real size. */
+  var places: List<Pair<Area, Rect>> = emptyList(); private set
+  val areas: List<Area> get() = places.map { it.first }
+  val areaRects: List<Rect> get() = places.map { it.second }
   var focus: Area? = null; private set
   /** The place the camera is (or was last) zoomed toward, so zooming back out stays anchored there. */
   var lastFocus: Area? = null; private set
@@ -70,17 +73,20 @@ internal class WorldModel {
     val f = focus?.takeIf { it in ar && it.modes.count { m -> on(m, enabled) } > 1 }
     if (width == w && height == h && corner == this.corner && enabled == this.enabled && f == this.focus) return
     val jump = f != this.focus
-    w = width; h = height; this.corner = corner; this.enabled = enabled; areas = ar; this.focus = f; if (f != null) lastFocus = f
+    w = width; h = height; this.corner = corner; this.enabled = enabled; this.focus = f; if (f != null) lastFocus = f
     if (jump) zoom = if (f != null) 1f else 0f
-    layout()
+    layout(ar)
   }
+  /** Lays out for the real size (layout and the draw pass call this), keeping the parent's games and the place. */
+  fun fit(width: Float, height: Float) = setup(width, height, corner, enabled, focus)
   private fun on(m: Mode, en: Set<Mode>) = m in en || !m.tile
   fun shown(a: Area) = a.modes.filter { on(it, enabled) }
 
-  private fun layout() {
-    if (!(w > 0f && h > 0f)) { areaRects = emptyList(); cards = emptyList(); return }
+  private fun layout(ar: List<Area> = areas) {
+    if (!(w > 0f && h > 0f)) { places = emptyList(); cards = emptyList(); return }
     val top = max(corner, min(w, h) * 0.08f)
-    areaRects = placeGrid(areas.size, w, h - top, min(w, h) * 0.04f).map { it.translate(Offset(0f, top)) }
+    val rs = placeGrid(ar.size, w, h - top, min(w, h) * 0.04f).map { it.translate(Offset(0f, top)) }
+    places = if (rs.all { it.width > 0f && it.height > 0f }) ar.zip(rs) else emptyList()   // too small to draw a place: show none
     back = Rect(0f, 0f, corner * 1.25f, corner * 1.25f)
     val ct = back.bottom   // cards sit below the back button, so the two never overlap
     cards = focus?.let { a -> val ms = shown(a); Layout.grid(ms.size, w, h - ct, min(w, h) * 0.06f, square = true, tidy = true).mapIndexed { i, r -> ms[i] to r.translate(Offset(0f, ct)) } } ?: emptyList()
@@ -103,15 +109,15 @@ internal class WorldModel {
   }
 
   fun tap(p: Offset): WorldTap {
-    if (!p.x.isFinite() || !p.y.isFinite() || areaRects.isEmpty()) return WorldTap.Nothing
+    if (!p.x.isFinite() || !p.y.isFinite() || places.isEmpty()) return WorldTap.Nothing
     val f = focus
     if (f != null) {
       if (back.contains(p)) { pressAt[WorldTap.Back] = t; focus = null; cards = emptyList(); return WorldTap.Back }
       val c = cards.firstOrNull { it.second.contains(p) } ?: return WorldTap.Nothing
       pressAt[c.first] = t; return WorldTap.Open(c.first, p)
     }
-    val i = areaRects.indexOfFirst { it.contains(p) }; if (i < 0) return WorldTap.Nothing
-    val a = areas[i]; pressAt[a] = t
+    val a = places.firstOrNull { it.second.contains(p) }?.first ?: return WorldTap.Nothing
+    pressAt[a] = t
     val ms = shown(a)
     if (ms.size == 1) return WorldTap.Open(ms[0], p)
     focus = a; lastFocus = a; layout(); return WorldTap.Enter(a)
@@ -135,13 +141,12 @@ fun WorldScreen(enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPi
 
 @Composable
 internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPick: (Mode) -> Unit, sink: SoundSink = GameSound) {
-  var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
   val pick by rememberUpdatedState(onPick); val setFocus by rememberUpdatedState(onFocus)
   var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
   val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.15f) { opening = null; pick(mo) } } }   // a quick pop, then the iris (App) takes her in
   val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
-  m.setup(size.width.toFloat(), size.height.toFloat(), cornerPx, enabled, focus)
-  Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p ->
+  m.setup(m.w, m.h, cornerPx, enabled, focus)   // the parent's games and the place; the size comes from layout and draw, never composition
+  Canvas(Modifier.fillMaxSize().onSizeChanged { m.fit(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p ->
     if (opening != null) return@multiTouch
     when (val r = m.tap(p)) {
       is WorldTap.Open -> { sink.play(Sfx.chime, 0.5f); sink.haptic(false); opening = r.mode to m.t }
@@ -149,23 +154,27 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
       WorldTap.Back -> { sink.play(Sfx.whoosh, 0.3f); setFocus(null) }
       WorldTap.Nothing -> sink.play(Sfx.bells[(p.x / max(1f, m.w) * 9).toInt().coerceIn(0, 9)], 0.25f)
     }
-  })) {
-    val t = time.value; val z = m.zoom
-    val fr = m.lastFocus?.let { m.areaRects.getOrNull(m.areas.indexOf(it)) }
-    val pivot = fr?.center ?: center; val k = 1f + z * 1.6f
-    // the whole world, zooming toward the place she walked into
-    scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f)
-      drawTrail(m.areaRects)
-      m.areas.forEachIndexed { i, a -> val r = m.areaRects[i]; val since = t - (m.pressAt[a] ?: -10f)
-        val s = 1f + (if (since < 0.6f) 0.1f * exp(-since * 7f) * sin(since * 24f) else 0f) + (if (m.focus == null) 0.015f * sin(t * 1.4f + i) else 0f)
-        scale(s, s, r.center) { drawLandmark(a, r, t, if (m.lastFocus == null || m.lastFocus == a) 1f else 1f - z) } } }
-    if (z > 0.01f) {
-      drawRect(Color.White.copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
-      m.cards.forEachIndexed { i, (mo, r) -> val since = t - (m.pressAt[mo] ?: -10f)
-        val pop = z * (1f + (if (since < 0.6f) 0.12f * exp(-since * 7f) * sin(since * 24f) else 0f)) * (1f + 0.012f * sin(t * 1.6f + i))
-        scale(pop, pop, r.center) { drawModeIcon(mo, r, t) } }
-      drawBackButton(m.back, z)
-    }
+  })) { drawWorld(m, time.value) }
+}
+
+/** The world as drawn: the whole scene zooming toward the place she walked into, then that place's cards. */
+internal fun DrawScope.drawWorld(m: WorldModel, t: Float) {
+  m.fit(size.width, size.height)   // the size being drawn, not one remembered from composition (a phone's first frame draws before that catches up)
+  val z = m.zoom
+  val fr = m.lastFocus?.let { f -> m.places.firstOrNull { it.first == f }?.second }
+  val pivot = fr?.center ?: center; val k = 1f + z * 1.6f
+  // the whole world, zooming toward the place she walked into
+  scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f)
+    drawTrail(m.places)
+    m.places.forEachIndexed { i, (a, r) -> val since = t - (m.pressAt[a] ?: -10f)
+      val s = 1f + (if (since < 0.6f) 0.1f * exp(-since * 7f) * sin(since * 24f) else 0f) + (if (m.focus == null) 0.015f * sin(t * 1.4f + i) else 0f)
+      scale(s, s, r.center) { drawLandmark(a, r, t, if (m.lastFocus == null || m.lastFocus == a) 1f else 1f - z) } } }
+  if (z > 0.01f) {
+    drawRect(Color.White.copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
+    m.cards.forEachIndexed { i, (mo, r) -> val since = t - (m.pressAt[mo] ?: -10f)
+      val pop = z * (1f + (if (since < 0.6f) 0.12f * exp(-since * 7f) * sin(since * 24f) else 0f)) * (1f + 0.012f * sin(t * 1.6f + i))
+      scale(pop, pop, r.center) { drawModeIcon(mo, r, t) } }
+    drawBackButton(m.back, z)
   }
 }
 
@@ -184,9 +193,9 @@ internal fun DrawScope.worldBackdrop(t: Float, alpha: Float = 1f) {
 }
 
 /** A soft sandy trail winding from place to place, so the world reads as one walkable map. */
-private fun DrawScope.drawTrail(rs: List<Rect>) {
-  if (rs.size < 2) return
-  val pts = rs.map { val s = min(it.width, it.height); Offset(it.center.x, it.center.y + s * 0.3f) }
+private fun DrawScope.drawTrail(ps: List<Pair<Area, Rect>>) {
+  if (ps.size < 2) return
+  val pts = ps.map { (_, r) -> val s = min(r.width, r.height); Offset(r.center.x, r.center.y + s * 0.3f) }
   val path = tmpPath().apply { moveTo(pts[0].x, pts[0].y)
     for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; quadraticBezierTo((a.x + b.x) / 2, max(a.y, b.y) + min(size.width, size.height) * 0.08f, b.x, b.y) } }
   val wid = min(size.width, size.height) * 0.035f
