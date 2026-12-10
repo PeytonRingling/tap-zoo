@@ -100,7 +100,7 @@ internal fun BedtimeScreenFor(m: BedtimeModel) {
     for (s in m.stars) drawStar(Offset(s.x * size.width, s.y * size.height), mm * (0.003f + 0.006f * s.depth),
       Color.White.copy(alpha = ((0.2f + 0.35f * s.depth) * (0.7f + 0.3f * sin(t * 0.6f * slow + s.phase)) * dim).coerceIn(0f, 1f)))
     val mc = Offset(size.width * 0.78f, size.height * 0.2f); val mr = mm * 0.11f
-    drawCircle(Brush.radialGradient(listOf(Color(0x55FFF1B0), Color(0x00FFF1B0)), mc, mr * 2.4f), mr * 2.4f, mc, alpha = dim)
+    drawCircle(softRadial(listOf(Color(0x55FFF1B0), Color(0x00FFF1B0)), mc, mr * 2.4f), mr * 2.4f, mc, alpha = dim)
     drawCircle(Color(0xFFFFF1B8).copy(alpha = dim), mr, mc)
     for (dx in listOf(-0.45f, 0.15f)) drawArc(Color(0xFF6A5A2A).copy(alpha = dim), 20f, 140f, false, mc + Offset(mr * dx, -mr * 0.25f), Size(mr * 0.3f, mr * 0.2f), style = Stroke(mr * 0.06f))
     // cloud bed with sleeping friends, breathing slowly
@@ -115,7 +115,7 @@ internal fun BedtimeScreenFor(m: BedtimeModel) {
     }
     drawRect(Color(0xFF05061A).copy(alpha = (1f - dim) * 0.5f))   // the sleepy friends dim with the sky
     for (tw in m.twinkles) { val k = ((m.t - tw.t0) / BedtimeModel.TWINKLE_SECS).coerceIn(0f, 1f); val c = Offset(tw.x, tw.y - k * mm * 0.05f)
-      drawCircle(Brush.radialGradient(listOf(Pal.sun.copy(alpha = 0.25f * (1 - k)), Color.Transparent), c, mm * 0.06f), mm * 0.06f, c)
+      drawCircle(softRadial(listOf(Pal.sun.copy(alpha = 0.25f * (1 - k)), Color.Transparent), c, mm * 0.06f), mm * 0.06f, c)
       drawStar(c, mm * 0.03f * (1 - k * 0.5f), Pal.sun.copy(alpha = (1 - k) * 0.8f), k * 90f) }
     if (m.asleep) drawRect(Color.Black.copy(alpha = 0.55f))
   }

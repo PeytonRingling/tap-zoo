@@ -226,7 +226,7 @@ internal fun DrawScope.drawBall(b: Ball, t: Float) {
   scale(1 + sq, 1 - sq, Offset(c.x, c.y + r)) {
     if (b.critter != null) drawCritter(b.critter, c, r, Offset(b.vx.sign * 0.4f, 0.3f), 0f, if (st < 0.6f) 0.9f else 0.2f)
     else {
-      drawCircle(Brush.radialGradient(listOf(b.color.lighten(0.45f), b.color, b.color.darken(0.25f)), c + Offset(-r * 0.35f, -r * 0.4f), r * 1.5f), r, c)
+      drawCircle(softRadial(listOf(b.color.lighten(0.45f), b.color, b.color.darken(0.25f)), c + Offset(-r * 0.35f, -r * 0.4f), r * 1.5f), r, c)
       drawOval(Color.White.copy(alpha = 0.55f), c + Offset(-r * 0.6f, -r * 0.7f), Size(r * 0.5f, r * 0.32f))
     }
   }

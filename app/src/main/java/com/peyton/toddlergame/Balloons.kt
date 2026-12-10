@@ -34,8 +34,8 @@ fun DrawScope.drawBalloon(c: Offset, r: Float, color: Color, t: Float, phase: Fl
     lineTo(c.x - r * 0.1f, c.y + r * 1.08f)
     cubicTo(c.x - r * 1.15f, c.y + r * 0.5f, c.x - r * 1.25f, c.y - r * 1.1f, c.x, c.y - r * 1.1f); close()
   }
-  drawPath(body, Brush.radialGradient(listOf(color.lighten(0.5f), color, color.darken(0.28f)), c + Offset(-r * 0.35f, -r * 0.5f), r * 1.75f))
-  drawPath(body, Brush.radialGradient(listOf(Color.Transparent, color.lighten(0.3f).copy(alpha = 0.35f)), c + Offset(r * 0.25f, r * 0.55f), r * 0.7f))
+  drawPath(body, softRadial(listOf(color.lighten(0.5f), color, color.darken(0.28f)), c + Offset(-r * 0.35f, -r * 0.5f), r * 1.75f))
+  drawPath(body, softRadial(listOf(Color.Transparent, color.lighten(0.3f).copy(alpha = 0.35f)), c + Offset(r * 0.25f, r * 0.55f), r * 0.7f))
   drawPath(tmpPath().apply { moveTo(c.x - r * 0.15f, c.y + r * 1.24f); lineTo(c.x + r * 0.15f, c.y + r * 1.24f); lineTo(c.x, c.y + r * 1.04f); close() }, color.darken(0.2f))
   rotate(-28f, c + Offset(-r * 0.42f, -r * 0.5f)) { drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0.1f)), c.y - r * 0.85f, c.y - r * 0.2f), c + Offset(-r * 0.58f, -r * 0.85f), Size(r * 0.32f, r * 0.62f)) }
   drawCircle(Color.White.copy(alpha = 0.85f), r * 0.065f, c + Offset(-r * 0.12f, -r * 0.86f))
@@ -339,7 +339,7 @@ private fun DrawScope.drawReveal(rv: Reveal, t: Float) {
   val spring = 1f + 0.18f * sin(k * PI.toFloat()) * (1f - k * 0.3f)
   val shrink = 1f - 0.4f * ((a - (BalloonModel.REVEAL_SECS - 0.3f)) / 0.3f).coerceIn(0f, 1f)
   val r = rv.r * (0.2f + 0.8f * k) * spring * shrink; val c = Offset(rv.x, rv.y - rv.r * 0.15f * k)
-  drawCircle(Brush.radialGradient(listOf(Color(0x99FFF6C9), Color(0x00FFF6C9)), c, r * 1.9f), r * 1.9f, c)
+  drawCircle(softRadial(listOf(Color(0x99FFF6C9), Color(0x00FFF6C9)), c, r * 1.9f), r * 1.9f, c)
   for (i in 0 until 6) { val ang = i * PI.toFloat() / 3f + a * 0.8f; val d = r * (1.15f + 0.25f * k)
     drawStar(c + Offset(cos(ang) * d, sin(ang) * d), r * 0.09f, Color.White.copy(alpha = 0.85f * (1f - a / BalloonModel.REVEAL_SECS).coerceIn(0f, 1f)), a * 60f) }
   drawCritter(rv.critter, c, r, Offset(0f, 0.2f), 0f, 0.35f + 0.45f * abs(sin(a * 9f)))
@@ -367,12 +367,12 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = min(size.width, size.height)
     modeBackdrop(Color(0xFF3FA9F5), Color(0xFFC6E9FF), t, calm = true)   // v14 house backdrop, kept uncluttered: colours and edge only
     val sunC = Offset(size.width * 0.85f, size.height * 0.13f)
-    drawCircle(Brush.radialGradient(listOf(Color(0x99FFF6C9), Color(0x00FFF6C9)), sunC, mm * 0.28f), mm * 0.28f, sunC)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF8D6), Color(0xFFFFD45C)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.12f), mm * 0.085f, sunC)
+    drawCircle(softRadial(listOf(Color(0x99FFF6C9), Color(0x00FFF6C9)), sunC, mm * 0.28f), mm * 0.28f, sunC)
+    drawCircle(softRadial(listOf(Color(0xFFFFF8D6), Color(0xFFFFD45C)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.12f), mm * 0.085f, sunC)
     for (i in 0 until 3) softCloud(Offset(((t * 9f + i * size.width / 2.2f) % (size.width * 1.5f)) - size.width * 0.25f, size.height * (0.12f + 0.1f * i)), mm * 0.06f, 0.7f)
     for (i in 0 until 3) softCloud(Offset(((t * 18f + i * size.width / 1.6f + 300f) % (size.width * 1.5f)) - size.width * 0.25f, size.height * (0.55f + 0.14f * i)), mm * 0.1f, 0.95f)
     for (u in m.bubbles) { val g = ((t - u.born) / 0.25f).coerceIn(0f, 1f); val r = u.r * g * (1 + 0.04f * sin(t * 5f + u.phase)); val c = Offset(u.x, u.y)
-      drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.05f), Color(0xFFBFE6FF).copy(alpha = 0.25f), Color(0xFFFFC6F0).copy(alpha = 0.55f)), c, r), r, c)
+      drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.05f), Color(0xFFBFE6FF).copy(alpha = 0.25f), Color(0xFFFFC6F0).copy(alpha = 0.55f)), c, r), r, c)
       drawCircle(Color.White.copy(alpha = 0.7f), r, c, style = Stroke(max(1.5f, r * 0.05f)))
       drawOval(Color.White.copy(alpha = 0.8f), c + Offset(-r * 0.55f, -r * 0.6f), Size(r * 0.4f, r * 0.25f)) }
     m.drawOrder.clear(); for (i in m.balloons.indices) m.drawOrder += m.balloons[i]; m.drawOrder.sortWith(BY_SIZE)   // small behind big, no new list per frame
@@ -387,13 +387,13 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
       val pivot = Offset(b.x, b.y + b.r)
       rotate(sin(t * 0.9f + b.phase) * 6f + wig, pivot) { scale((1 + sq + 0.22f * pk) * grow, (1 - sq - 0.16f * pk) * grow, pivot) {
         val c = Offset(b.x, b.y)
-        if (b.kind == BKind.BIG) { drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f + 0.1f * sin(t * 3f)), Color.Transparent), c, b.r * 1.7f), b.r * 1.7f, c)
+        if (b.kind == BKind.BIG) { drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.25f + 0.1f * sin(t * 3f)), Color.Transparent), c, b.r * 1.7f), b.r * 1.7f, c)
           drawBalloon(c, b.r, b.color, t, b.phase, symbol = 1) }
         else drawBalloon(c, b.r, b.color, t, b.phase)
       } }
     }
     for (f in m.flashes) { val k = (t - f.t0) / 0.35f
-      drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.6f * (1 - k)), Color.Transparent), Offset(f.x, f.y), f.r * (0.6f + k)), f.r * (0.6f + k), Offset(f.x, f.y))
+      drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.6f * (1 - k)), Color.Transparent), Offset(f.x, f.y), f.r * (0.6f + k)), f.r * (0.6f + k), Offset(f.x, f.y))
       drawStarburst(Offset(f.x, f.y), min(f.r, mm * 0.14f), (t - f.t0) / 0.25f)
       drawCircle(f.color.copy(alpha = (0.6f * (1 - k)).coerceIn(0f, 1f)), f.r * (0.7f + k * 0.9f), Offset(f.x, f.y), style = Stroke(f.r * 0.08f * (1 - k) + 1f)) }
     for (p in m.parachutes) drawParachute(p, t)
