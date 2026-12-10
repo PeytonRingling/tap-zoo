@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
@@ -108,11 +107,9 @@ fun BookScreen() {
 
 @Composable
 internal fun BookScreenFor(m: BookModel, sink: SoundSink = GameSound) {
-  var size by remember { mutableStateOf(IntSize.Zero) }
   val time = rememberTicker { dt, _ -> m.step(dt) }
   val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
-  m.setup(size.width.toFloat(), size.height.toFloat(), corner)
-  Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p ->
+  Canvas(Modifier.fillMaxSize().onSizeChanged { m.setup(it.width.toFloat(), it.height.toFloat(), corner) }.multiTouch(Unit, onDown = { _, p ->
     when (val r = m.tap(p)) {
       is BookTap.Play -> { stickerSound(r.s, sink); sink.haptic(false) }
       is BookTap.Locked -> sink.play(Sfx.plip, 0.3f)
@@ -120,6 +117,7 @@ internal fun BookScreenFor(m: BookModel, sink: SoundSink = GameSound) {
       BookTap.Nothing -> {}
     }
   })) {
+    m.setup(size.width, size.height, corner)   // v14.1: lay out for the size being drawn, never a size remembered from composition
     val t = time.value
     worldBackdrop(t)
     if (m.slots.isEmpty()) return@Canvas
