@@ -85,10 +85,24 @@ object Updater {
   private fun installedVc(ctx: Context) = runCatching { installed(ctx).versionCode }.getOrDefault(Long.MAX_VALUE)
 
   // ------------------------------------------------------------ flow
+  // Keep the busy state inside the activity job. A cancelled scope never enters it.
+  internal fun runStep(scope: CoroutineScope, busy: UpdUi, work: suspend () -> Unit) {
+    scope.launch {
+      ui = busy
+      try {
+        work()
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        if (ui.phase == busy.phase) ui = UpdUi(UpdPhase.ERROR, "Update interrupted. Check for updates again.")
+        throw e
+      } catch (e: Exception) {
+        if (ui.phase == busy.phase) ui = UpdUi(UpdPhase.ERROR, e.message ?: "Update failed. Try again.")
+      }
+    }
+  }
+
   fun checkNow(ctx: Context, scope: CoroutineScope) {
     if (ui.phase in setOf(UpdPhase.CHECKING, UpdPhase.DOWNLOADING, UpdPhase.INSTALLING)) return
-    ui = UpdUi(UpdPhase.CHECKING, "Checking for updates…")
-    scope.launch {
+    runStep(scope, UpdUi(UpdPhase.CHECKING, "Checking for updates…")) {
       val vc = installedVc(ctx)
       ui = when (val r = withContext(Dispatchers.IO) { GitHubReleases.fetchLatest(GH_REPO, GH_ASSET_PREFIX, vc) }) {
         is GhCheck.Available -> UpdUi(UpdPhase.AVAILABLE, "Version ${r.release.versionName} is available.", r.release)
@@ -101,8 +115,7 @@ object Updater {
   /** Download → verify → stage → install (or ask for the "install unknown apps" permission first). */
   fun downloadAndInstall(act: Activity, scope: CoroutineScope) {
     val rel = ui.release?.takeIf { ui.phase == UpdPhase.AVAILABLE } ?: return checkNow(act, scope)
-    ui = UpdUi(UpdPhase.DOWNLOADING, "Downloading version ${rel.versionName}…", rel, 0f)
-    scope.launch {
+    runStep(scope, UpdUi(UpdPhase.DOWNLOADING, "Downloading version ${rel.versionName}…", rel, 0f)) {
       val why = withContext(Dispatchers.IO) {
         val f = downloadFile(act)
         try {
@@ -112,7 +125,7 @@ object Updater {
           }
         } catch (e: IOException) { f.delete(); e.message ?: "Download failed." }
       }
-      if (why != null) { ui = UpdUi(UpdPhase.ERROR, why, rel); return@launch }
+      if (why != null) { ui = UpdUi(UpdPhase.ERROR, why, rel); return@runStep }
       if (canInstall(act)) installPending(act, scope)
       else ui = UpdUi(UpdPhase.NEEDS_PERMISSION, "Version ${rel.versionName} is ready. Allow Tap Zoo to install updates, then come back.", rel)
     }
@@ -128,11 +141,33 @@ object Updater {
   fun installPending(act: Activity, scope: CoroutineScope) {
     val f = pendingFile(act)
     if (!f.exists()) { ui = UpdUi(UpdPhase.ERROR, "The update file is gone. Check for updates again."); return }
-    ui = ui.copy(phase = UpdPhase.INSTALLING, message = "Preparing the install…", progress = null)
-    scope.launch {
+    runStep(scope, ui.copy(phase = UpdPhase.INSTALLING, message = "Preparing the install…", progress = null)) {
       val err = try { commit(act, f); null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
       if (err != null) ui = ui.copy(phase = UpdPhase.ERROR, message = "Couldn't start the install: $err")
     }
+  }
+
+  // MainActivity is exported. Only accept results carrying this installation's private token.
+  private const val TOKEN = "install_token"
+  private fun state(ctx: Context) = ctx.getSharedPreferences("installer", Context.MODE_PRIVATE)
+
+  internal fun statusIntent(ctx: Context): Intent {
+    val token = java.util.UUID.randomUUID().toString()
+    state(ctx).edit().putString(TOKEN, token).remove("prompted").apply()
+    return Intent(ctx, MainActivity::class.java).setAction(ACTION_STATUS)
+      .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(TOKEN, token)
+  }
+
+  // Session.commit returns before Android answers. A lost callback must not disable retry forever.
+  internal fun recoverInterrupted(waiting: UpdUi) {
+    if (ui === waiting && (waiting.phase == UpdPhase.INSTALLING || waiting.phase == UpdPhase.CONFIRM)) {
+      ui = UpdUi(UpdPhase.ERROR, "No response from Android. Check for updates again.")
+    }
+  }
+
+  private fun awaitResult() {
+    val waiting = ui
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ recoverInterrupted(waiting) }, 120_000L)
   }
 
   private suspend fun commit(ctx: Context, f: File): Int {
@@ -146,9 +181,10 @@ object Updater {
       session.use {
         withContext(Dispatchers.IO) { session.openWrite("base.apk", 0, f.length()).use { out -> f.inputStream().use { it.copyTo(out, 256 * 1024) }; runCatching { session.fsync(out) } } }
         withContext(Dispatchers.Main) {
-          val intent = Intent(ctx, MainActivity::class.java).setAction(ACTION_STATUS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+          val intent = statusIntent(ctx)
           val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
           session.commit(PendingIntent.getActivity(ctx, id, intent, flags).intentSender)
+          awaitResult()
         }
       }
     } catch (t: Throwable) {
@@ -158,14 +194,27 @@ object Updater {
     return id
   }
 
-  /** PackageInstaller result (MainActivity.onNewIntent). Returns the system confirm intent to start, if any. */
+  /** PackageInstaller result on cold start or onNewIntent. Returns the system confirm intent to start, if any. */
   fun onStatus(ctx: Context, intent: Intent): Intent? {
+    if (intent.action != ACTION_STATUS) return null
+    val token = state(ctx).getString(TOKEN, null) ?: return null
+    if (intent.getStringExtra(TOKEN) != token) return null
     val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
     val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+    if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) state(ctx).edit().remove(TOKEN).remove("prompted").apply()
     when (status) {
       PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+        if (state(ctx).getBoolean("prompted", false)) return null
+        @Suppress("DEPRECATION")
+        val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        if (confirm == null) {
+          ui = UpdUi(UpdPhase.ERROR, "Android didn't provide an install prompt. Try again.")
+          return null
+        }
+        state(ctx).edit().putBoolean("prompted", true).apply()
         ui = ui.copy(phase = UpdPhase.CONFIRM, message = "Confirm the update in Android's prompt.")
-        @Suppress("DEPRECATION") return intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        awaitResult()
+        return confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
       PackageInstaller.STATUS_SUCCESS -> { pendingFile(ctx).delete(); ui = UpdUi(UpdPhase.DONE, "Updated! Tap Zoo restarts on the new version.") }
       PackageInstaller.STATUS_FAILURE_ABORTED -> ui = ui.copy(phase = UpdPhase.ERROR, message = "The install was cancelled.")

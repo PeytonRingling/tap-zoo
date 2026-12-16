@@ -2,11 +2,11 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
   namespace = "com.peyton.toddlergame"
   compileSdk = 34
-  // Release label = versionName ("10" = Tap Zoo v10). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
+  // Release label = versionName ("14.3" = Tap Zoo v14.3). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
   // same commit. versionCode history: 1 = every build up to v8, 2 = v9 (first build with the GitHub updater), 3 = the local
-  // "10-preview" APK, 4 = v10.
+  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3.
   defaultConfig { applicationId = "com.peyton.toddlergame"; minSdk = 26; targetSdk = 34
-    versionCode = (findProperty("vc") as String?)?.toInt() ?: 4; versionName = (findProperty("vn") as String?) ?: "10" }
+    versionCode = (findProperty("vc") as String?)?.toInt() ?: 20; versionName = (findProperty("vn") as String?) ?: "14.3" }
   buildFeatures { compose = true }
   composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

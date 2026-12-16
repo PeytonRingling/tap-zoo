@@ -113,7 +113,13 @@ object Photos {
     }.start()
   }
   /** Deletes the photo and its family voice (v13.9). Needs the photos dir's parent: filesDir. */
-  fun remove(f: File) { f.parentFile?.parentFile?.let { FamilyStore(it).removePhoto(f) } ?: f.delete(); images.removeAll { it.first == f }; broken.remove(f) }
+  fun remove(f: File): Boolean {
+    val root = f.parentFile?.parentFile ?: return false
+    if (!FamilyStore(root).removePhoto(f)) return false
+    images.removeAll { it.first == f }
+    broken.remove(f)
+    return true
+  }
 }
 
 /** Center-cropped photo in a rounded white frame. */
