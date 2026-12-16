@@ -66,7 +66,7 @@ fun DrumsScreen() {
       scale(1f + sq, 1f - sq, c) {
         if (i == 3) { drawLine(Color(0xFF8A86A3), c + Offset(0f, -r * 0.2f), c + Offset(0f, r * 0.9f), r * 0.08f)
           val cy = c.y - r * 0.25f - k * r * 0.1f
-          drawOval(Brush.radialGradient(listOf(Color(0xFFFFF0A8), Color(0xFFF2B93B), Color(0xFFD08F1F)), Offset(c.x - r * 0.3f, cy - r * 0.1f), r * 1.3f), Offset(c.x - r, cy - r * 0.22f), Size(r * 2, r * 0.44f))
+          drawOval(softRadial(listOf(Color(0xFFFFF0A8), Color(0xFFF2B93B), Color(0xFFD08F1F)), Offset(c.x - r * 0.3f, cy - r * 0.1f), r * 1.3f), Offset(c.x - r, cy - r * 0.22f), Size(r * 2, r * 0.44f))
           drawCircle(Color(0xFFB57A14), r * 0.08f, Offset(c.x, cy - r * 0.02f)) }
         else { val col = listOf(Pal.blue, Pal.coral, Pal.mint)[i]; val body = Rect(c.x - r, c.y - r * 0.45f, c.x + r, c.y + r * 0.75f)
           softShadow(Rect(body.left, body.top + r * 0.3f, body.right, body.bottom + r * 0.2f), r * 0.3f, r * 0.25f)

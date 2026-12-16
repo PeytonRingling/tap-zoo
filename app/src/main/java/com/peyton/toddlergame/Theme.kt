@@ -25,6 +25,14 @@ object Pal {
 fun Color.lighten(k: Float) = Color(red + (1 - red) * k, green + (1 - green) * k, blue + (1 - blue) * k, alpha)
 fun Color.darken(k: Float) = Color(red * (1 - k), green * (1 - k), blue * (1 - k), alpha)
 
+/** A radial gradient brush that survives a radius of 0. Android's RadialGradient throws IllegalArgumentException("ending radius
+ *  must be > 0"), and the glows here are sized from things that start at 0 (a star's first frame, a bubble's birth) or from the
+ *  canvas size. A radius this small paints nothing, which is what the 0-sized shape it fills would have drawn anyway. Use this
+ *  instead of Brush.radialGradient everywhere (GradientGuardTest). */
+fun softRadial(colors: List<Color>, center: Offset, radius: Float): Brush =
+  Brush.radialGradient(colors, center, radius.coerceAtLeast(MIN_GRADIENT_RADIUS))
+private const val MIN_GRADIENT_RADIUS = 0.001f
+
 private val blurPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 private val blurCache = HashMap<Int, BlurMaskFilter>()
 
@@ -38,8 +46,8 @@ fun DrawScope.softShadow(rect: Rect, radius: Float, blur: Float, color: Color = 
 /** Glossy soft-3D sphere. */
 fun DrawScope.clayCircle(c: Offset, r: Float, color: Color, shadow: Boolean = true) {
   if (shadow) softShadow(Rect(c.x - r * 0.85f, c.y - r * 0.6f, c.x + r * 0.85f, c.y + r * 1.15f), r, r * 0.28f)
-  drawCircle(Brush.radialGradient(listOf(color.lighten(0.45f), color, color.darken(0.18f)), c + Offset(-r * 0.35f, -r * 0.45f), r * 1.6f), r, c)
-  drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, color.darken(0.25f).copy(alpha = 0.35f)), c, r), r, c)
+  drawCircle(softRadial(listOf(color.lighten(0.45f), color, color.darken(0.18f)), c + Offset(-r * 0.35f, -r * 0.45f), r * 1.6f), r, c)
+  drawCircle(softRadial(listOf(Color.Transparent, Color.Transparent, color.darken(0.25f).copy(alpha = 0.35f)), c, r), r, c)
   rotate(-30f, c + Offset(-r * 0.38f, -r * 0.45f)) { drawOval(Color.White.copy(alpha = 0.42f), c + Offset(-r * 0.62f, -r * 0.62f), Size(r * 0.5f, r * 0.32f)) }
 }
 
@@ -60,7 +68,7 @@ fun DrawScope.meshBg(top: Color, bottom: Color, blobs: List<Pair<Color, Offset>>
   val m = maxOf(size.width, size.height)
   blobs.forEachIndexed { i, (c, f) ->
     val p = Offset(size.width * f.x + kotlin.math.sin(t * 0.2f + i) * m * 0.03f, size.height * f.y + kotlin.math.cos(t * 0.17f + i) * m * 0.03f)
-    drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.55f), c.copy(alpha = 0f)), p, m * 0.45f), m * 0.45f, p)
+    drawCircle(softRadial(listOf(c.copy(alpha = 0.55f), c.copy(alpha = 0f)), p, m * 0.45f), m * 0.45f, p)
   }
 }
 
@@ -98,5 +106,5 @@ fun DrawScope.modeBackdrop(top: Color, bottom: Color, t: Float, night: Boolean =
 /** The shared soft edge: corners sink a touch toward the screen's deeper colour, centring the eye on the play. */
 fun DrawScope.edgeGlow(tint: Color, night: Boolean = false) {
   val r = kotlin.math.hypot(size.width, size.height) * 0.62f
-  drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, tint.darken(0.35f).copy(alpha = if (night) 0.30f else 0.16f)), center, r))
+  drawRect(softRadial(listOf(Color.Transparent, Color.Transparent, tint.darken(0.35f).copy(alpha = if (night) 0.30f else 0.16f)), center, r))
 }

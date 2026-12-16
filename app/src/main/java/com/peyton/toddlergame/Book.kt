@@ -167,7 +167,7 @@ internal fun DrawScope.drawSticker(s: Sticker, c: Offset, r: Float, t: Float, un
     drawIntoCanvas { it.restore() }
     return
   }
-  if (glow) { val g = 0.5f + 0.5f * sin(t * 3f); drawCircle(Brush.radialGradient(listOf(Pal.sun.copy(alpha = 0.55f * g + 0.25f), Color.Transparent), c, r * 1.35f), r * 1.35f, c)
+  if (glow) { val g = 0.5f + 0.5f * sin(t * 3f); drawCircle(softRadial(listOf(Pal.sun.copy(alpha = 0.55f * g + 0.25f), Color.Transparent), c, r * 1.35f), r * 1.35f, c)
     for (i in 0 until 5) { val a = t * 0.8f + i * 1.2566f; drawStar(c + Offset(cos(a), sin(a)) * r * 1.12f, r * 0.08f, Pal.sun.copy(alpha = 0.6f + 0.4f * sin(t * 4 + i))) } }
   drawCircle(Pal.shadow.copy(alpha = 0.2f), r, c + Offset(r * 0.03f, r * 0.07f))
   drawCircle(Color.White, r, c)
@@ -208,23 +208,26 @@ fun StarToast(earned: Int, stars: Int) {
   if (earned != seen) { seen = earned; shownAt = t }
   val k = t - shownAt
   if (k > 3f || k < 0f) return
-  Canvas(Modifier.fillMaxSize()) {
-    val mm = min(size.width, size.height); val jar = Offset(size.width - mm * 0.12f, size.height - mm * 0.14f)
-    val fade = if (k > 2.4f) 1f - (k - 2.4f) / 0.6f else min(1f, k * 4f)
-    val jr = mm * 0.07f
-    // the jar: a round glass with the stars she has so far (up to 12 drawn) inside
-    drawRoundRect(Color.White.copy(alpha = 0.55f * fade), jar - Offset(jr, jr), Size(jr * 2, jr * 2.1f), CornerRadius(jr * 0.6f))
-    drawRoundRect(Color(0xFFE98A6B).copy(alpha = fade), jar - Offset(jr * 0.8f, jr * 1.2f), Size(jr * 1.6f, jr * 0.3f), CornerRadius(jr * 0.15f))
-    for (i in 0 until min(12, max(0, stars - 1))) drawStar(jar + Offset(((i % 4) - 1.5f) * jr * 0.42f, jr * 0.75f - (i / 4) * jr * 0.4f), jr * 0.2f, Pal.sun.copy(alpha = fade))
-    // the new star: pops up in the upper middle, then swoops into the jar
-    val start = Offset(size.width / 2, size.height * 0.3f)
-    val fly = ((k - 0.7f) / 0.9f).coerceIn(0f, 1f); val e = fly * fly * (3 - 2 * fly)
-    val p = Offset(start.x + (jar.x - start.x) * e, start.y + (jar.y - start.y) * e - sin(e * PI.toFloat()) * mm * 0.15f)
-    val pop = if (k < 0.7f) min(1f, k / 0.25f) * (1f + 0.15f * sin(k * 18f) * exp(-k * 4f)) else 1f - e * 0.6f
-    if (fly < 1f) { drawCircle(Brush.radialGradient(listOf(Pal.sun.copy(alpha = 0.5f), Color.Transparent), p, mm * 0.12f * pop), mm * 0.12f * pop, p)
-      rotate(k * 120f, p) { drawStar(p, mm * 0.07f * pop, Pal.sun) } }
-    else drawStar(jar + Offset(0f, jr * 0.2f), jr * 0.28f * (1f + 0.3f * exp(-(k - 1.6f) * 5f)), Pal.sun.copy(alpha = fade))
-  }
+  Canvas(Modifier.fillMaxSize()) { drawStarToast(k, stars) }
+}
+
+/** One frame of the star toast, [k] seconds after the star was earned (0 on the very first frame). */
+internal fun DrawScope.drawStarToast(k: Float, stars: Int) {
+  val mm = min(size.width, size.height); val jar = Offset(size.width - mm * 0.12f, size.height - mm * 0.14f)
+  val fade = if (k > 2.4f) 1f - (k - 2.4f) / 0.6f else min(1f, k * 4f)
+  val jr = mm * 0.07f
+  // the jar: a round glass with the stars she has so far (up to 12 drawn) inside
+  drawRoundRect(Color.White.copy(alpha = 0.55f * fade), jar - Offset(jr, jr), Size(jr * 2, jr * 2.1f), CornerRadius(jr * 0.6f))
+  drawRoundRect(Color(0xFFE98A6B).copy(alpha = fade), jar - Offset(jr * 0.8f, jr * 1.2f), Size(jr * 1.6f, jr * 0.3f), CornerRadius(jr * 0.15f))
+  for (i in 0 until min(12, max(0, stars - 1))) drawStar(jar + Offset(((i % 4) - 1.5f) * jr * 0.42f, jr * 0.75f - (i / 4) * jr * 0.4f), jr * 0.2f, Pal.sun.copy(alpha = fade))
+  // the new star: pops up in the upper middle, then swoops into the jar
+  val start = Offset(size.width / 2, size.height * 0.3f)
+  val fly = ((k - 0.7f) / 0.9f).coerceIn(0f, 1f); val e = fly * fly * (3 - 2 * fly)
+  val p = Offset(start.x + (jar.x - start.x) * e, start.y + (jar.y - start.y) * e - sin(e * PI.toFloat()) * mm * 0.15f)
+  val pop = if (k < 0.7f) min(1f, k / 0.25f) * (1f + 0.15f * sin(k * 18f) * exp(-k * 4f)) else 1f - e * 0.6f
+  if (fly < 1f) { drawCircle(softRadial(listOf(Pal.sun.copy(alpha = 0.5f), Color.Transparent), p, mm * 0.12f * pop), mm * 0.12f * pop, p)
+    rotate(k * 120f, p) { drawStar(p, mm * 0.07f * pop, Pal.sun) } }
+  else drawStar(jar + Offset(0f, jr * 0.2f), jr * 0.28f * (1f + 0.3f * exp(-(k - 1.6f) * 5f)), Pal.sun.copy(alpha = fade))
 }
 
 /** The tile menu's way into the sticker book (top left; the world map has its own book place). A plain tap: it's hers. */

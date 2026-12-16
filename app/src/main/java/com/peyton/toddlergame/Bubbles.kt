@@ -76,7 +76,7 @@ fun BubblesScreen() {
     for (b in m.bubs) {
       val pend = m.pending.any { it.b === b }
       val wob = 1f + 0.04f * sin(t * 3f + b.phase) + (if (pend) 0.1f else 0f); val r = b.r * wob; val c = Offset(b.x, b.y)
-      drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.05f), b.color.copy(alpha = 0.18f), b.color.copy(alpha = 0.55f)), c, r), r, c)
+      drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.05f), b.color.copy(alpha = 0.18f), b.color.copy(alpha = 0.55f)), c, r), r, c)
       drawCircle(b.color.copy(alpha = 0.9f), r, c, style = Stroke(max(3f, r * 0.06f)))
       // iridescent shimmer: a soft pastel rainbow slowly turning around the rim, like a real soap film
       val h0 = t * 35f + b.phase * 57f

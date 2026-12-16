@@ -192,7 +192,7 @@ internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBit
         val b = board.bounceAt[i]?.let { t - it }?.takeIf { it in 0f..FamilyBoard.BOUNCE_SECS }?.let { 1f + 0.08f * sin(it / FamilyBoard.BOUNCE_SECS * PI.toFloat()) } ?: 1f
         val talking = board.speaking == i
         scale(b, b, r.center) {
-          if (talking) drawCircle(Brush.radialGradient(listOf(Pal.sun.copy(alpha = 0.55f), Color.Transparent), r.center, r.width * 0.62f), r.width * 0.62f, r.center)
+          if (talking) drawCircle(softRadial(listOf(Pal.sun.copy(alpha = 0.55f), Color.Transparent), r.center, r.width * 0.62f), r.width * 0.62f, r.center)
           if (img != null) drawFramedPhoto(img, r.center, r.width * 0.92f, ((i % 3) - 1) * 2.5f) else drawPlaceholderFace(r.center, r.width * 0.92f)
           if (talking) for (k in 0 until 3) { val a = (t * 1.5f + k / 3f) % 1f
             drawArc(Pal.coral.copy(alpha = (1 - a) * 0.8f), -40f, 80f, false, Offset(r.right - r.width * 0.25f + a * r.width * 0.12f, r.top + r.height * 0.1f), androidx.compose.ui.geometry.Size(r.width * 0.12f, r.width * 0.2f), style = Stroke(mm * 0.008f)) }

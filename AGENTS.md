@@ -90,6 +90,8 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=â
   moving behind the play) or keeps its meshBg and adds `edgeGlow`. Every trip between screens goes through `go()` in App: an `Iris`
   grows from her last touch in the next screen's `MODE_BG` colour, the screen swaps at 0.26 s, and it opens by 0.62 s; taps are
   swallowed while it runs. A new mode needs a `MODE_BG` entry (TransitionTest checks).
+* Radial gradients (v14.2, GradientGuardTest): always `softRadial(colors, center, radius)` (Theme.kt), never `Brush.radialGradient`. Android throws
+  for a radius <= 0 and glows start at 0 (the star toast's first frame crashed v14.1); the test fails on a raw call.
 * Baby animals (v14, `Baby` in Animals.kt, BabyAnimalsTest): puppy, kitten, calf, piglet, foal, lamb and (by the hen) a chick sit in
   the bottom-right corner of their parent's tile (`AnimalsModel.babySpot`), drawn with `drawCritter(baby = true)` (bigger eyes). A tap
   inside 1.6Ã— the baby's radius goes to the baby (`babyAt`, checked before the parent). All 18 parents stay on one page, unchanged.

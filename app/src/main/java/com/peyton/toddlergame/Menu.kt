@@ -52,7 +52,7 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
   if (elevation > 0f) softShadow(Rect(rc.left + rad * 0.2f, rc.top + rad * 0.4f, rc.right - rad * 0.2f, rc.bottom + rad * 0.25f), rad, rad * 0.45f * elevation, Pal.shadow.copy(alpha = 0.25f))
   clipPath(tmpPath().apply { addRoundRect(RoundRect(rc, CornerRadius(rad))) }) {
     drawRect(Brush.verticalGradient(listOf(c1, c2), rc.top, rc.bottom), rc.topLeft, rc.size)
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), rc.topLeft + Offset(rc.width * 0.2f, rc.height * 0.1f), rc.minDimension * 0.7f), rc.minDimension * 0.7f, rc.topLeft + Offset(rc.width * 0.2f, rc.height * 0.1f))
+    drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), rc.topLeft + Offset(rc.width * 0.2f, rc.height * 0.1f), rc.minDimension * 0.7f), rc.minDimension * 0.7f, rc.topLeft + Offset(rc.width * 0.2f, rc.height * 0.1f))
     val c = rc.center; val s = rc.minDimension
     when (mode) {
       Mode.BALLOONS -> { listOf(Triple(-0.22f, 0.05f, Pal.coral), Triple(0.22f, 0f, Pal.sky), Triple(0f, -0.12f, Pal.sun)).forEachIndexed { i, (dx, dy, col) ->
@@ -63,7 +63,7 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         val fx = sin(t * 0.8f) * s * 0.18f; val dir = if (cos(t * 0.8f) >= 0) 1f else -1f
         scale(dir, 1f, c + Offset(fx, 0f)) { drawFish(c + Offset(fx, sin(t * 2f) * s * 0.03f), s * 0.2f, Pal.tangerine, Color.White, sin(t * 8f) * 18f) } }
       Mode.BUBBLES -> for (i in 0 until 4) { val k = ((t * 0.25f + i * 0.25f) % 1f); val bc = Offset(rc.left + s * (0.25f + 0.17f * i) + sin(t * 2 + i) * s * 0.04f, rc.bottom + s * 0.15f - k * s * 1.3f); val br = s * (0.1f + 0.04f * (i % 2))
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.1f), Pal.vivid[i * 2].copy(alpha = 0.5f)), bc, br), br, bc); drawCircle(Color.White.copy(alpha = 0.8f), br, bc, style = Stroke(s * 0.012f)); drawCircle(Color.White, br * 0.2f, bc + Offset(br * 0.35f, -br * 0.4f)) }
+        drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.1f), Pal.vivid[i * 2].copy(alpha = 0.5f)), bc, br), br, bc); drawCircle(Color.White.copy(alpha = 0.8f), br, bc, style = Stroke(s * 0.012f)); drawCircle(Color.White, br * 0.2f, bc + Offset(br * 0.35f, -br * 0.4f)) }
       Mode.DRUMS -> { for (i in 0 until 4) { val bh = s * (0.4f - i * 0.05f); val bx = rc.left + s * (0.16f + i * 0.18f); val hit = ((t * 3f).toInt() % 4 == i)
           clayRect(Rect(bx, c.y - s * 0.12f - bh / 2, bx + s * 0.13f, c.y - s * 0.12f + bh / 2), s * 0.05f, RAINBOW[i * 2].lighten(if (hit) 0.25f else 0f), 0.6f) }
         val dc = Offset(c.x, c.y + s * 0.3f); drawRoundRect(Brush.horizontalGradient(listOf(Pal.coral.darken(0.1f), Pal.coral.lighten(0.25f), Pal.coral.darken(0.15f)), dc.x - s * 0.25f, dc.x + s * 0.25f), Offset(dc.x - s * 0.25f, dc.y - s * 0.05f), Size(s * 0.5f, s * 0.2f), CornerRadius(s * 0.05f))
@@ -97,7 +97,7 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
       Mode.BALLPIT -> { val cols = listOf(Pal.coral, Pal.sky, Pal.sun, Pal.mint, Pal.pink)
         for (i in 0 until 5) { val bx = rc.left + s * (0.2f + 0.15f * i); val hop = if (i == 2) abs(sin(t * 3f)) * s * 0.28f else 0f; val br = s * (if (i == 2) 0.12f else 0.1f)
           val bc = Offset(bx, rc.bottom - s * 0.16f - hop - (i % 2) * s * 0.1f)
-          drawCircle(Brush.radialGradient(listOf(cols[i].lighten(0.45f), cols[i], cols[i].darken(0.2f)), bc - Offset(br * 0.35f, br * 0.4f), br * 1.5f), br, bc)
+          drawCircle(softRadial(listOf(cols[i].lighten(0.45f), cols[i], cols[i].darken(0.2f)), bc - Offset(br * 0.35f, br * 0.4f), br * 1.5f), br, bc)
           drawOval(Color.White.copy(alpha = 0.55f), bc + Offset(-br * 0.6f, -br * 0.7f), Size(br * 0.5f, br * 0.32f)) } }
       Mode.FLAP -> { val b = Rect(rc.left + s * 0.18f, rc.top + s * 0.36f, rc.right - s * 0.18f, rc.bottom - s * 0.08f)
         drawPath(tmpPath().apply { moveTo(b.left - s * 0.05f, b.top + s * 0.02f); lineTo(c.x, rc.top + s * 0.12f); lineTo(b.right + s * 0.05f, b.top + s * 0.02f); close() }, Color(0xFF8A3B32))
@@ -205,8 +205,8 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
     meshBg(Color(0xFFB9E2FF), Color(0xFFFFEEF5), listOf(Pal.lilac to Offset(0.9f, 0.3f), Color(0xFFFFF0C2) to Offset(0.08f, 0.05f), Pal.blush to Offset(0.2f, 0.9f)), t)
     edgeGlow(Color(0xFFFFEEF5))   // v14 shared soft edge
     val sunC = Offset(size.width * 0.1f - px * 0.02f, size.height * 0.1f - py * 0.02f)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.32f), mm * 0.32f, sunC)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6C9), Color(0xFFFFCF5A)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.13f), mm * 0.1f, sunC)
+    drawCircle(softRadial(listOf(Color(0xFFFFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.32f), mm * 0.32f, sunC)
+    drawCircle(softRadial(listOf(Color(0xFFFFF6C9), Color(0xFFFFCF5A)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.13f), mm * 0.1f, sunC)
     for (i in 0 until 3) softCloud(Offset(((t * 8f + i * size.width / 2.3f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.05f, size.height * (0.08f + 0.06f * i) - py * 0.05f), mm * 0.055f, 0.55f)
     for (i in 0 until 2) softCloud(Offset(((t * 16f + i * size.width / 1.6f + 200f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.12f, size.height * (0.2f + 0.3f * i) - py * 0.1f), mm * 0.09f, 0.8f)
     translate(-px * 0.08f, -py * 0.05f) { hills(Color(0xFFD5EDCC), size.height * 0.84f, size.height * 0.08f, 0f) }
@@ -221,7 +221,7 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
       if (idle && i == attract) s += 0.05f * abs(sin(t * 5f))
       val rc = rc0.translate(Offset(0f, bob))
       scale(s, s, rc.center) {
-        if (i == 0) { drawRoundRect(Brush.radialGradient(listOf(Pal.sun.copy(alpha = 0.45f), Color.Transparent), rc.center, rc.width * 0.75f), rc.topLeft - Offset(rc.width * 0.15f, rc.height * 0.15f), Size(rc.width * 1.3f, rc.height * 1.3f), CornerRadius(rc.width * 0.4f)) }
+        if (i == 0) { drawRoundRect(softRadial(listOf(Pal.sun.copy(alpha = 0.45f), Color.Transparent), rc.center, rc.width * 0.75f), rc.topLeft - Offset(rc.width * 0.15f, rc.height * 0.15f), Size(rc.width * 1.3f, rc.height * 1.3f), CornerRadius(rc.width * 0.4f)) }
         drawModeIcon(mode, rc, t)
         if (i == 0) { val bc = Offset(rc.right - rc.width * 0.1f, rc.top + rc.width * 0.1f); clayCircle(bc, rc.width * 0.075f, Pal.sun); drawStar(bc, rc.width * 0.05f, Color.White, t * 30f) }
       }
