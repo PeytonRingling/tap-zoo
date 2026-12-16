@@ -42,9 +42,11 @@ enum class Mode(val tile: Boolean = true) {
 }
 
 object Prefs {
-  private var sp: android.content.SharedPreferences? = null
+  internal var sp: android.content.SharedPreferences? = null
+    private set
   fun init(c: Context) {
     sp = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
+    PlayOptions.load()
     // Music volume used to be the single volume: pin it once so changing sound effects later doesn't move the music.
     sp?.let { p -> if (!p.contains("mvol")) p.edit().putInt("mvol", volume).apply() }
   }
@@ -86,7 +88,7 @@ object Prefs {
   fun resetFavorites() { sp?.edit()?.remove("plays")?.apply() }
   /** Parent switch: menu ordered by most played (default) or always in the default order. */
   var favoritesFirst: Boolean get() = try { sp?.getBoolean("favfirst", true) ?: true } catch (_: Exception) { true }; set(v) { sp?.edit()?.putBoolean("favfirst", v)?.apply() }
-  fun volumeGain(v: Int) = v / 5f
+  fun volumeGain(v: Int) = v / 5f * if (PlayOptions.calm) 0.55f else 1f
 }
 
 /** The tiles v12 had, for sets saved before `modeknown` was written. */
@@ -127,7 +129,7 @@ fun rememberTicker(step: (dt: Float, t: Float) -> Unit = { _, _ -> }): State<Flo
     lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       var last = -1L
       while (true) withFrameNanos { n ->
-        val dt = frameDt(last, n); last = n; t += dt; cb.value(dt, t); time.floatValue = t
+        val dt = frameDt(last, n) * if (PlayOptions.calm && PlayOptions.slowMotion) 0.72f else 1f; last = n; t += dt; cb.value(dt, t); time.floatValue = t
       }
     }
   }
@@ -207,7 +209,7 @@ class Particles(private val max: Int = 450) {
   internal fun pooled() = free.size
   var gravity = 900f
   fun burst(x: Float, y: Float, n: Int, colors: List<Color> = RAINBOW, kind: Int = 0, speed: Float = 700f, size: Float = 14f, up: Float = 250f, decay: Float = 0.9f) {
-    repeat(n) {
+    repeat(if (PlayOptions.calm) (n + 2) / 3 else n) {
       if (list.size >= max) return
       val a = Random.nextFloat() * 2 * PI.toFloat(); val s = speed * (0.3f + Random.nextFloat() * 0.7f)
       val vx = cos(a) * s; val vy = sin(a) * s - up; val col = colors.random(); val sz = size * (0.6f + Random.nextFloat() * 0.8f)
@@ -299,9 +301,17 @@ fun HoldButton(modifier: Modifier, gear: Boolean, seconds: Float = if (gear) 3f 
   }
   Canvas(modifier.padding(22.dp).size(54.dp).pointerInput(Unit) {
     awaitEachGesture {
-      awaitFirstDown().consume(); holding = true
-      do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed })
-      holding = false
+      val first = awaitFirstDown()
+      first.consume()
+      holding = true
+      try {
+        while (holding) {
+          val event = awaitPointerEvent()
+          val finger = event.changes.firstOrNull { it.id == first.id } ?: break
+          if (!finger.pressed || finger.isConsumed || !insideHold(finger.position, size.width, size.height)) break
+          finger.consume()
+        }
+      } finally { holding = false }
     }
   }) {
     val r = size.minDimension / 2; val c = center

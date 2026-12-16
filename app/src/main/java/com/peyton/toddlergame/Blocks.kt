@@ -79,6 +79,14 @@ internal class BlocksModel(private val sink: SoundSink = GameSound, private val 
     if (!p.x.isFinite() || !p.y.isFinite() || w < 2f || h < 2f) return
     lastTouch = t; downAt[id] = p; lastPos[id] = p; lastMoveT = t
     if (held != null) return
+    if (PlayOptions.adaptive) {
+      val chip = choices.indices.firstOrNull { (p - sample(it)).getDistance() < size() * 0.56f }
+      if (chip != null) {
+        downAt.remove(id); lastPos.remove(id)
+        if (!falling()) { selected = choices[chip]; dropOrQueue() }
+        return
+      }
+    }
     val grabR = size() * 0.85f
     val grab = loose.filter { !it.fading() }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < grabR }
     if (grab != null) { held = grab; heldId = id; grab.vx = 0f; grab.vy = 0f; grab.vrot = 0f; sink.haptic(); return }
@@ -135,7 +143,8 @@ internal class BlocksModel(private val sink: SoundSink = GameSound, private val 
 
   private fun drop() {
     makeRoom(); val s = size(); colorIdx = (colorIdx + 1 + rnd.nextInt(2)) % Pal.vivid.size
-    val b = Block(towerX() + (rnd.nextFloat() - 0.5f) * s * 0.16f, -s, Pal.vivid[colorIdx], tower.size % 3, tower.size, t)
+    val b = Block(towerX() + (rnd.nextFloat() - 0.5f) * s * 0.16f, -s, selected ?: Pal.vivid[colorIdx], tower.size % 3, tower.size, t)
+    selected = null
     val v0 = s * 2f; val dist = slotY(b.slot) - b.y
     b.vy = v0; b.g = (2f * (dist - v0 * DROP_SECS) / (DROP_SECS * DROP_SECS)).coerceAtLeast(0f); tower += b
     sink.play(Sfx.swish, 0.2f); sink.haptic()
@@ -148,7 +157,18 @@ internal class BlocksModel(private val sink: SoundSink = GameSound, private val 
     victim.fadeAt = t
   }
 
+  var goal = 2
+  val choices = listOf(Pal.coral, Pal.sky, Pal.sun)
+  private var selected: Color? = null
+  fun template(slot: Int) = choices[(rounds + slot * 2) % choices.size]
+  fun sample(i: Int) = Offset(w * 0.13f, h * 0.42f + size() * 1.14f * i)
   private fun land(b: Block) {
+    if (tower.size == goal) {
+      if (sink === GameSound) Finds.award?.invoke("tower")
+      if (PlayOptions.adaptive && tower.indices.all { tower[it].color == template(it) }) {
+        sink.play(Sfx.twinkle, 0.4f); goal = min(goal + 1, height())
+      }
+    }
     b.falling = false; b.y = slotY(b.slot); b.x = towerX(); b.vx = 0f; b.vy = 0f; b.rot = 0f; b.vrot = 0f; b.landedAt = t
     sink.play(Sfx.comboNotes[b.slot.coerceIn(0, Sfx.comboNotes.size - 1)], 0.5f); sink.play(Sfx.boings[1], 0.18f)
     parts.burst(b.x, b.y + size() * 0.5f, 8, listOf(Color.White, b.color.lighten(0.4f)), kind = 0, speed = size() * 2.5f, size = size() * 0.06f, up = 0f, decay = 2f)
@@ -260,6 +280,19 @@ fun BlocksScreen() {
     for (i in 0..8) drawLine(Color(0xFFC98E5E), Offset(size.width * i / 8f, fl), Offset(size.width * i / 8f, size.height), s * 0.02f)
     // a soft rug under the tower
     drawOval(Color(0xFF9FD8F5).copy(alpha = 0.55f), Offset(m.towerX() - s * 1.5f, fl - s * 0.12f), Size(s * 3f, s * 0.4f))
+    if (PlayOptions.adaptive) for (i in m.choices.indices) {
+      val c = m.sample(i)
+      drawCircle(Color.White, s * 0.5f, c)
+      drawCircle(m.choices[i], s * 0.43f, c)
+      if (m.tower.size < m.goal && m.choices[i] == m.template(m.tower.size))
+        drawStar(c, s * 0.23f, Color.White)
+    }
+    if (PlayOptions.adaptive) for (j in 0 until min(m.goal, m.height())) {
+      val p = Offset(size.width * 0.82f, fl - (j + 0.5f) * s * 0.65f)
+      val color = m.template(j)
+      drawRoundRect(color, p - Offset(s * 0.29f, s * 0.29f), Size(s * 0.58f, s * 0.58f), androidx.compose.ui.geometry.CornerRadius(s * 0.09f))
+      if (m.tower.getOrNull(j)?.color == color) drawStar(p, s * 0.19f, Color.White)
+    }
     for (b in m.tower) drawBlock(b, s, t)
     val held = m.held
     for (b in m.loose) if (b !== held) drawBlock(b, s, t, b.fade(t))

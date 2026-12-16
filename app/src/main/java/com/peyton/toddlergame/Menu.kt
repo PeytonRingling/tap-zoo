@@ -276,7 +276,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
           BasicText("Favorites first", style = label)
-          BasicText("Menu shows the most played games first (changes next time the menu opens).", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
+          BasicText("Pinned games come first. Sort the remaining tiles by plays.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
         }
         Box(Modifier.testTag("favorites_toggle").size(64.dp, 36.dp).background(if (favFirst) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { favFirst = !favFirst; Prefs.favoritesFirst = favFirst },
           contentAlignment = if (favFirst) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
@@ -284,6 +284,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       Box(Modifier.testTag("favorites_reset").background(if (favReset) Color(0xFFE4E2F2) else Color(0xFF4D96FF), RoundedCornerShape(14.dp))
         .clickable { Prefs.resetFavorites(); favReset = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         BasicText(if (favReset) "Favorites reset" else "Reset favorites", style = label.copy(color = if (favReset) Color(0xFF666677) else Color.White, fontSize = 15.sp)) }
+      ParentOptions(enabled)
       // Wraps onto a second line instead of scrolling sideways, so every switch (Pond is the 5th) is always visible.
       @OptIn(ExperimentalLayoutApi::class)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

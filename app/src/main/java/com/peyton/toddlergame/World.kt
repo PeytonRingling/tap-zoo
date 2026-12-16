@@ -141,6 +141,7 @@ fun WorldScreen(enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPi
 
 @Composable
 internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPick: (Mode) -> Unit, sink: SoundSink = GameSound) {
+  val garden = remember { Garden() }
   val pick by rememberUpdatedState(onPick); val setFocus by rememberUpdatedState(onFocus)
   var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
   val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.15f) { opening = null; pick(mo) } } }   // a quick pop, then the iris (App) takes her in
@@ -148,13 +149,15 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
   m.setup(m.w, m.h, cornerPx, enabled, focus)   // the parent's games and the place; the size comes from layout and draw, never composition
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.fit(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p ->
     if (opening != null) return@multiTouch
+    if (m.focus == null && garden.touch(p, m, sink)) return@multiTouch
     when (val r = m.tap(p)) {
       is WorldTap.Open -> { sink.play(Sfx.chime, 0.5f); sink.haptic(false); opening = r.mode to m.t }
       is WorldTap.Enter -> { enterSound(r.area, sink); sink.haptic(false); setFocus(r.area) }
       WorldTap.Back -> { sink.play(Sfx.whoosh, 0.3f); setFocus(null) }
       WorldTap.Nothing -> sink.play(Sfx.bells[(p.x / max(1f, m.w) * 9).toInt().coerceIn(0, 9)], 0.25f)
     }
-  })) { drawWorld(m, time.value) }
+  }, onMove = { _, p -> garden.follow(p, m.t) })) { drawWorld(m, time.value); if (m.focus == null && m.zoom < 0.1f) garden.draw(this, m) }
+  if (focus == null) PinRow(enabled, onPick)
 }
 
 /** The world as drawn: the whole scene zooming toward the place she walked into, then that place's cards. */

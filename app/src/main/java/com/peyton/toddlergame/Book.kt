@@ -102,7 +102,7 @@ fun BookScreen() {
   val stars = remember { Prefs.starBank().stars }
   val m = remember { BookModel(stars, Prefs.stickersSeen) }
   LaunchedEffect(Unit) { Prefs.stickersSeen = m.unlocked }   // seen now: they glow this visit only
-  BookScreenFor(m)
+  SceneOrBook(m)
 }
 
 @Composable
@@ -234,6 +234,7 @@ internal fun DrawScope.drawStarToast(k: Float, stars: Int) {
 @Composable
 fun BookButton(modifier: Modifier, onTap: () -> Unit) {
   val time = rememberTicker()
+  val fresh = remember { hasNewStickers() }
   Canvas(modifier.padding(22.dp).size(54.dp).testTag("book_button").pointerInput(Unit) { detectTapGestures { onTap() } }) {
     val r = size.minDimension / 2; val c = center; val t = time.value
     drawCircle(Color.White.copy(alpha = 0.9f), r, c)
@@ -243,5 +244,6 @@ fun BookButton(modifier: Modifier, onTap: () -> Unit) {
     drawLine(Color(0x33000000), Offset(c.x, b.top + r * 0.08f), Offset(c.x, b.bottom - r * 0.08f), r * 0.05f)
     drawStar(Offset(c.x + r * 0.27f, c.y), r * 0.2f * (1 + 0.08f * sin(t * 3f)), Pal.sun)
     drawHeart(Offset(c.x - r * 0.27f, c.y), r * 0.17f, Pal.pink)
+    if (fresh) drawStar(Offset(c.x + r * 0.68f, c.y - r * 0.65f), r * 0.39f, Pal.coral)
   }
 }

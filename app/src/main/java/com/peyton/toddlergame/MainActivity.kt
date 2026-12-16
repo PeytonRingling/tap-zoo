@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() {} })
     hideBars()
     intent?.let { handleInstallResult(it) }
-    val start = intent?.getStringExtra("screen")
+    val start = if (!PlayOptions.hasPin && PlayOptions.minutes == 0) intent?.getStringExtra("screen") else null
     setContent { App(start, onExit = { unlock(); finishAndRemoveTask() }, onLock = { on -> if (on) lock() else unlock() }) }
   }
   override fun onResume() { super.onResume(); Audio.start(); BgMusic.resume(); AnimalSounds.resume(); hideBars()
@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
   fun lock() { if (!Prefs.kidLock || isLocked()) return; try { startLockTask() } catch (_: Exception) {} }
   fun unlock() { if (!isLocked()) return; try { stopLockTask() } catch (_: Exception) {} }
   private fun isLocked() = (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
-  override fun onPause() { super.onPause(); Audio.stop(); BgMusic.pause(); AnimalSounds.pause() }
+  override fun onPause() { super.onPause(); VoicePlayer.stop(); Audio.stop(); BgMusic.pause(); AnimalSounds.pause() }
   override fun onDestroy() { super.onDestroy(); if (isFinishing) AnimalSounds.release() }
   override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }
   private fun hideBars() {
@@ -86,13 +86,33 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var screen by remember { mutableStateOf(start?.let { runCatching { Mode.valueOf(it) }.getOrNull() }) }
-  var settings by remember { mutableStateOf(start == "SETTINGS") }
+  var settings by remember { mutableStateOf(start == "SETTINGS" && !PlayOptions.hasPin) }
+  var gate by remember { mutableStateOf(false) }
+  var expired by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  var elapsed by androidx.compose.runtime.saveable.rememberSaveable(PlayOptions.minutes) { mutableStateOf(0f) }
+  fun parents() { if (PlayOptions.hasPin) gate = true else settings = true }
+  fun resumePlay() { if (expired) elapsed = 0f; expired = false; settings = false; onLock(true) }
   // v14: home is the play world unless a parent picked the tile menu; "MENU"/"WORLD" force one (screenshots, tests).
   var homeMap by remember { mutableStateOf(when (start) { "MENU" -> false; "WORLD" -> true; else -> Prefs.homeMap }) }
   var area by remember { mutableStateOf<Area?>(null) }
   // v14 stars: active play earns them (StarBank); the toast shows each new one flying into the jar
   val bank = remember { Prefs.starBank() }
   var earned by remember { mutableIntStateOf(0) }
+  var celebration by remember { mutableStateOf<Sticker?>(null) }
+  fun reward() {
+    Prefs.saveStars(bank); earned++
+    GameSound.play(Sfx.twinkle, 0.35f)
+    celebration = Sticker.entries.firstOrNull { it.need == bank.stars }
+  }
+  DisposableEffect(bank) {
+    Finds.award = { key ->
+      if (Prefs.sp?.contains("found.$key") == false && bank.discovery(java.time.LocalDate.now().toEpochDay())) {
+        Prefs.sp?.edit()?.putBoolean("found.$key", true)?.apply()
+        reward()
+      }
+    }
+    onDispose { Finds.award = null }
+  }
   var enabled by remember { mutableStateOf(Prefs.enabled) }
   // v14: every trip between screens goes through one iris (Transition.kt) that opens from her last touch
   var iris by remember { mutableStateOf<Iris?>(null) }
@@ -103,9 +123,17 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var musicVol by remember { mutableIntStateOf(Prefs.musicVolume) }
   val ctx = androidx.compose.ui.platform.LocalContext.current
   LaunchedEffect(Unit) { Photos.load(ctx) }
-  LaunchedEffect(screen, musicSlots, musicVol) {
+  val archive = rememberFamilyArchive()
+  SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.FAMILY, Mode.PIANO) }
+  SessionClock(!settings && !gate && !expired && screen != Mode.BEDTIME && PlayOptions.minutes > 0) { seconds ->
+    elapsed += seconds
+    if (elapsed >= PlayOptions.minutes * 60) {
+      expired = true; iris = null; screen = null; area = null
+    }
+  }
+  LaunchedEffect(screen, musicSlots, musicVol, expired) {
     val pick = MusicDirector.trackFor(screen, musicSlots, musicVol) { BgMusic.has(ctx, it) }
-    if (pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
+    if (!expired && pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
   }
   LaunchedEffect(screen) {
     if (!StarBank.earns(screen)) return@LaunchedEffect
@@ -113,7 +141,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     try {
       while (true) { val n = withFrameNanos { it }
         if (n - dayAt > 60_000_000_000L) { day = java.time.LocalDate.now().toEpochDay(); dayAt = n }   // the date, re-read once a minute (no per-frame allocation)
-        if (bank.tick((n - last) / 1e9f, screen, day)) { Prefs.saveStars(bank); earned++; GameSound.play(Sfx.twinkle, 0.35f) }
+        if (bank.tick((n - last) / 1e9f, screen, day)) reward()
         last = n }
     } finally { Prefs.saveStars(bank) }
   }
@@ -122,10 +150,10 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { bank.touch(); lastDown[0] = it.position.x; lastDown[1] = it.position.y } } }
   }) {
     // the iris hides the swap, so the content itself just changes (a short fade only for any direct jump without an iris)
-    AnimatedContent(screen, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) }, label = "screens") { scr ->
+    if (!expired) AnimatedContent(screen, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) }, label = "screens") { scr ->
       when (scr) {
         null -> if (homeMap) WorldScreen(enabled, area, onFocus = { area = it }) { Prefs.recordPlay(it); go(it); onLock(true) }
-                else MenuScreen(menuOrder.order.filter { it in enabled }) { Prefs.recordPlay(it); go(it); onLock(true) }
+                else MenuScreen(PlayOptions.pinnedFirst(menuOrder.order.filter { it in enabled })) { Prefs.recordPlay(it); go(it); onLock(true) }
         Mode.BALLOONS -> BalloonsScreen()
         Mode.AQUARIUM -> AquariumScreen()
         Mode.DRUMS -> DrumsScreen()
@@ -147,19 +175,24 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.BOOK -> BookScreen()
       }
     }
-    if (screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.FAMILY && screen != Mode.BOOK) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
+    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.FAMILY && screen != Mode.BOOK) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (screen != null) StarToast(earned, bank.stars)
-    if (screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }
-    if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { settings = true }
+    celebration?.let { s -> key(s) { StickerCelebration(s) { celebration = null } } }
+    if (!expired && screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }
+    if (expired) RestScreen()
+    if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { parents() }
     else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); go(null) }
     iris?.let { ir -> IrisOverlay(ir, onSwap = { screen = it }, onDone = { iris = null }) }
-    if (settings) SettingsPanel(enabled, onToggle = { mo ->
+    if (gate) ParentGate({ gate = false }, { gate = false; settings = true })
+    if (settings) CompositionLocalProvider(LocalFamilyArchive provides archive) {
+      SettingsPanel(enabled, onToggle = { mo ->
       val n = if (mo in enabled) enabled - mo else enabled + mo
       if (n.isNotEmpty()) { enabled = n; Prefs.enabled = n }
-    }, onClose = { menuOrder.refresh(); settings = false; onLock(true) }, onExit = onExit, onKidLock = { on -> Prefs.kidLock = on; onLock(on) }, onMusicSlots = { musicSlots = it }, onMusicVolume = { musicVol = it },
-      onBedtime = { settings = false; go(Mode.BEDTIME); onLock(true) },
+    }, onClose = { menuOrder.refresh(); resumePlay() }, onExit = onExit, onKidLock = { on -> Prefs.kidLock = on; onLock(on) }, onMusicSlots = { musicSlots = it }, onMusicVolume = { musicVol = it },
+      onBedtime = { resumePlay(); go(Mode.BEDTIME) },
       homeMap = homeMap, onHome = { homeMap = it; Prefs.homeMap = it; area = null })
+    }
   }
 }

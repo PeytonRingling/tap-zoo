@@ -48,7 +48,7 @@ internal class WhereModel(private val sink: SoundSink = GameSound, private val r
   var asks = 0; private set
   var idleAsks = 0; private set
   /** When each animal's mouth moves (its clip playing). */
-  val talkFrom = FloatArray(HARD); val talkUntil = FloatArray(HARD); val wiggleAt = FloatArray(HARD) { -100f }
+  val talkFrom = FloatArray(6); val talkUntil = FloatArray(6); val wiggleAt = FloatArray(6) { -100f }
   private var askAt: Float? = null; private var askSoft = false
   private var nextRoundAt: Float? = null
   private var lastTouch = 0f; private var voiceUntil = 0f
@@ -60,7 +60,8 @@ internal class WhereModel(private val sink: SoundSink = GameSound, private val r
     return bag.removeAt(0).also { last = it }
   }
 
-  fun count() = if (round < EASY_ROUNDS) EASY else HARD
+  private val guide = Guide()
+  fun count() = if (PlayOptions.adaptive) 2 + guide.level else if (round < EASY_ROUNDS) EASY else HARD
 
   fun resize(width: Float, height: Float) {
     if (!(width > 0f && height > 0f) || (width == w && height == h)) return
@@ -115,6 +116,8 @@ internal class WhereModel(private val sink: SoundSink = GameSound, private val r
     idleAsks = 0
     val k = choices[i]
     if (k == target) {
+      if (sink === GameSound) Finds.award?.invoke("where")
+      guide.hit(true)
       foundAt = t; askAt = null; hintAt = null
       sink.play(Sfx.chime, CHIME_GAIN); sink.haptic(false)
       val cheer = sink.clip(AnimalSounds.YAY)
@@ -124,6 +127,7 @@ internal class WhereModel(private val sink: SoundSink = GameSound, private val r
       voiceUntil = talkUntil[i]
       nextRoundAt = talkUntil[i] + NEXT_ROUND_GAP
     } else {
+      guide.hit(false)
       wiggleAt[i] = t
       if (t < talkUntil[i]) return                    // already saying its name: one voice, no pile-up
       sink.animal(k)

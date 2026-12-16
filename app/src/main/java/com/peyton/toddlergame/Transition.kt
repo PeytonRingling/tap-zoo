@@ -38,7 +38,7 @@ fun IrisOverlay(iris: Iris, onSwap: (Mode?) -> Unit, onDone: () -> Unit) {
   LaunchedEffect(iris.id) {
     val start = withFrameNanos { it }; var swapped = false
     while (true) {
-      val n = withFrameNanos { it }; p = (n - start) / 1e9f
+      val n = withFrameNanos { it }; p = (n - start) / 1e9f * if (PlayOptions.calm) 0.7f else 1f
       if (!swapped && p >= IrisTiming.COVER) { swapped = true; swap(iris.to) }
       if (p >= IrisTiming.TOTAL) { done(); break }
     }

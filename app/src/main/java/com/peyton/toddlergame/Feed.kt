@@ -114,7 +114,17 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
     f.state = FoodState.FLYING; f.flyT0 = t; f.fromX = f.x; f.fromY = f.y; sink.play(Sfx.wheee, 0.25f)
   }
 
+  val guide = Guide()
+  var wanted = 0
   private fun eat(f: Food) {
+    if (PlayOptions.adaptive) {
+      guide.hit(f.slot == wanted)
+      if (f.slot == wanted) {
+        sink.play(Sfx.twinkle, 0.4f)
+        wanted = (wanted + 1 + guide.level % 3) % foods.size
+      }
+    }
+    if (sink === GameSound && eaten == 4) Finds.award?.invoke("feed")
     f.state = FoodState.EATEN; f.eatenAt = t; f.x = mouth.x; f.y = mouth.y
     bites++; eaten++; chompAt = t
     run = if (t - lastBite <= LADDER_GAP) run + 1 else 0; lastBite = t
@@ -248,7 +258,14 @@ internal fun FeedScreenFor(m: FeedModel) {
       val rr = m.foodR * s * (if (f.state == FoodState.HELD) 1.15f else 1f) * (if (f.state == FoodState.FLYING) 1f - 0.3f * ((t - f.flyT0) / FeedModel.FLY).coerceIn(0f, 1f) else 1f)
       drawFood(f.kind, Offset(f.x, f.y + bob), rr, if (f.state == FoodState.FLYING) (t - f.flyT0) * 500f else sin(t * 1.5f + f.slot) * 6f)
     }
+    if (PlayOptions.adaptive) {
+      val c = Offset(mc.x + m.monsterR * 1.35f, mc.y - m.monsterR * 0.85f)
+      drawCircle(Color.White, mm * 0.081f, c)
+      drawFood(m.foods[m.wanted].kind, c, mm * 0.05f)
+      val f = m.foods[m.wanted]
+      if (m.guide.level < 2 && f.state == FoodState.IDLE) drawHand(Offset(f.x, f.y), mm * 0.045f, abs(sin(t * 3f)))
+    }
     m.parts.draw(this)
-    if (t - m.lastTouch > FeedModel.IDLE_HINT) m.foods.firstOrNull { it.state == FoodState.IDLE }?.let { drawHand(Offset(it.x, it.y), mm * 0.05f, abs(sin(t * 3f))) }
+    if (!PlayOptions.adaptive && t - m.lastTouch > FeedModel.IDLE_HINT) m.foods.firstOrNull { it.state == FoodState.IDLE }?.let { drawHand(Offset(it.x, it.y), mm * 0.05f, abs(sin(t * 3f))) }
   }
 }

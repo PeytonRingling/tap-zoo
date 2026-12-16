@@ -1,0 +1,175 @@
+package com.peyton.toddlergame
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.*
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import android.util.Base64
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import kotlinx.coroutines.*
+
+internal fun insideHold(p: Offset, w: Int, h: Int) = p.x >= 0 && p.y >= 0 && p.x < w && p.y < h
+
+internal object PlayOptions {
+  var calm by mutableStateOf(false)
+  var adaptive by mutableStateOf(false)
+  var minutes by mutableIntStateOf(0)
+  var pins by mutableStateOf(emptyList<Mode>())
+  var slowMotion = true
+  var hasPin by mutableStateOf(false)
+  fun load() {
+    val p = Prefs.sp ?: return
+    calm = p.getBoolean("calm", false)
+    adaptive = p.getBoolean("adaptive", false)
+    minutes = p.getInt("limit", 0)
+    pins = p.getString("pinned", "")!!.split(",").mapNotNull { n -> Mode.TILES.find { it.name == n } }
+    hasPin = p.contains("parentCode")
+  }
+  fun pinnedFirst(list: List<Mode>) = pins.filter { it in list } + list.filterNot { it in pins }
+  fun save() {
+    Prefs.sp?.edit()?.putBoolean("calm", calm)?.putBoolean("adaptive", adaptive)?.putInt("limit", minutes)
+      ?.putString("pinned", pins.joinToString(",") { it.name })?.apply()
+    Audio.volume = Prefs.volumeGain(Prefs.volume)
+    BgMusic.musicGain = Prefs.volumeGain(Prefs.musicVolume)
+    BgMusic.refresh()
+  }
+  private fun key(digits: String, salt: ByteArray): ByteArray {
+    val spec = PBEKeySpec(digits.toCharArray(), salt, 120000, 256)
+    return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded } finally { spec.clearPassword() }
+  }
+  suspend fun setCode(digits: String?) {
+    val code = digits?.let {
+      val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+      withContext(Dispatchers.Default) { Base64.encodeToString(salt + key(it, salt), Base64.NO_WRAP) }
+    }
+    Prefs.sp?.edit()?.putString("parentCode", code)?.apply()
+    hasPin = code != null
+  }
+  suspend fun matches(digits: String): Boolean {
+    val encoded = Prefs.sp?.getString("parentCode", null) ?: return false
+    return withContext(Dispatchers.Default) {
+      val data = Base64.decode(encoded, Base64.NO_WRAP)
+      data.size == 48 && java.security.MessageDigest.isEqual(data.copyOfRange(16, 48), key(digits, data.copyOf(16)))
+    }
+  }
+}
+
+@Composable internal fun Chip(text: String, active: Boolean = false, click: () -> Unit) {
+  Box(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+    .background(if (active) Color(0xFF26558C) else Color(0xFFE7EFFB), RoundedCornerShape(16.dp))
+    .clickable(onClick = click).padding(12.dp), contentAlignment = Alignment.Center) {
+    BasicText(text, style = TextStyle(fontSize = 16.sp, color = if (active) Color.White else Color(0xFF213451)))
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun ParentOptions(enabled: Set<Mode>) {
+  val o = PlayOptions
+  var pin by remember { mutableStateOf(false) }
+  var fav by remember { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Chip("Calm mode " + if (o.calm) "on" else "off", o.calm) { o.calm = !o.calm; o.save() }
+    Chip("Adaptive play " + if (o.adaptive) "on" else "off", o.adaptive) { o.adaptive = !o.adaptive; o.save() }
+    Chip(if (o.hasPin) "Remove parent PIN" else "Set parent PIN", o.hasPin) {
+      if (o.hasPin) scope.launch { o.setCode(null) } else pin = true
+    }
+  }
+  BasicText("Adaptive play adds optional challenges in Where, Feed, Piano, Blocks, Balloons and Family. Turn it off for free play.")
+  BasicText("Playtime per session • Bedtime and parent settings pause the timer")
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    for (m in listOf(0, 10, 15, 20, 30)) Chip(if (m == 0) "Off" else "$m min", o.minutes == m) { o.minutes = m; o.save() }
+  }
+  Chip("Pin favorite games (" + o.pins.size + "/3)", fav) { fav = !fav }
+  if (fav) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    for (m in Mode.TILES.filter { it in enabled }) Chip(m.name.lowercase().replaceFirstChar { it.uppercase() }, m in o.pins) {
+      o.pins = if (m in o.pins) o.pins - m else (o.pins + m).takeLast(3)
+      o.save()
+    }
+  }
+  if (pin) androidx.compose.ui.window.Dialog(onDismissRequest = { pin = false }) {
+    CodePad(true, { pin = false }, { pin = false })
+  }
+}
+
+@Composable private fun CodePad(setup: Boolean, cancel: () -> Unit, accept: () -> Unit) {
+  var first by remember { mutableStateOf("") }
+  var digits by remember { mutableStateOf("") }
+  var error by remember { mutableStateOf("") }
+  var busy by remember { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
+  Column(Modifier.background(Color.White, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(16.dp),
+    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    if (setup) BasicText("Keep this PIN somewhere safe. You need it to reopen settings.")
+    BasicText(if (!setup) "Parent PIN" else if (first.isEmpty()) "Choose four digits" else "Repeat your PIN")
+    BasicText(error + "  " + "●".repeat(digits.length) + "○".repeat(4 - digits.length))
+    for (row in listOf("123","456","789","←0×")) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      for (key in row) Chip(key.toString()) {
+        if (!busy) when (key) {
+          '×' -> cancel()
+          '←' -> digits = digits.dropLast(1)
+          else -> {
+            error = ""; digits += key
+            if (digits.length == 4) {
+              val code = digits; digits = ""
+              if (setup && first.isEmpty()) first = code
+              else {
+                busy = true
+                scope.launch {
+                  if (setup && first == code) { PlayOptions.setCode(code); accept() }
+                  else if (!setup && PlayOptions.matches(code)) accept()
+                  else { first = ""; error = "Try again"; delay(700) }
+                  busy = false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    Chip("Cancel", click = cancel)
+  }
+}
+
+@Composable internal fun ParentGate(cancel: () -> Unit, accept: () -> Unit) {
+  Box(Modifier.fillMaxSize().background(Color(0xCC152444)).clickable(enabled = true) { cancel() },
+    contentAlignment = Alignment.Center) { CodePad(false, cancel, accept) }
+}
+
+@Composable internal fun SessionClock(active: Boolean, tick: (Float) -> Unit) {
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  val update by rememberUpdatedState(tick)
+  LaunchedEffect(active, lifecycle) {
+    if (active) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      var last = android.os.SystemClock.elapsedRealtime()
+      while (true) {
+        delay(1000)
+        val now = android.os.SystemClock.elapsedRealtime()
+        update((now - last) / 1000f)
+        last = now
+      }
+    }
+  }
+}
+
+@Composable internal fun RestScreen() {
+  Box(Modifier.fillMaxSize().background(Color(0xFF203257)), contentAlignment = Alignment.Center) {
+    BasicText("Time for a little rest\n\nHold the gear to start again", style = TextStyle(color = Color.White, fontSize = 21.sp))
+  }
+}

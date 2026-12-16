@@ -1,5 +1,8 @@
 package com.peyton.toddlergame
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import android.content.Context
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -150,7 +153,7 @@ internal object VoicePlayer {
 }
 
 internal enum class TakeResult(val message: String?) {
-  SAVED(null),
+  SAVED(null), REVIEW(null),
   SHORT("That was too short. Tap Record, say the name, then tap Stop."),
   STORAGE("Couldn't save the recording. Check available storage and try again."),
   FAILED("Recording stopped unexpectedly. Please try again.")
@@ -194,6 +197,7 @@ internal class VoiceRecorder(private val c: Context, private val store: FamilySt
     val p = photo ?: return TakeResult.FAILED
     rec = null; photo = null
     val ok = try { r.stop(); true } catch (_: Exception) { false } finally { runCatching { r.release() } }
+    if (ok && store.tmpFor(p).length() >= FamilyStore.MIN_BYTES) return TakeResult.REVIEW
     if (ok) return store.commit(p)
     store.discard(p)
     return TakeResult.FAILED
@@ -215,13 +219,59 @@ fun FamilyScreen() {
   FamilyScreenFor(board, faces)
 }
 
+// Dropping below RESUMED cancels a scheduled prompt. Resume with a fresh delay.
+internal suspend fun Lifecycle.familyPrompt(delayMs: Long, hintMs: Long, ask: () -> Unit, hint: () -> Unit) {
+  repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    kotlinx.coroutines.delay(delayMs)
+    ask()
+    kotlinx.coroutines.delay(hintMs)
+    hint()
+  }
+}
+
+internal suspend fun Lifecycle.undoCountdown(onTick: (Int) -> Unit, remove: () -> Unit) {
+  var remaining = 10
+  repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    while (remaining > 0) {
+      kotlinx.coroutines.delay(1000)
+      onTick(--remaining)
+      if (remaining == 0) remove()
+    }
+  }
+}
+
 @Composable
 internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBitmap?>>) {
   var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
   val time = rememberTicker { dt, _ -> board.step(dt) }
+  val guide = remember { Guide() }
+  val folder = LocalContext.current.filesDir
+  val voices = remember { FamilyStore(folder) }
+  val voiced = remember(faces) { faces.indices.filter { voices.hasVoice(faces[it].first) } }
+  var asked by remember { mutableIntStateOf(-1) }
+  var turn by remember { mutableIntStateOf(0) }
+  var hint by remember { mutableStateOf(false) }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(lifecycle, turn, faces, PlayOptions.adaptive) {
+    asked = -1; hint = false
+    if (PlayOptions.adaptive && voiced.size >= 2) {
+      lifecycle.familyPrompt(if (turn == 0) 800L else 4500L, 1200L + guide.level * 800L, {
+        hint = false
+        asked = voiced[turn % voiced.size]
+        VoicePlayer.play(voices.voiceFor(faces[asked].first))
+      }, { hint = true })
+    }
+  }
   board.setup(faces.size, size.width.toFloat(), size.height.toFloat())
   Box(Modifier.fillMaxSize()) {
-    Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p -> board.tap(p) })) {
+    Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p ->
+      val hit = board.hit(p)
+      board.tap(p)
+      if (asked >= 0 && hit >= 0) {
+        guide.hit(hit == asked)
+        if (hit == asked) { Finds.award?.invoke("family"); asked = -1; turn++ } else hint = true
+      }
+    })) {
       val t = time.value; val mm = min(this.size.width, this.size.height)
       modeBackdrop(Color(0xFFFFEEF4), Color(0xFFEAF6FF), t)
       for (i in 0 until 7) drawHeart(Offset(this.size.width * ((i * 37 % 100) / 100f), this.size.height * (((i * 53 + (t * 2).toInt()) % 100) / 100f)), mm * 0.03f, Pal.pink.copy(alpha = 0.12f))
@@ -229,6 +279,7 @@ internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBit
       board.rects.forEachIndexed { i, r ->
         val (_, img) = faces.getOrNull(i) ?: return@forEachIndexed
         val b = board.bounceAt[i]?.let { t - it }?.takeIf { it in 0f..FamilyBoard.BOUNCE_SECS }?.let { 1f + 0.08f * sin(it / FamilyBoard.BOUNCE_SECS * PI.toFloat()) } ?: 1f
+        if (i == asked && hint) drawCircle(Pal.sun, r.width * 0.54f, r.center)
         val talking = board.speaking == i
         scale(b, b, r.center) {
           if (talking) drawCircle(softRadial(listOf(Pal.sun.copy(alpha = 0.55f), Color.Transparent), r.center, r.width * 0.62f), r.width * 0.62f, r.center)
@@ -237,6 +288,11 @@ internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBit
             drawArc(Pal.coral.copy(alpha = (1 - a) * 0.8f), -40f, 80f, false, Offset(r.right - r.width * 0.25f + a * r.width * 0.12f, r.top + r.height * 0.1f), androidx.compose.ui.geometry.Size(r.width * 0.12f, r.width * 0.2f), style = Stroke(mm * 0.008f)) }
         }
       }
+    }
+    faces.forEachIndexed { i, pair ->
+      val r = board.rects.getOrNull(i)
+      val name = faceName(pair.first)
+      if (r != null && name.isNotBlank()) FaceCaption(r, name)
     }
     if (faces.isEmpty()) BasicText("Add family photos and record their voices in Parent settings (the gear on the menu).",
       style = TextStyle(fontSize = 22.sp, color = Color(0xFF5A4A6A), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
@@ -260,13 +316,16 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
   val ctx = LocalContext.current; val act = ctx as? android.app.Activity
   val store = remember { FamilyStore(ctx.filesDir) }
   val recorder = remember { VoiceRecorder(ctx, store) }
+  var review by remember { mutableStateOf<File?>(null) }
+  var confirm by remember { mutableStateOf<File?>(null) }
+  var undo by remember { mutableStateOf<File?>(null) }
   var recordingFor by remember { mutableStateOf<File?>(null) }
   var pending by remember { mutableStateOf<File?>(null) }
   var note by remember { mutableStateOf<String?>(null) }
   var blocked by remember { mutableStateOf(false) }
   var version by remember { mutableIntStateOf(0) }
-  DisposableEffect(Unit) { onDispose { recorder.stopQuietly(); VoicePlayer.stop() } }
-  fun finished(result: TakeResult) { recordingFor = null; version++; note = result.message }
+  DisposableEffect(Unit) { onDispose { recorder.stopQuietly(); VoicePlayer.stop(); review?.let { store.discard(it) } } }
+  fun finished(result: TakeResult) { if (result == TakeResult.REVIEW) review = recordingFor; recordingFor = null; version++; note = result.message }
   fun startRecording(f: File) {
     VoicePlayer.stop()
     if (recorder.start(f) { ok -> finished(ok) }) { recordingFor = f; note = null; blocked = false }
@@ -280,6 +339,7 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
     else { val m = Mic.state(false, true, act?.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO) ?: false); note = m.hint; blocked = m == Mic.BLOCKED }
   }
   fun record(f: File) {
+    if (review != null || undo != null) return
     if (recordingFor == f) { finished(recorder.stop()); return }
     if (recordingFor != null) { recorder.stopQuietly(); recordingFor = null }
     val m = Mic.state(granted(), Prefs.micAsked, act?.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO) ?: false)
@@ -290,22 +350,21 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
     }
   }
   val small = TextStyle(fontSize = 14.sp, color = Color(0xFF666677))
-  BasicText("Family photos and voices (stay on this phone, never uploaded). Tap a face in Family to hear its voice; photos also float out of balloons.", style = label)
+  BasicText("Family photos and voices stay on this phone unless you export a backup. Tap a face in Family to hear its voice; photos also float out of balloons.", style = label)
   androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top,
     modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
     if (familyFaces().size < Photos.MAX) Box(Modifier.size(72.dp).background(Color(0xFFE4F1FF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable { onAdd() }.testTag("family_add"), contentAlignment = Alignment.Center) {
       BasicText("+ Add", style = label.copy(color = Color(0xFF4D7CFE))) }
-    familyFaces().take(Photos.MAX).forEach { (f, img) ->
+    familyFaces().filter { it.first != undo }.take(Photos.MAX).forEach { (f, img) ->
       val has = remember(f, version) { store.hasVoice(f) }; val rec = recordingFor == f
       androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(72.dp)) {
           Canvas(Modifier.fillMaxSize()) { if (img != null) drawFramedPhoto(img, center, size.minDimension * 0.95f, 0f) else drawPlaceholderFace(center, size.minDimension * 0.95f) }
           Box(Modifier.align(Alignment.TopEnd).size(26.dp).background(Color(0xFFFF5D5D), androidx.compose.foundation.shape.RoundedCornerShape(13.dp))
-            .clickable { if (rec) { recorder.stopQuietly(); recordingFor = null }; VoicePlayer.stop()
-              note = if (Photos.remove(f)) null else "Couldn’t delete this photo. Please try again."
-              version++ }, contentAlignment = Alignment.Center) {
+            .clickable { if (recordingFor == null && review == null && undo == null) confirm = f }, contentAlignment = Alignment.Center) {
             BasicText("✕", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)) }
         }
+        FamilyName(f)
         Box(Modifier.background(if (rec) Color(0xFFFF5D5D) else Color(0xFFFFE3E3), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable { record(f) }
           .padding(horizontal = 10.dp, vertical = 6.dp).testTag("family_record")) {
           BasicText(if (rec) "■ Stop" else if (has) "● Redo" else "● Record", style = small.copy(color = if (rec) Color.White else Color(0xFFD03030), fontWeight = FontWeight.Bold)) }
@@ -314,6 +373,36 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
       }
     }
   }
+  confirm?.let { file ->
+    FamilyDialog("Remove this photo and its voice?", { confirm = null }) {
+      Chip("Remove") { VoicePlayer.stop(); confirm = null; undo = file }
+    }
+  }
+  review?.let { file ->
+    fun discard() { VoicePlayer.stop(); store.discard(file); review = null }
+    FamilyDialog("Listen before saving", { discard() }, "Discard") {
+      Chip("Preview") { VoicePlayer.play(store.tmpFor(file)) }
+      Chip("Save recording", true) {
+        VoicePlayer.stop(); review = null; finished(store.commit(file))
+      }
+    }
+  }
+  undo?.let { file ->
+    var remaining by remember(file) { mutableIntStateOf(10) }
+    Chip("Undo removal ($remaining s)", true) { undo = null }
+    BasicText("Leaving settings during the countdown cancels removal.")
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(file, lifecycle) {
+      lifecycle.undoCountdown({ remaining = it }) {
+        if (undo == file) {
+          if (Photos.remove(file)) { Prefs.sp?.edit()?.remove(nameKey(file))?.apply(); version++ }
+          else note = "Couldn’t delete this photo. Please try again."
+          undo = null
+        }
+      }
+    }
+  }
+  if (recordingFor == null && review == null && undo == null) FamilyArchiveControls()
   note?.let { BasicText(it, style = small.copy(color = Color(0xFFB04040)), modifier = Modifier.testTag("family_note")) }
   if (blocked) Box(Modifier.background(Color(0xFFE4E2F2), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
       runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }
