@@ -253,6 +253,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
     Column(Modifier.widthIn(max = 600.dp).padding(28.dp).background(Color.White, RoundedCornerShape(28.dp)).testTag("settings_panel").verticalScroll(rememberScrollState()).padding(24.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp)) {
       BasicText("Parent settings", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222233)))
+      ParentOptions(enabled)
       UpdatesRow(label)
       // v14: the play world is the home screen; the classic tile menu stays one tap away for parents.
       @OptIn(ExperimentalLayoutApi::class)
@@ -276,7 +277,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
           BasicText("Favorites first", style = label)
-          BasicText("Menu shows the most played games first (changes next time the menu opens).", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
+          BasicText("Pinned games come first. Sort the remaining tiles by plays.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
         }
         Box(Modifier.testTag("favorites_toggle").size(64.dp, 36.dp).background(if (favFirst) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { favFirst = !favFirst; Prefs.favoritesFirst = favFirst },
           contentAlignment = if (favFirst) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }

@@ -167,7 +167,7 @@ internal fun FireworksScreenFor(m: FireworksModel) {
       drawCircle(Color(0xFFF4FFB0).copy(alpha = a), mm * 0.008f, c) }
     for (b in m.bursts) { val k = ((t - b.t0) / 0.5f).coerceIn(0f, 1f); val c = Offset(b.x, b.y); val gr = mm * 0.25f * (1f + b.power * 0.3f)
       drawCircle(softRadial(listOf(b.color.copy(alpha = 0.45f * (1 - k)), Color.Transparent), c, gr), gr, c)
-      drawCircle(Color.White.copy(alpha = 0.9f * (1 - k)), mm * 0.04f * (1 + b.power * 0.4f) * (1 - k), c) }
+      drawCircle(Color.White.copy(alpha = (if (PlayOptions.calm) 0.16f else 0.9f) * (1 - k)), mm * 0.04f * (1 + b.power * 0.4f) * (1 - k), c) }
     for (r in m.rockets) { val y = m.rocketY(r); val head = Offset(r.x, y)
       drawLine(Color(0xFFFFE680).copy(alpha = 0.5f), head, Offset(r.x, y + mm * 0.12f), mm * 0.012f, StrokeCap.Round)
       drawCircle(r.color.copy(alpha = 0.35f), mm * 0.03f, head); drawCircle(Color.White, mm * 0.014f, head) }
