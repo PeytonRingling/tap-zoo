@@ -34,6 +34,9 @@ jobs:
           issues = ET.parse('app/build/reports/lint-results-debug.xml')
           errors = [i for i in issues.findall('issue') if i.get('severity') in ('Fatal', 'Error')]
           for issue in errors:
+              location = issue.find('location')
+              if location is not None:
+                  print(location.get('file'), location.get('line'))
               print(issue.get('id'), issue.get('message'))
           if errors:
               raise SystemExit(1)

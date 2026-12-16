@@ -61,6 +61,7 @@ class PlayScreenTest {
   @Test fun guidedScreensRenderAndAcceptTouches() {
     PlayOptions.adaptive = true
     PlayOptions.calm = true
+    val book = BookModel(5, 0)
     var index by mutableIntStateOf(0)
     rule.setContent {
       Box(Modifier.fillMaxSize()) {
@@ -71,7 +72,7 @@ class PlayScreenTest {
           3 -> FeedScreen()
           4 -> BalloonsScreen()
           5 -> FamilyScreen()
-          6 -> SceneOrBook(remember { BookModel(5, 0) })
+          6 -> SceneOrBook(book)
         }
       }
     }
