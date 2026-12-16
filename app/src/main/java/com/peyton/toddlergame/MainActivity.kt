@@ -88,8 +88,8 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var screen by remember { mutableStateOf(start?.let { runCatching { Mode.valueOf(it) }.getOrNull() }) }
   var settings by remember { mutableStateOf(start == "SETTINGS" && !PlayOptions.hasPin) }
   var gate by remember { mutableStateOf(false) }
-  var expired by remember { mutableStateOf(false) }
-  var elapsed by remember { mutableFloatStateOf(0f) }
+  var expired by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  var elapsed by androidx.compose.runtime.saveable.rememberSaveable(PlayOptions.minutes) { mutableStateOf(0f) }
   fun parents() { if (PlayOptions.hasPin) gate = true else settings = true }
   fun resumePlay() { if (expired) elapsed = 0f; expired = false; settings = false; onLock(true) }
   // v14: home is the play world unless a parent picked the tile menu; "MENU"/"WORLD" force one (screenshots, tests).
@@ -124,7 +124,6 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   LaunchedEffect(Unit) { Photos.load(ctx) }
   SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.FAMILY, Mode.PIANO) }
-  LaunchedEffect(PlayOptions.minutes) { elapsed = 0f }
   SessionClock(!settings && !gate && !expired && screen != Mode.BEDTIME && PlayOptions.minutes > 0) { seconds ->
     elapsed += seconds
     if (elapsed >= PlayOptions.minutes * 60) {

@@ -64,12 +64,13 @@ internal class PianoModel(private val sink: SoundSink = GameSound) {
   val guide = Guide()
   var next = 0
   fun target() = TWINKLE[next].first
+  fun phraseLength() = min(TWINKLE.size, 3 + guide.level * 3)
   private fun play(i: Int, fromDemo: Boolean = false) {
     if (i !in 0 until KEYS || (!fromDemo && t - hitAt[i] < RETRIGGER)) return
     if (PlayOptions.adaptive && !fromDemo) {
       if (i == target()) {
         next++
-        if (next >= min(TWINKLE.size, 3 + guide.level * 3)) {
+        if (next >= phraseLength()) {
           next = 0; guide.hit(true); sink.play(Sfx.twinkle, 0.35f)
           if (sink === GameSound) Finds.award?.invoke("song")
         }
@@ -93,10 +94,10 @@ internal class PianoModel(private val sink: SoundSink = GameSound) {
   fun releaseAll() { held.clear() }
 
   fun step(dt: Float) {
-    if (held.isEmpty() && demoNote < 0 && demos < MAX_DEMOS && t - lastTouch >= DEMO_IDLE && t - lastDemoEnd >= (if (demos == 0) 0f else DEMO_AGAIN)) { demoNote = 0; demoDue = t }
+    if (held.isEmpty() && demoNote < 0 && demos < MAX_DEMOS && t - lastTouch >= (if (PlayOptions.adaptive && demos == 0) 2f else DEMO_IDLE) && t - lastDemoEnd >= (if (demos == 0) 0f else DEMO_AGAIN)) { demoNote = 0; demoDue = t; next = 0 }
     if (demoNote >= 0 && t >= demoDue) {
       val (k, beats) = TWINKLE[demoNote]; play(k, fromDemo = true); demoDue = t + beats * BEAT; demoNote++
-      if (demoNote >= TWINKLE.size) { demoNote = -1; demos++; lastDemoEnd = t }
+      if (demoNote >= (if (PlayOptions.adaptive) phraseLength() else TWINKLE.size)) { demoNote = -1; demos++; lastDemoEnd = t }
     }
     parts.step(if (dt.isNaN()) 0f else dt.coerceIn(0f, 0.1f))
   }

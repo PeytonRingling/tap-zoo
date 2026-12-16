@@ -126,6 +126,7 @@ internal class Garden {
 internal data class Placed(val sticker: Sticker, val x: Float, val y: Float)
 
 @Composable internal fun SceneOrBook(model: BookModel) {
+  var dusk by remember { mutableStateOf(false) }
   var scene by remember { mutableStateOf(false) }
   val tray = remember { mutableStateListOf<Placed>() }
   var chosen by remember { mutableStateOf(Sticker.DOG) }
@@ -134,26 +135,30 @@ internal data class Placed(val sticker: Sticker, val x: Float, val y: Float)
     else {
       val clock = rememberTicker()
       var drag by remember { mutableIntStateOf(-1) }
+      var owner by remember { mutableStateOf<Long?>(null) }
       var bounds by remember { mutableStateOf(Offset.Zero) }
       fun place(p: Offset) {
         if (bounds.x <= 0 || bounds.y <= 0 || drag !in tray.indices) return
         tray[drag] = tray[drag].copy(x = (p.x / bounds.x).coerceIn(0.07f, 0.93f), y = (p.y / bounds.y).coerceIn(0.1f, 0.88f))
       }
-      Canvas(Modifier.fillMaxSize().padding(bottom = 80.dp).onSizeChanged { bounds = Offset(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p ->
+      Canvas(Modifier.fillMaxSize().padding(bottom = 80.dp).onSizeChanged { bounds = Offset(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { id, p ->
+        if (owner != null) return@multiTouch
+        owner = id
         val index = tray.indexOfLast { (Offset(it.x * bounds.x, it.y * bounds.y) - p).getDistance() < min(bounds.x, bounds.y) * 0.12f }
         if (index >= 0) drag = index else {
           if (tray.size >= 24) tray.removeAt(0)
           tray.add(Placed(chosen, 0.5f, 0.5f)); drag = tray.lastIndex
         }
         place(p); stickerSound(tray[drag].sticker, GameSound)
-      }, onMove = { _, p -> place(p) }, onUp = { drag = -1 })) {
+      }, onMove = { id, p -> if (owner == id) place(p) }, onUp = { if (owner == it) { drag = -1; owner = null } })) {
         val t = clock.value
         if (size.minDimension > 0f) {
-          worldBackdrop(t)
+          if (dusk) modeBackdrop(Color(0xFF35326B), Color(0xFF965D8B), t, night = true) else worldBackdrop(t)
           tray.forEach { drawSticker(it.sticker, Offset(it.x * size.width, it.y * size.height), size.minDimension * 0.102f, t, true) }
         }
       }
       Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(8.dp)) {
+        Chip(if (dusk) "Day" else "Night") { dusk = !dusk }
         for (s in Sticker.entries.take(model.unlocked)) Canvas(Modifier.size(64.dp).clickable { chosen = s }) {
           if (s == chosen) drawCircle(Pal.sun.copy(alpha = 0.45f))
           drawSticker(s, center, size.width * 0.39f, 0f, true)

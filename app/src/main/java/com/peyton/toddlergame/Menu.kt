@@ -253,7 +253,6 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
     Column(Modifier.widthIn(max = 600.dp).padding(28.dp).background(Color.White, RoundedCornerShape(28.dp)).testTag("settings_panel").verticalScroll(rememberScrollState()).padding(24.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp)) {
       BasicText("Parent settings", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222233)))
-      ParentOptions(enabled)
       UpdatesRow(label)
       // v14: the play world is the home screen; the classic tile menu stays one tap away for parents.
       @OptIn(ExperimentalLayoutApi::class)
@@ -285,6 +284,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       Box(Modifier.testTag("favorites_reset").background(if (favReset) Color(0xFFE4E2F2) else Color(0xFF4D96FF), RoundedCornerShape(14.dp))
         .clickable { Prefs.resetFavorites(); favReset = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         BasicText(if (favReset) "Favorites reset" else "Reset favorites", style = label.copy(color = if (favReset) Color(0xFF666677) else Color.White, fontSize = 15.sp)) }
+      ParentOptions(enabled)
       // Wraps onto a second line instead of scrolling sideways, so every switch (Pond is the 5th) is always visible.
       @OptIn(ExperimentalLayoutApi::class)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

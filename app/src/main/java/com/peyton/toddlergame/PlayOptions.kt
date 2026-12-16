@@ -116,6 +116,7 @@ internal object PlayOptions {
   val scope = rememberCoroutineScope()
   Column(Modifier.background(Color.White, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    if (setup) BasicText("Keep this PIN somewhere safe. You need it to reopen settings.")
     BasicText(if (!setup) "Parent PIN" else if (first.isEmpty()) "Choose four digits" else "Repeat your PIN")
     BasicText(error + "  " + "●".repeat(digits.length) + "○".repeat(4 - digits.length))
     for (row in listOf("123","456","789","←0×")) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

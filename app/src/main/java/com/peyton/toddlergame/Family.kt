@@ -363,9 +363,11 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
     }
   }
   undo?.let { file ->
-    Chip("Undo removal • 10 seconds", true) { undo = null }
+    var remaining by remember(file) { mutableIntStateOf(10) }
+    Chip("Undo removal ($remaining s)", true) { undo = null }
+    BasicText("Leaving settings during the countdown cancels removal.")
     LaunchedEffect(file) {
-      kotlinx.coroutines.delay(10000)
+      repeat(10) { kotlinx.coroutines.delay(1000); remaining-- }
       if (Photos.remove(file)) { Prefs.sp?.edit()?.remove(nameKey(file))?.apply(); version++ }
       else note = "Couldn’t delete this photo. Please try again."
       undo = null
