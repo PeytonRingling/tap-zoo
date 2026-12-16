@@ -38,6 +38,40 @@ class UpdaterTest {
     }
   }
 
+  @Test fun installerResultSurvivesLostUiAndRejectsStaleCallbacks() {
+    val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+    val stale = Updater.statusIntent(ctx)
+    val callback = Updater.statusIntent(ctx)
+    Updater.ui = UpdUi()
+    Updater.onStatus(ctx, stale)
+    assertEquals(UpdPhase.IDLE, Updater.ui.phase)
+    callback.putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS,
+      android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION)
+    callback.putExtra(android.content.Intent.EXTRA_INTENT, android.content.Intent("confirm"))
+    assertEquals("confirm", Updater.onStatus(ctx, callback)?.action)
+    assertEquals(UpdPhase.CONFIRM, Updater.ui.phase)
+    assertNull(Updater.onStatus(ctx, callback))
+    callback.putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS,
+      android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED)
+    Updater.onStatus(ctx, callback)
+    assertEquals(UpdPhase.ERROR, Updater.ui.phase)
+    Updater.ui = UpdUi()
+    Updater.onStatus(ctx, callback)
+    assertEquals(UpdPhase.IDLE, Updater.ui.phase)
+  }
+
+  @Test fun missedInstallResultAllowsRetryWithoutOverwritingLaterState() {
+    for (phase in listOf(UpdPhase.INSTALLING, UpdPhase.CONFIRM)) {
+      val waiting = UpdUi(phase)
+      Updater.ui = waiting
+      Updater.recoverInterrupted(waiting)
+      assertEquals(UpdPhase.ERROR, Updater.ui.phase)
+      Updater.ui = UpdUi(UpdPhase.DONE)
+      Updater.recoverInterrupted(waiting)
+      assertEquals(UpdPhase.DONE, Updater.ui.phase)
+    }
+  }
+
   @Test fun acceptsValidUpdate() = assertNull(Updater.check(meta(), installed, rel))
   @Test fun rejectsWrongPackage() = assertTrue(Updater.check(meta(pkg = "com.peyton.tvlauncher"), installed, rel)!!.contains("different app"))
   @Test fun rejectsWrongCert() = assertTrue(Updater.check(meta(certs = setOf(other)), installed, rel)!!.contains("different key"))

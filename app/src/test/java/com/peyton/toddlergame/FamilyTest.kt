@@ -59,9 +59,9 @@ class FamilyTest {
 
   @Test fun aRealTakeReplacesTheVoiceAndAFailedOneKeepsTheOld() {
     val p = photo("a"); voice(p, 5000)
-    tmp(p, 200); assertFalse("too short: dropped", store.commit(p)); assertEquals("old voice kept", 5000L, store.voiceFor(p).length()); assertFalse(store.tmpFor(p).exists())
-    assertFalse("no take at all", store.commit(p))
-    tmp(p, 9000); assertTrue(store.commit(p)); assertEquals(9000L, store.voiceFor(p).length()); assertFalse(store.tmpFor(p).exists())
+    tmp(p, 200); assertEquals(TakeResult.SHORT, store.commit(p)); assertEquals("old voice kept", 5000L, store.voiceFor(p).length()); assertFalse(store.tmpFor(p).exists())
+    assertEquals(TakeResult.STORAGE, store.commit(p))
+    tmp(p, 9000); assertEquals(TakeResult.SAVED, store.commit(p)); assertEquals(9000L, store.voiceFor(p).length()); assertFalse(store.tmpFor(p).exists())
     assertFalse("an empty voice file doesn't count", store.hasVoice(photo("b").also { voice(it, 10) }))
   }
 
@@ -70,7 +70,7 @@ class FamilyTest {
     val original = voice(p, 5000)
     tmp(p, 9000)
     val failing = FamilyStore(c.filesDir) { _, _ -> throw java.io.IOException("move failed") }
-    assertFalse(failing.commit(p))
+    assertEquals(TakeResult.STORAGE, failing.commit(p))
     assertEquals(5000L, original.length())
     assertFalse(store.tmpFor(p).exists())
   }
@@ -82,15 +82,32 @@ class FamilyTest {
     assertTrue(saved.isFile)
   }
 
-  @Test fun lateTimeoutCannotFinishAnotherRecording() {
-    shadowOf(c as android.app.Application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+  @Test fun unavailableStorageIsReportedBeforeOpeningMic() {
+    store.voices.writeText("not a directory")
     val recorder = VoiceRecorder(c, store)
-    val old = android.media.MediaRecorder(c)
-    try {
-      assertTrue(recorder.start(photo("b")) { fail("unexpected auto-stop") })
-      recorder.finishIfCurrent(old) { fail("stale timeout") }
-      assertTrue(recorder.recording)
-    } finally { old.release(); recorder.stopQuietly() }
+    assertFalse(recorder.start(photo("a")) { fail("unexpected callback") })
+    assertTrue(recorder.storageError)
+    assertFalse(recorder.recording)
+  }
+
+  @Test fun lateTimeoutCannotFinishAnotherRecording() {
+    class FakeRecorder { var stops = 0 }
+    val old = FakeRecorder()
+    val current = FakeRecorder()
+    finishIfCurrent(old, current) { current.stops++ }
+    assertEquals(0, current.stops)
+    finishIfCurrent(current, current) { current.stops++ }
+    assertEquals(1, current.stops)
+  }
+
+  @Test fun failedDeleteKeepsVoiceAndVisiblePhoto() {
+    val p = photo("keep")
+    val saved = voice(p)
+    Photos.load(c)
+    val undeletable = object : File(p.path) { override fun delete() = false }
+    assertFalse(Photos.remove(undeletable))
+    assertTrue(saved.exists())
+    assertEquals(listOf(p), Photos.images.map { it.first })
   }
 
   @Test fun deletingAPhotoDeletesItsVoiceAndOrphansAreCleanedUp() {

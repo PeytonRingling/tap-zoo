@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     else if (Build.VERSION.SDK_INT >= 28) window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() {} })
     hideBars()
+    intent?.let { handleInstallResult(it) }
     val start = intent?.getStringExtra("screen")
     setContent { App(start, onExit = { unlock(); finishAndRemoveTask() }, onLock = { on -> if (on) lock() else unlock() }) }
   }
@@ -57,7 +58,11 @@ class MainActivity : ComponentActivity() {
   fun allowInstalls() { unlock(); try { startActivity(Updater.permissionIntent(this)) } catch (_: Exception) {} }
   override fun onNewIntent(intent: android.content.Intent) {
     super.onNewIntent(intent)
+    handleInstallResult(intent)
+  }
+  private fun handleInstallResult(intent: android.content.Intent) {
     if (intent.action == Updater.ACTION_STATUS) Updater.onStatus(this, intent)?.let { confirm ->
+      askedThisSession = true
       unlock()
       try { startActivity(confirm) } catch (_: Exception) { Updater.ui = Updater.ui.copy(phase = UpdPhase.ERROR, message = "Android didn't show the install prompt.") }
     }
