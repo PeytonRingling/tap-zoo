@@ -148,7 +148,12 @@ internal class BlocksModel(private val sink: SoundSink = GameSound, private val 
     victim.fadeAt = t
   }
 
+  var goal = 2
   private fun land(b: Block) {
+    if (tower.size == goal) {
+      if (sink === GameSound) Finds.award?.invoke("tower")
+      if (PlayOptions.adaptive) { sink.play(Sfx.twinkle, 0.4f); goal = min(goal + 1, height()) }
+    }
     b.falling = false; b.y = slotY(b.slot); b.x = towerX(); b.vx = 0f; b.vy = 0f; b.rot = 0f; b.vrot = 0f; b.landedAt = t
     sink.play(Sfx.comboNotes[b.slot.coerceIn(0, Sfx.comboNotes.size - 1)], 0.5f); sink.play(Sfx.boings[1], 0.18f)
     parts.burst(b.x, b.y + size() * 0.5f, 8, listOf(Color.White, b.color.lighten(0.4f)), kind = 0, speed = size() * 2.5f, size = size() * 0.06f, up = 0f, decay = 2f)
@@ -260,6 +265,12 @@ fun BlocksScreen() {
     for (i in 0..8) drawLine(Color(0xFFC98E5E), Offset(size.width * i / 8f, fl), Offset(size.width * i / 8f, size.height), s * 0.02f)
     // a soft rug under the tower
     drawOval(Color(0xFF9FD8F5).copy(alpha = 0.55f), Offset(m.towerX() - s * 1.5f, fl - s * 0.12f), Size(s * 3f, s * 0.4f))
+    if (PlayOptions.adaptive) for (j in 0 until min(m.goal, m.height())) {
+      val p = Offset(size.width * 0.82f, fl - (j + 0.5f) * s * 0.65f)
+      val color = m.tower.getOrNull(j)?.color ?: Color.White
+      drawRoundRect(color, p - Offset(s * 0.29f, s * 0.29f), Size(s * 0.58f, s * 0.58f), androidx.compose.ui.geometry.CornerRadius(s * 0.09f))
+      if (m.tower.size <= j) drawStar(p, s * 0.19f, Pal.sun)
+    }
     for (b in m.tower) drawBlock(b, s, t)
     val held = m.held
     for (b in m.loose) if (b !== held) drawBlock(b, s, t, b.fade(t))

@@ -142,13 +142,13 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
 
   fun make(x: Float, y: Float, rising: Boolean = false, kind: BKind = pickKind()): Balloon {
     val m = min(w, h)
-    val r = m * (R_MIN + rnd.nextFloat() * R_SPAN).let { if (kind == BKind.BIG) BIG_R else it }
+    val r = m * (if (PlayOptions.adaptive && guide.level < 2) 1.18f else 1f) * (R_MIN + rnd.nextFloat() * R_SPAN).let { if (kind == BKind.BIG) BIG_R else it }
     colorIdx = (colorIdx + 1 + rnd.nextInt(3)) % colors.size   // never the same color twice in a row
     val color = colors[colorIdx]   // a surprise balloon looks like the rest
     val anyCritter = Critter.entries.random(rnd)
     val cx = x.coerceIn(r, max(r, w - r)); val cy = y.coerceIn(r * 1.2f, max(r * 1.2f, h - r * 1.3f))
     val b = Balloon(cx, if (rising) h + r * 1.5f else cy, r, color, rnd.nextFloat() * 6f,
-      (rnd.nextFloat() - 0.5f) * m * 0.035f, if (rising) -h * 0.23f else -m * (0.007f + rnd.nextFloat() * 0.013f),
+      (rnd.nextFloat() - 0.5f) * m * 0.035f, if (rising) -h * (if (PlayOptions.adaptive && guide.level < 2) 0.16f else 0.23f) else -m * (0.007f + rnd.nextFloat() * 0.013f),
       kind, if (kind == BKind.ANIMAL) nextSurprise() else anyCritter).also { it.born = t }
     balloons += b
     trim(if (stream) targetMax + 1 else cap)
@@ -230,8 +230,20 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
   }
 
   /** Squash now (with the sound, so it feels instant), burst [SQUASH] s later. */
+  val guide = Guide()
+  var wanted: Balloon? = null
+  fun updateGoal() {
+    if (PlayOptions.adaptive && wanted?.live != true)
+      wanted = balloons.firstOrNull { it.live && it.y < h && it.y > 0f }
+  }
   fun pop(b: Balloon) {
     if (!b.live) return
+    if (PlayOptions.adaptive) {
+      val match = wanted?.color == b.color
+      guide.hit(match)
+      if (match) { wanted = null; sink.play(Sfx.twinkle, 0.35f) }
+    }
+    if (pops == 4 && sink === GameSound) Finds.award?.invoke("balloons")
     b.popAt = t; pops++
     val m = min(w, h)
     sink.play(popSound(popPitch((((b.r / m - R_MIN) / R_SPAN) + (fx.nextFloat() - 0.5f) * 0.35f).coerceIn(0f, 1f))), 0.85f)   // a BIG one clamps to the deepest pop
@@ -361,7 +373,7 @@ fun BalloonsScreen() { BalloonsScreenFor(remember { BalloonModel(theme = Random.
 
 @Composable
 internal fun BalloonsScreenFor(m: BalloonModel) {
-  val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
+  val time = rememberTicker { dt, t -> m.t = t; m.step(dt); m.updateGoal() }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { _, p -> m.tap(p) }, onMove = { _, p -> m.drag(p) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = min(size.width, size.height)
@@ -371,6 +383,11 @@ internal fun BalloonsScreenFor(m: BalloonModel) {
     drawCircle(softRadial(listOf(Color(0xFFFFF8D6), Color(0xFFFFD45C)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.12f), mm * 0.085f, sunC)
     for (i in 0 until 3) softCloud(Offset(((t * 9f + i * size.width / 2.2f) % (size.width * 1.5f)) - size.width * 0.25f, size.height * (0.12f + 0.1f * i)), mm * 0.06f, 0.7f)
     for (i in 0 until 3) softCloud(Offset(((t * 18f + i * size.width / 1.6f + 300f) % (size.width * 1.5f)) - size.width * 0.25f, size.height * (0.55f + 0.14f * i)), mm * 0.1f, 0.95f)
+    if (PlayOptions.adaptive) m.wanted?.let { target ->
+      drawCircle(Color.White, mm * 0.065f, sunC)
+      drawCircle(target.color, mm * 0.052f, sunC)
+      if (m.guide.level < 2) drawCircle(Color.White, target.r * 1.32f, Offset(target.x, target.y))
+    }
     for (u in m.bubbles) { val g = ((t - u.born) / 0.25f).coerceIn(0f, 1f); val r = u.r * g * (1 + 0.04f * sin(t * 5f + u.phase)); val c = Offset(u.x, u.y)
       drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.05f), Color(0xFFBFE6FF).copy(alpha = 0.25f), Color(0xFFFFC6F0).copy(alpha = 0.55f)), c, r), r, c)
       drawCircle(Color.White.copy(alpha = 0.7f), r, c, style = Stroke(max(1.5f, r * 0.05f)))

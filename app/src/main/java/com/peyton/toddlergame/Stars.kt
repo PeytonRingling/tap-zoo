@@ -23,6 +23,13 @@ class StarBank(stars: Int = 0, secs: Float = 0f, day: Long = 0L, today: Int = 0)
 
   fun touch() { lastTouch = clock }
 
+  fun discovery(dayNow: Long): Boolean {
+    if (dayNow != day) { day = dayNow; today = 0 }
+    if (today >= DAILY_CAP || stars == Int.MAX_VALUE) return false
+    today++; stars++
+    return true
+  }
+
   /** Advances time by [dtIn] seconds in [mode] on day [dayNow]; true when a star was just earned. */
   fun tick(dtIn: Float, mode: Mode?, dayNow: Long): Boolean {
     val dt = if (dtIn.isFinite()) dtIn.coerceIn(0f, 1f) else 0f

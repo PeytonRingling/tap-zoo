@@ -98,6 +98,21 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   // v14 stars: active play earns them (StarBank); the toast shows each new one flying into the jar
   val bank = remember { Prefs.starBank() }
   var earned by remember { mutableIntStateOf(0) }
+  var celebration by remember { mutableStateOf<Sticker?>(null) }
+  fun reward() {
+    Prefs.saveStars(bank); earned++
+    GameSound.play(Sfx.twinkle, 0.35f)
+    celebration = Sticker.entries.firstOrNull { it.need == bank.stars }
+  }
+  DisposableEffect(bank) {
+    Finds.award = { key ->
+      if (Prefs.sp?.contains("found.$key") == false && bank.discovery(java.time.LocalDate.now().toEpochDay())) {
+        Prefs.sp?.edit()?.putBoolean("found.$key", true)?.apply()
+        reward()
+      }
+    }
+    onDispose { Finds.award = null }
+  }
   var enabled by remember { mutableStateOf(Prefs.enabled) }
   // v14: every trip between screens goes through one iris (Transition.kt) that opens from her last touch
   var iris by remember { mutableStateOf<Iris?>(null) }
@@ -126,7 +141,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     try {
       while (true) { val n = withFrameNanos { it }
         if (n - dayAt > 60_000_000_000L) { day = java.time.LocalDate.now().toEpochDay(); dayAt = n }   // the date, re-read once a minute (no per-frame allocation)
-        if (bank.tick((n - last) / 1e9f, screen, day)) { Prefs.saveStars(bank); earned++; GameSound.play(Sfx.twinkle, 0.35f) }
+        if (bank.tick((n - last) / 1e9f, screen, day)) reward()
         last = n }
     } finally { Prefs.saveStars(bank) }
   }
@@ -164,7 +179,8 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (screen != null) StarToast(earned, bank.stars)
-    if (screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }
+    celebration?.let { s -> key(s) { StickerCelebration(s) { celebration = null } } }
+    if (!expired && screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }
     if (expired) RestScreen()
     if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { parents() }
     else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); go(null) }

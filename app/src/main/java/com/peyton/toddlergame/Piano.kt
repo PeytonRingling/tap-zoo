@@ -61,8 +61,20 @@ internal class PianoModel(private val sink: SoundSink = GameSound) {
     return ks.indices.minBy { val c = ks[it].center; if (vertical()) abs(c.y - p.y) else abs(c.x - p.x) } }
   fun lit(i: Int) = held.containsValue(i)
 
+  val guide = Guide()
+  var next = 0
+  fun target() = TWINKLE[next].first
   private fun play(i: Int, fromDemo: Boolean = false) {
     if (i !in 0 until KEYS || (!fromDemo && t - hitAt[i] < RETRIGGER)) return
+    if (PlayOptions.adaptive && !fromDemo) {
+      if (i == target()) {
+        next++
+        if (next >= min(TWINKLE.size, 3 + guide.level * 3)) {
+          next = 0; guide.hit(true); sink.play(Sfx.twinkle, 0.35f)
+          if (sink === GameSound) Finds.award?.invoke("song")
+        }
+      } else guide.hit(false)
+    }
     hitAt[i] = t; played += i
     sink.play(Sfx.piano[i], if (fromDemo) 0.45f else 0.7f); if (!fromDemo) sink.haptic()
     val k = keys()[i]; val m = min(w, h)
@@ -100,6 +112,10 @@ fun PianoScreen() {
     val t = time.value; m.w = size.width; m.h = size.height; m.inset = 84.dp.toPx(); val mm = size.minDimension
     modeBackdrop(Color(0xFF2B2160), Color(0xFF15123A), t, night = true)
     for (i in 0 until 14) drawStar(Offset(size.width * ((i * 37 % 100) / 100f), size.height * ((i * 53 % 100) / 100f)), mm * 0.008f, Color.White.copy(alpha = 0.25f + 0.2f * sin(t * 1.5f + i)))
+    if (PlayOptions.adaptive) {
+      val key = m.keys().getOrNull(m.target())
+      if (key != null) drawStar(Offset(size.width * 0.5f, m.inset * 0.5f), mm * 0.045f, RAINBOW[m.target()])
+    }
     val vert = m.vertical()
     m.keys().forEachIndexed { i, k ->
       val since = t - m.hitAt[i]; val ring = (1 - since / 1.1f).coerceIn(0f, 1f); val on = m.lit(i)
@@ -115,6 +131,7 @@ fun PianoScreen() {
         val hop = ring * ring * r * 0.5f
         val c = if (vert) Offset(k.left + r * 1.3f + hop, k.center.y) else Offset(k.center.x, k.top + r * 1.3f - hop)
         val sing = if (since < 0.9f) (0.3f + 0.7f * abs(sin(since * 12f))) * ring else 0f
+        if (PlayOptions.adaptive && i == m.target()) drawStar(k.center, r * (0.75f + 0.1f * sin(t * 4f)), Color.White)
         drawCritter(PianoModel.SINGERS[i], c, r, Offset(0f, 0.3f), 0f, sing)
         if (ring > 0.2f) drawNote(c + Offset(r * 0.9f, -r * (0.8f + (1 - ring) * 1.5f)), r * 0.45f, Color.White.copy(alpha = ring))
       }

@@ -65,6 +65,27 @@ class FamilyTest {
     assertFalse("an empty voice file doesn't count", store.hasVoice(photo("b").also { voice(it, 10) }))
   }
 
+  @Test fun archiveAddsNamedCopiesWithoutReplacingTheOriginal() {
+    val original = photo("saved")
+    voice(original)
+    Prefs.sp!!.edit().putString(nameKey(original), "Friend").apply()
+    val bytes = java.io.ByteArrayOutputStream()
+    Memories.export(store, listOf(original), bytes)
+    assertEquals(1, Memories.restore(store, bytes.toByteArray().inputStream()))
+    val copy = store.photos.listFiles()!!.single { it != original }
+    assertEquals("Friend", faceName(copy))
+    assertTrue(store.hasVoice(original) && store.hasVoice(copy))
+  }
+
+  @Test fun rejectsUnexpectedArchivePaths() {
+    val bytes = java.io.ByteArrayOutputStream()
+    java.util.zip.ZipOutputStream(bytes).use { zip ->
+      zip.putNextEntry(java.util.zip.ZipEntry("../not-a-face.jpg")); zip.write(1); zip.closeEntry()
+    }
+    assertThrows(IllegalArgumentException::class.java) { Memories.restore(store, bytes.toByteArray().inputStream()) }
+    assertTrue(store.photos.listFiles()!!.isEmpty())
+  }
+
   @Test fun failedAtomicReplacementKeepsTheOriginal() {
     val p = photo("a")
     val original = voice(p, 5000)
