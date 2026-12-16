@@ -73,7 +73,24 @@ internal object Memories {
   }
 
   // Never use archive paths on disk. Stage bounded entries before adding any new faces.
-  fun restore(store: FamilyStore, stream: InputStream): Int {
+  data class Restored(val count: Int, val placeholders: Int) {
+    fun summary() = "Added $count photos." + if (placeholders == 0) "" else
+      " $placeholders unreadable photos use placeholders. Their names and available voices were kept."
+  }
+
+  private fun readablePhoto(photo: File): Boolean {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    return try {
+      BitmapFactory.decodeFile(photo.path, bounds)
+      if (bounds.outWidth !in 1..1600 || bounds.outHeight !in 1..1600 || bounds.outMimeType != "image/jpeg") return false
+      val bitmap = BitmapFactory.decodeFile(photo.path) ?: return false
+      bitmap.recycle()
+      true
+    } catch (_: RuntimeException) { false }
+  }
+
+  fun restore(store: FamilyStore, stream: InputStream): Restored {
+    var placeholders = 0
     store.photos.mkdirs(); store.voices.mkdirs()
     val staged = mutableMapOf<Pair<Int, String>, File>()
     val added = mutableListOf<File>()
@@ -105,17 +122,18 @@ internal object Memories {
       val names = mutableMapOf<File, String>()
       for (i in ids) {
         val photo = staged.getValue(i to "jpg")
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(photo.path, bounds)
-        require(bounds.outWidth in 1..1600 && bounds.outHeight in 1..1600 && bounds.outMimeType == "image/jpeg")
-        requireNotNull(BitmapFactory.decodeFile(photo.path)).recycle()
+        // Photos.load treats an empty image as a placeholder and still looks up the matching voice.
+        if (!readablePhoto(photo)) {
+          photo.writeBytes(byteArrayOf())
+          placeholders++
+        }
         val target = File(store.photos, UUID.randomUUID().toString() + ".jpg")
         check(photo.renameTo(target)); added += target
         staged[i to "m4a"]?.let { check(it.renameTo(store.voiceFor(target))) }
         names[target] = staged[i to "txt"]?.readText()?.take(24).orEmpty()
       }
       Prefs.sp?.edit()?.apply { names.forEach { (file, name) -> putString(nameKey(file), name) } }?.apply()
-      return added.size
+      return Restored(added.size, placeholders)
     } catch (e: Exception) {
       added.forEach { store.removePhoto(it) }
       throw e
@@ -123,48 +141,59 @@ internal object Memories {
   }
 }
 
-@Composable internal fun FamilyArchiveControls(store: FamilyStore) {
+internal class ArchiveActions(val message: String, val choose: (Boolean) -> Unit)
+internal val LocalFamilyArchive = staticCompositionLocalOf<ArchiveActions?> { null }
+
+// Register both launchers for the lifetime of App, even if the parent panel was closed on recreation.
+@Composable internal fun rememberFamilyArchive(): ArchiveActions {
   val ctx = LocalContext.current
+  val store = remember(ctx) { FamilyStore(ctx.filesDir) }
   val scope = rememberCoroutineScope()
   var busy by remember { mutableStateOf(false) }
-  var message by remember { mutableStateOf("") }
-  var exporting by remember { mutableStateOf(false) }
-  val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-    val uri = result.data?.data
-    if (uri != null && result.resultCode == android.app.Activity.RESULT_OK) {
-      val files = familyFaces().map { it.first }
-      val save = exporting
-      busy = true
-      scope.launch {
-        try {
-          val count = withContext(Dispatchers.IO) {
-            if (save) {
-              requireNotNull(ctx.contentResolver.openOutputStream(uri, "wt")).use { Memories.export(store, files, it) }
-              files.size
-            } else requireNotNull(ctx.contentResolver.openInputStream(uri)).use { Memories.restore(store, it) }
-          }
-          if (!save) { Photos.reset(); Photos.load(ctx) }
-          message = if (save) "Saved $count photos." else "Added $count photos."
-        } catch (e: Exception) { message = if (save) "Backup failed. Check storage." else "Restore failed. Check the backup and the 20-photo limit." }
-        finally { busy = false }
-      }
+  var message by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+  fun receive(save: Boolean, result: androidx.activity.result.ActivityResult) {
+    if (result.resultCode != android.app.Activity.RESULT_OK || busy) return
+    val uri = result.data?.data ?: return
+    busy = true
+    scope.launch {
+      try {
+        if (save) Photos.load(ctx)
+        val files = familyFaces().map { it.first }
+        message = withContext(Dispatchers.IO) {
+          if (save) {
+            require(files.isNotEmpty())
+            requireNotNull(ctx.contentResolver.openOutputStream(uri, "wt")).use { Memories.export(store, files, it) }
+            "Saved ${files.size} photos."
+          } else requireNotNull(ctx.contentResolver.openInputStream(uri)).use { Memories.restore(store, it).summary() }
+        }
+        if (!save) { Photos.reset(); Photos.load(ctx) }
+      } catch (e: CancellationException) { throw e }
+      catch (_: Exception) { message = if (save) "Backup failed. Check storage." else "Restore failed. Check the backup and the 20-photo limit." }
+      finally { busy = false }
     }
   }
+  val backup = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { receive(true, it) }
+  val restore = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { receive(false, it) }
   fun choose(save: Boolean) {
-    exporting = save
     val action = if (save) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT
     try {
+      val picker = if (save) backup else restore
       picker.launch(Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
         .putExtra(Intent.EXTRA_LOCAL_ONLY, true).apply { if (save) putExtra(Intent.EXTRA_TITLE, "Tap-Zoo-Family.zip") })
     } catch (_: Exception) { message = "No local file picker available." }
   }
-  BasicText("Local backup includes private photos, names and voices in an unencrypted ZIP. Restore adds copies, up to 20 photos total.")
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    if (familyFaces().isNotEmpty()) Chip("Back up") { choose(true) }
-    Chip("Restore") { choose(false) }
-  }
-  if (message.isNotEmpty()) BasicText(message)
   if (busy) androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
     BasicText("Working…", modifier = Modifier.background(Color.White).padding(24.dp))
   }
+  return ArchiveActions(message, ::choose)
+}
+
+@Composable internal fun FamilyArchiveControls() {
+  val actions = LocalFamilyArchive.current ?: return
+  BasicText("Local backup includes private photos, names and voices in an unencrypted ZIP. Restore adds copies, up to 20 photos total.")
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (familyFaces().isNotEmpty()) Chip("Back up") { actions.choose(true) }
+    Chip("Restore") { actions.choose(false) }
+  }
+  if (actions.message.isNotEmpty()) BasicText(actions.message)
 }

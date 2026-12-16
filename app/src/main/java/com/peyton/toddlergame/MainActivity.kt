@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
   fun lock() { if (!Prefs.kidLock || isLocked()) return; try { startLockTask() } catch (_: Exception) {} }
   fun unlock() { if (!isLocked()) return; try { stopLockTask() } catch (_: Exception) {} }
   private fun isLocked() = (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
-  override fun onPause() { super.onPause(); Audio.stop(); BgMusic.pause(); AnimalSounds.pause() }
+  override fun onPause() { super.onPause(); VoicePlayer.stop(); Audio.stop(); BgMusic.pause(); AnimalSounds.pause() }
   override fun onDestroy() { super.onDestroy(); if (isFinishing) AnimalSounds.release() }
   override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }
   private fun hideBars() {
@@ -123,6 +123,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var musicVol by remember { mutableIntStateOf(Prefs.musicVolume) }
   val ctx = androidx.compose.ui.platform.LocalContext.current
   LaunchedEffect(Unit) { Photos.load(ctx) }
+  val archive = rememberFamilyArchive()
   SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.FAMILY, Mode.PIANO) }
   SessionClock(!settings && !gate && !expired && screen != Mode.BEDTIME && PlayOptions.minutes > 0) { seconds ->
     elapsed += seconds
@@ -185,11 +186,13 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); go(null) }
     iris?.let { ir -> IrisOverlay(ir, onSwap = { screen = it }, onDone = { iris = null }) }
     if (gate) ParentGate({ gate = false }, { gate = false; settings = true })
-    if (settings) SettingsPanel(enabled, onToggle = { mo ->
+    if (settings) CompositionLocalProvider(LocalFamilyArchive provides archive) {
+      SettingsPanel(enabled, onToggle = { mo ->
       val n = if (mo in enabled) enabled - mo else enabled + mo
       if (n.isNotEmpty()) { enabled = n; Prefs.enabled = n }
     }, onClose = { menuOrder.refresh(); resumePlay() }, onExit = onExit, onKidLock = { on -> Prefs.kidLock = on; onLock(on) }, onMusicSlots = { musicSlots = it }, onMusicVolume = { musicVol = it },
       onBedtime = { resumePlay(); go(Mode.BEDTIME) },
       homeMap = homeMap, onHome = { homeMap = it; Prefs.homeMap = it; area = null })
+    }
   }
 }

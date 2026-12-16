@@ -1,5 +1,8 @@
 package com.peyton.toddlergame
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import android.content.Context
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -216,6 +219,27 @@ fun FamilyScreen() {
   FamilyScreenFor(board, faces)
 }
 
+// Dropping below RESUMED cancels a scheduled prompt. Resume with a fresh delay.
+internal suspend fun Lifecycle.familyPrompt(delayMs: Long, hintMs: Long, ask: () -> Unit, hint: () -> Unit) {
+  repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    kotlinx.coroutines.delay(delayMs)
+    ask()
+    kotlinx.coroutines.delay(hintMs)
+    hint()
+  }
+}
+
+internal suspend fun Lifecycle.undoCountdown(onTick: (Int) -> Unit, remove: () -> Unit) {
+  var remaining = 10
+  repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    while (remaining > 0) {
+      kotlinx.coroutines.delay(1000)
+      onTick(--remaining)
+      if (remaining == 0) remove()
+    }
+  }
+}
+
 @Composable
 internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBitmap?>>) {
   var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -227,14 +251,15 @@ internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBit
   var asked by remember { mutableIntStateOf(-1) }
   var turn by remember { mutableIntStateOf(0) }
   var hint by remember { mutableStateOf(false) }
-  LaunchedEffect(turn, voiced) {
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(lifecycle, turn, faces, PlayOptions.adaptive) {
+    asked = -1; hint = false
     if (PlayOptions.adaptive && voiced.size >= 2) {
-      asked = -1; hint = false
-      kotlinx.coroutines.delay(if (turn == 0) 800L else 4500L)
-      asked = voiced[turn % voiced.size]
-      VoicePlayer.play(voices.voiceFor(faces[asked].first))
-      kotlinx.coroutines.delay(1200L + guide.level * 800L)
-      hint = true
+      lifecycle.familyPrompt(if (turn == 0) 800L else 4500L, 1200L + guide.level * 800L, {
+        hint = false
+        asked = voiced[turn % voiced.size]
+        VoicePlayer.play(voices.voiceFor(faces[asked].first))
+      }, { hint = true })
     }
   }
   board.setup(faces.size, size.width.toFloat(), size.height.toFloat())
@@ -366,14 +391,18 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
     var remaining by remember(file) { mutableIntStateOf(10) }
     Chip("Undo removal ($remaining s)", true) { undo = null }
     BasicText("Leaving settings during the countdown cancels removal.")
-    LaunchedEffect(file) {
-      repeat(10) { kotlinx.coroutines.delay(1000); remaining-- }
-      if (Photos.remove(file)) { Prefs.sp?.edit()?.remove(nameKey(file))?.apply(); version++ }
-      else note = "Couldn’t delete this photo. Please try again."
-      undo = null
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(file, lifecycle) {
+      lifecycle.undoCountdown({ remaining = it }) {
+        if (undo == file) {
+          if (Photos.remove(file)) { Prefs.sp?.edit()?.remove(nameKey(file))?.apply(); version++ }
+          else note = "Couldn’t delete this photo. Please try again."
+          undo = null
+        }
+      }
     }
   }
-  if (recordingFor == null && review == null && undo == null) FamilyArchiveControls(store)
+  if (recordingFor == null && review == null && undo == null) FamilyArchiveControls()
   note?.let { BasicText(it, style = small.copy(color = Color(0xFFB04040)), modifier = Modifier.testTag("family_note")) }
   if (blocked) Box(Modifier.background(Color(0xFFE4E2F2), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
       runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }
