@@ -26,6 +26,18 @@ class UpdaterTest {
 
   @After fun reset() { Updater.inspector = null; Updater.installedProvider = null; GitHubReleases.apiBase = "https://api.github.com"; Updater.ui = UpdUi() }
 
+  @Test fun cancelledActivityAllowsRetryDuringEachBusyStep() {
+    for (phase in listOf(UpdPhase.CHECKING, UpdPhase.DOWNLOADING, UpdPhase.INSTALLING)) {
+      val job = kotlinx.coroutines.Job()
+      val scope = kotlinx.coroutines.CoroutineScope(job + kotlinx.coroutines.Dispatchers.Unconfined)
+      Updater.runStep(scope, UpdUi(phase)) { kotlinx.coroutines.awaitCancellation() }
+      assertEquals(phase, Updater.ui.phase)
+      job.cancel()
+      assertEquals(UpdPhase.ERROR, Updater.ui.phase)
+      assertNull(Updater.ui.progress)
+    }
+  }
+
   @Test fun acceptsValidUpdate() = assertNull(Updater.check(meta(), installed, rel))
   @Test fun rejectsWrongPackage() = assertTrue(Updater.check(meta(pkg = "com.peyton.tvlauncher"), installed, rel)!!.contains("different app"))
   @Test fun rejectsWrongCert() = assertTrue(Updater.check(meta(certs = setOf(other)), installed, rel)!!.contains("different key"))

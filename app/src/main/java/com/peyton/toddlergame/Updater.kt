@@ -85,10 +85,24 @@ object Updater {
   private fun installedVc(ctx: Context) = runCatching { installed(ctx).versionCode }.getOrDefault(Long.MAX_VALUE)
 
   // ------------------------------------------------------------ flow
+  // Keep the busy state inside the activity job. A cancelled scope never enters it.
+  internal fun runStep(scope: CoroutineScope, busy: UpdUi, work: suspend () -> Unit) {
+    scope.launch {
+      ui = busy
+      try {
+        work()
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        if (ui.phase == busy.phase) ui = UpdUi(UpdPhase.ERROR, "Update interrupted. Check for updates again.")
+        throw e
+      } catch (e: Exception) {
+        if (ui.phase == busy.phase) ui = UpdUi(UpdPhase.ERROR, e.message ?: "Update failed. Try again.")
+      }
+    }
+  }
+
   fun checkNow(ctx: Context, scope: CoroutineScope) {
     if (ui.phase in setOf(UpdPhase.CHECKING, UpdPhase.DOWNLOADING, UpdPhase.INSTALLING)) return
-    ui = UpdUi(UpdPhase.CHECKING, "Checking for updates…")
-    scope.launch {
+    runStep(scope, UpdUi(UpdPhase.CHECKING, "Checking for updates…")) {
       val vc = installedVc(ctx)
       ui = when (val r = withContext(Dispatchers.IO) { GitHubReleases.fetchLatest(GH_REPO, GH_ASSET_PREFIX, vc) }) {
         is GhCheck.Available -> UpdUi(UpdPhase.AVAILABLE, "Version ${r.release.versionName} is available.", r.release)
@@ -101,8 +115,7 @@ object Updater {
   /** Download → verify → stage → install (or ask for the "install unknown apps" permission first). */
   fun downloadAndInstall(act: Activity, scope: CoroutineScope) {
     val rel = ui.release?.takeIf { ui.phase == UpdPhase.AVAILABLE } ?: return checkNow(act, scope)
-    ui = UpdUi(UpdPhase.DOWNLOADING, "Downloading version ${rel.versionName}…", rel, 0f)
-    scope.launch {
+    runStep(scope, UpdUi(UpdPhase.DOWNLOADING, "Downloading version ${rel.versionName}…", rel, 0f)) {
       val why = withContext(Dispatchers.IO) {
         val f = downloadFile(act)
         try {
@@ -112,7 +125,7 @@ object Updater {
           }
         } catch (e: IOException) { f.delete(); e.message ?: "Download failed." }
       }
-      if (why != null) { ui = UpdUi(UpdPhase.ERROR, why, rel); return@launch }
+      if (why != null) { ui = UpdUi(UpdPhase.ERROR, why, rel); return@runStep }
       if (canInstall(act)) installPending(act, scope)
       else ui = UpdUi(UpdPhase.NEEDS_PERMISSION, "Version ${rel.versionName} is ready. Allow Tap Zoo to install updates, then come back.", rel)
     }
@@ -128,8 +141,7 @@ object Updater {
   fun installPending(act: Activity, scope: CoroutineScope) {
     val f = pendingFile(act)
     if (!f.exists()) { ui = UpdUi(UpdPhase.ERROR, "The update file is gone. Check for updates again."); return }
-    ui = ui.copy(phase = UpdPhase.INSTALLING, message = "Preparing the install…", progress = null)
-    scope.launch {
+    runStep(scope, ui.copy(phase = UpdPhase.INSTALLING, message = "Preparing the install…", progress = null)) {
       val err = try { commit(act, f); null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
       if (err != null) ui = ui.copy(phase = UpdPhase.ERROR, message = "Couldn't start the install: $err")
     }

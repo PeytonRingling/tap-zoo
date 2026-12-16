@@ -41,7 +41,11 @@ import kotlin.math.*
 /** Family voices (v13.9, FamilyTest): each family photo can have one short recording made by a parent with the mic. Everything is
  *  app-private (filesDir/photos, filesDir/voices) and nothing leaves the phone. A voice is named after its photo, so deleting the
  *  photo deletes the voice and a voice without a photo is cleaned up. */
-internal class FamilyStore(root: File) {
+internal class FamilyStore(root: File, private val replaceVoice: (File, File) -> Unit = { from, to ->
+  // Both files live in voices/. If atomic replacement isn't supported, keep the original.
+  java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+}) {
   companion object {
     const val MAX_MS = 4000
     /** Anything smaller than this is a failed or empty recording (an AAC header alone is ~1 KB). */
@@ -55,15 +59,21 @@ internal class FamilyStore(root: File) {
   fun commit(photo: File): Boolean {
     val tmp = tmpFor(photo)
     if (!tmp.isFile || tmp.length() < MIN_BYTES) { tmp.delete(); return false }
-    val v = voiceFor(photo); v.delete()
-    return tmp.renameTo(v).also { if (!it) tmp.delete() }
+    return try {
+      replaceVoice(tmp, voiceFor(photo))
+      true
+    } catch (_: java.io.IOException) {
+      tmp.delete()
+      false
+    }
   }
   fun discard(photo: File) { tmpFor(photo).delete() }
   fun deleteVoice(photo: File) { voiceFor(photo).delete(); tmpFor(photo).delete() }
   fun removePhoto(photo: File) { photo.delete(); deleteVoice(photo) }
   /** Deletes leftover recordings (a crash mid-recording) and voices whose photo is gone. Returns how many files went. */
   fun cleanOrphans(): Int {
-    val names = photos.listFiles()?.filter { it.isFile }?.map { it.nameWithoutExtension }?.toSet() ?: emptySet()
+    val entries = photos.listFiles() ?: return 0
+    val names = entries.map { it.nameWithoutExtension }.toSet()
     return voices.listFiles()?.count { f -> (f.extension == "tmp" || f.nameWithoutExtension !in names) && f.delete() } ?: 0
   }
 }
@@ -124,14 +134,14 @@ internal object VoicePlayer {
     stop()
     if (!f.isFile) return null
     return try {
-      val p = MediaPlayer(); p.setDataSource(f.path); p.prepare()
+      val p = MediaPlayer(); mp = p; p.setDataSource(f.path); p.prepare()
       val v = Audio.volume.coerceIn(0f, 1f); p.setVolume(v, v)
       p.setOnCompletionListener { it.release(); if (mp === it) mp = null }
-      p.start(); mp = p
+      p.start()
       (p.duration / 1000f).takeIf { it > 0f } ?: 1f
     } catch (_: Exception) { stop(); null }
   }
-  fun stop() { mp?.let { runCatching { it.stop() }; it.release() }; mp = null }
+  fun stop() { mp?.let { runCatching { it.stop() }; runCatching { it.release() } }; mp = null }
 }
 
 /** Records one voice (AAC in .m4a, mono, at most [FamilyStore.MAX_MS]) to the photo's temp file; [stop] keeps it only if it's real. */
@@ -144,12 +154,20 @@ internal class VoiceRecorder(private val c: Context, private val store: FamilySt
     store.voices.mkdirs(); val tmp = store.tmpFor(p); tmp.delete()
     return try {
       val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(c) else @Suppress("DEPRECATION") MediaRecorder()
+      rec = r; photo = p
       r.setAudioSource(MediaRecorder.AudioSource.MIC); r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
       r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); r.setAudioChannels(1); r.setAudioSamplingRate(44100); r.setAudioEncodingBitRate(64000)
       r.setMaxDuration(FamilyStore.MAX_MS); r.setOutputFile(tmp.path)
-      r.setOnInfoListener { _, what, _ -> if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) Handler(Looper.getMainLooper()).post { onAutoStop(stop()) } }
-      r.prepare(); r.start(); rec = r; photo = p; true
+      r.setOnInfoListener { _, what, _ ->
+        if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+          Handler(Looper.getMainLooper()).post { finishIfCurrent(r, onAutoStop) }
+        }
+      }
+      r.prepare(); r.start(); true
     } catch (_: Exception) { stopQuietly(); store.discard(p); false }
+  }
+  internal fun finishIfCurrent(source: MediaRecorder, onAutoStop: (Boolean) -> Unit) {
+    if (rec === source) onAutoStop(stop())
   }
   /** Stops and keeps the take if it's long enough. True = the photo now has this voice. */
   fun stop(): Boolean {
@@ -159,7 +177,7 @@ internal class VoiceRecorder(private val c: Context, private val store: FamilySt
     r.release()
     return if (ok) store.commit(p) else { store.discard(p); false }
   }
-  fun stopQuietly() { rec?.let { runCatching { it.stop() }; it.release() }; photo?.let { store.discard(it) }; rec = null; photo = null }
+  fun stopQuietly() { rec?.let { runCatching { it.stop() }; runCatching { it.release() } }; photo?.let { store.discard(it) }; rec = null; photo = null }
 }
 
 /** Faces for the board and settings: every decodable photo, plus photos that exist but can't be decoded (shown as a friendly

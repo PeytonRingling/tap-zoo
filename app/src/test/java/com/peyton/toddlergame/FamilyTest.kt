@@ -65,6 +65,34 @@ class FamilyTest {
     assertFalse("an empty voice file doesn't count", store.hasVoice(photo("b").also { voice(it, 10) }))
   }
 
+  @Test fun failedAtomicReplacementKeepsTheOriginal() {
+    val p = photo("a")
+    val original = voice(p, 5000)
+    tmp(p, 9000)
+    val failing = FamilyStore(c.filesDir) { _, _ -> throw java.io.IOException("move failed") }
+    assertFalse(failing.commit(p))
+    assertEquals(5000L, original.length())
+    assertFalse(store.tmpFor(p).exists())
+  }
+
+  @Test fun failedPhotoListingDoesNotDeleteVoices() {
+    val saved = voice(File(store.photos, "a.jpg"))
+    store.photos.writeText("not a directory")
+    assertEquals(0, store.cleanOrphans())
+    assertTrue(saved.isFile)
+  }
+
+  @Test fun lateTimeoutCannotFinishAnotherRecording() {
+    shadowOf(c as android.app.Application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+    val recorder = VoiceRecorder(c, store)
+    val old = android.media.MediaRecorder(c)
+    try {
+      assertTrue(recorder.start(photo("b")) { fail("unexpected auto-stop") })
+      recorder.finishIfCurrent(old) { fail("stale timeout") }
+      assertTrue(recorder.recording)
+    } finally { old.release(); recorder.stopQuietly() }
+  }
+
   @Test fun deletingAPhotoDeletesItsVoiceAndOrphansAreCleanedUp() {
     val a = photo("a"); val b = photo("b"); voice(a); voice(b); tmp(b, 3000)
     File(store.voices, "gone.m4a").writeBytes(ByteArray(3000))
