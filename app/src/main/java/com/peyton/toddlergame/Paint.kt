@@ -34,7 +34,14 @@ internal class PaintModel(private val sink: SoundSink = GameSound, private val r
   }
   fun move(id: Long, p: Offset) {
     lastTouch = t
-    val tr = active[id] ?: return; val last = tr.pts.lastOrNull() ?: return
+    val tr = active[id] ?: return
+    val last = tr.pts.lastOrNull()
+    if (last == null) {
+      // Held still past the fade, or displaced by another finger at the point cap.
+      tr.pts += Pt(p.x, p.y, t, tr.hue)
+      note(tr, p)
+      return
+    }
     val d = hypot(p.x - last.x, p.y - last.y); if (d < 5f) return
     tr.hue = (tr.hue + d * 0.3f) % 360f; tr.pts += Pt(p.x, p.y, t, tr.hue)
     if (hypot(p.x - tr.noteX, p.y - tr.noteY) > min(w, h) * 0.08f && t - tr.lastNoteT > 0.11f) note(tr, p)
@@ -43,10 +50,20 @@ internal class PaintModel(private val sink: SoundSink = GameSound, private val r
   }
   fun up(id: Long) { active.remove(id)?.done = true }
   fun step(dt: Float) {
-    for (tr in trails) while (tr.pts.isNotEmpty() && t - tr.pts[0].t > 4f) tr.pts.removeAt(0)
+    var total = 0
+    for (tr in trails) {
+      var expired = 0
+      while (expired < tr.pts.size && t - tr.pts[expired].t > 4f) expired++
+      if (expired > 0) tr.pts.subList(0, expired).clear()
+      total += tr.pts.size
+    }
+    for (tr in trails) {
+      if (total <= 1800) break
+      val drop = min(total - 1800, tr.pts.size)
+      tr.pts.subList(0, drop).clear()
+      total -= drop
+    }
     trails.removeAll { it.done && it.pts.isEmpty() }
-    var total = trails.sumOf { it.pts.size }
-    while (total > 1800) { val tr = trails.first { it.pts.isNotEmpty() }; tr.pts.removeAt(0); total-- }
     parts.step(dt)
   }
 }

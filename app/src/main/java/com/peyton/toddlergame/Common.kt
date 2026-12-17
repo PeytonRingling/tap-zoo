@@ -69,7 +69,12 @@ object Prefs {
   var bedtimeMinutes: Int get() = sp?.getInt("bedmin", 15) ?: 15; set(v) { sp?.edit()?.putInt("bedmin", v)?.apply() }
   /** v14 stars and stickers, kept on the device. Bad saved values can only mean less, never a crash (StarsTest). */
   fun starBank() = StarBank(sp?.getInt("stars", 0) ?: 0, sp?.getFloat("starsecs", 0f) ?: 0f, sp?.getLong("starday", 0L) ?: 0L, sp?.getInt("startoday", 0) ?: 0)
-  fun saveStars(b: StarBank) { sp?.edit()?.putInt("stars", b.stars)?.putFloat("starsecs", b.secs)?.putLong("starday", b.day)?.putInt("startoday", b.today)?.apply() }
+  fun saveStars(b: StarBank, discovery: String? = null) {
+    val edit = sp?.edit() ?: return
+    if (discovery != null) edit.putBoolean("found.$discovery", true)
+    edit.putInt("stars", b.stars).putFloat("starsecs", b.secs)
+      .putLong("starday", b.day).putInt("startoday", b.today).apply()
+  }
   var stickersSeen: Int get() = sp?.getInt("stkseen", 0) ?: 0; set(v) { sp?.edit()?.putInt("stkseen", v)?.apply() }
   /** Home screen (v14): the play world (default) or the classic tile menu, chosen in Parent settings. */
   var homeMap: Boolean get() = sp?.getBoolean("homemap", true) ?: true; set(v) { sp?.edit()?.putBoolean("homemap", v)?.apply() }

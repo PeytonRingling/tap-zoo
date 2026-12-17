@@ -24,6 +24,20 @@ class StarsTest {
     return n
   }
 
+  @Test fun pausePreservesPartialPlayAndStopsIdleCredit() {
+    val b = StarBank()
+    b.play(17)
+    b.pause()
+    val seconds = b.secs
+    b.tick(1f, Mode.DRUMS, 1L)
+    assertEquals(seconds, b.secs, 0.001f)
+    assertTrue(b.discovery(1L))
+    Prefs.saveStars(b, "rhythm")
+    assertTrue(raw().getBoolean("found.rhythm", false))
+    assertEquals(1, Prefs.starBank().stars)
+    assertEquals(seconds, Prefs.starBank().secs, 0.001f)
+  }
+
   @Test fun activePlayEarnsAStarAbout40Seconds() {
     val b = StarBank()
     assertEquals(0, b.play(39)); assertEquals(1, b.play(2)); assertEquals(1, b.stars)

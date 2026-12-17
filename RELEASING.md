@@ -1,5 +1,15 @@
 # Releasing Tap Zoo (com.peyton.toddlergame)
 
+## GitHub Actions for v14.4
+
+Run **Verified Tap Zoo build** on main. The default produces a verified artifact only. Select **publish** for an approved public release.
+The signing job uses the repository secret `TVL_KEYSTORE_B64`. The publishing job only gets the APK.
+
+All 49 private OGG resources at the pinned sounds revision match v14.3 byte for byte. The runner checks the previous
+APK checksum and the submodule revision, then stages just those resources outside the checkout. No private repository
+token or standalone sound upload is needed. If the sounds revision changes, update the source and checks before shipping.
+Local releases still use the pinned submodule.
+
 ## Signing
 Tap Zoo ships as the **debug** build, which AGP signs with the standard debug keystore:
 

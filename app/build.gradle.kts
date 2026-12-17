@@ -2,11 +2,11 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
   namespace = "com.peyton.toddlergame"
   compileSdk = 34
-  // Release label = versionName ("14.3" = Tap Zoo v14.3). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
+  // Release label = versionName ("14.4" = Tap Zoo v14.4). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
   // same commit. versionCode history: 1 = every build up to v8, 2 = v9 (first build with the GitHub updater), 3 = the local
-  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3.
+  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4.
   defaultConfig { applicationId = "com.peyton.toddlergame"; minSdk = 26; targetSdk = 34
-    versionCode = (findProperty("vc") as String?)?.toInt() ?: 20; versionName = (findProperty("vn") as String?) ?: "14.3" }
+    versionCode = (findProperty("vc") as String?)?.toInt() ?: 21; versionName = (findProperty("vn") as String?) ?: "14.4" }
   buildFeatures { compose = true }
   composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -15,7 +15,7 @@ android {
   // Animal voice clips live in the PRIVATE submodule PeytonRingling/tap-zoo-sounds at <repo>/sounds (res/raw/animal_*.ogg).
   // If the submodule is absent/empty (public clone), this dir simply contributes nothing and AnimalSounds falls back to
   // the synthesized voices. Resources are looked up by name at runtime, so nothing references R.raw.animal_*.
-  sourceSets["main"].res.srcDir(rootProject.file("sounds/res"))
+  sourceSets["main"].res.srcDir(System.getenv("TAP_ZOO_VOICES") ?: rootProject.file("sounds/res"))
   testOptions { unitTests { isIncludeAndroidResources = true; all { it.systemProperty("roborazzi.test.record", "true"); it.maxHeapSize = "3g" } } }
 }
 // Robolectric/Compose tests need ui-test-manifest (debugImplementation only), so they only run on the debug variant.

@@ -26,24 +26,60 @@ internal class DrumModel(private val sink: SoundSink = GameSound) {
   companion object { const val NONE = Int.MIN_VALUE }
   fun portrait() = h > w
   fun xyloArea() = if (portrait()) Rect(w * 0.06f, h * 0.1f, w * 0.94f, h * 0.52f) else Rect(w * 0.08f, h * 0.08f, w * 0.92f, h * 0.5f)
-  fun bars(): List<Rect> { val a = xyloArea(); val gap = a.width * 0.02f; val bw = (a.width - gap * 9) / 8
+  val rhythm = Rhythm()
+  private val kit by lazy { listOf(Sfx.tom, Sfx.kick, Sfx.snare, Sfx.cymbal) }
+  private var cachedBars = emptyList<Rect>()
+  private var cachedDrums = emptyList<Pair<Offset, Float>>()
+  private var bounds = Offset.Zero
+  private fun layout() {
+    if (bounds == Offset(w, h)) return
+    bounds = Offset(w, h)
+    cachedBars = buildBars()
+    cachedDrums = buildDrums()
+  }
+  fun bars(): List<Rect> { layout(); return cachedBars }
+  fun drums(): List<Pair<Offset, Float>> { layout(); return cachedDrums }
+  private fun buildBars(): List<Rect> { val a = xyloArea(); val gap = a.width * 0.02f; val bw = (a.width - gap * 9) / 8
     return (0 until 8).map { i -> val bh = a.height * (0.95f - i * 0.045f); val x = a.left + gap + i * (bw + gap); Rect(x, a.center.y - bh / 2, x + bw, a.center.y + bh / 2) } }
-  fun drums(): List<Pair<Offset, Float>> { val top = h * 0.58f; val avail = h - top - h * 0.05f
+  private fun buildDrums(): List<Pair<Offset, Float>> { val top = h * 0.58f; val avail = h - top - h * 0.05f
     val r = min(w / 4f * 0.42f, avail * 0.42f); return (0 until 4).map { i -> Offset(w * (0.125f + i * 0.25f), top + avail * 0.55f) to r * (if (i == 1) 1.15f else 1f) } }
   fun hit(id: Long, p: Offset, fresh: Boolean) {
     lastTouch = t
+    if (fresh && rhythm.size >= 2 && echoPad().contains(p)) {
+      finger[id] = NONE
+      rhythm.start(t)
+      return
+    }
     val bi = bars().indexOfFirst { it.inflate(10f).contains(p) }
-    if (bi >= 0) { if (!fresh && finger[id] == bi) return; finger[id] = bi; barHit[bi] = t; sink.play(Sfx.xylo[bi + 1], 0.7f); sink.haptic(); waves += Wave(p.x, p.y, t, RAINBOW[bi])
+    if (bi >= 0) { if (!fresh && finger[id] == bi) return; finger[id] = bi; rhythm.add(bi, t); barHit[bi] = t; sink.play(Sfx.xylo[bi + 1], 0.7f); sink.haptic(); waves += Wave(p.x, p.y, t, RAINBOW[bi])
       parts.burst(p.x, p.y, 2, listOf(Color.White, RAINBOW[bi]), kind = 3, speed = 200f, size = min(w, h) * 0.025f, up = 250f); return }
     val di = drums().indexOfFirst { (c, r) -> hypot(p.x - c.x, (p.y - c.y) * 1.2f) < r * 1.2f }
     if (di < 0) { if (!fresh) finger[id] = NONE; return }
     if (!fresh && finger[id] == -(di + 1)) return   // still on the same drum: one hit per visit
     finger[id] = -(di + 1)
-    drumHit[di] = t; sink.play(listOf(Sfx.tom, Sfx.kick, Sfx.snare, Sfx.cymbal)[di], if (fresh) 0.9f else 0.75f); sink.haptic(true)
+    rhythm.add(-(di + 1), t)
+    drumHit[di] = t; sink.play(kit[di], if (fresh) 0.9f else 0.75f); sink.haptic(true)
     val (c, r) = drums()[di]; waves += Wave(c.x, c.y - r * 0.4f, t, Pal.vivid[di * 2]); parts.burst(c.x, c.y - r * 0.5f, 10, Pal.vivid, kind = 1, speed = 500f, size = r * 0.1f, up = 300f)
   }
   fun up(id: Long) { finger.remove(id) }
-  fun step(dt: Float) { waves.removeAll { t - it.t0 > 0.8f }; parts.step(dt) }
+  fun step(dt: Float) {
+    waves.removeAll { t - it.t0 > 0.8f }
+    parts.step(dt)
+    val note = rhythm.next(t) ?: return
+    if (note >= 0) {
+      barHit[note] = t
+      sink.play(Sfx.xylo[note + 1], 0.52f)
+      val c = bars()[note].center
+      waves += Wave(c.x, c.y, t, RAINBOW[note])
+    } else {
+      val i = -note - 1
+      drumHit[i] = t
+      sink.play(kit[i], 0.6f)
+      val c = drums()[i].first
+      waves += Wave(c.x, c.y, t, Pal.vivid[i * 2])
+    }
+    if (rhythm.playing == rhythm.size && sink === GameSound) Finds.award?.invoke("rhythm")
+  }
 }
 
 @Composable
@@ -79,6 +115,7 @@ fun DrumsScreen() {
       } }
     for (wv in m.waves) { val k = (t - wv.t0) / 0.8f; drawCircle(wv.color.copy(alpha = 0.5f * (1 - k)), mm * 0.25f * k, Offset(wv.x, wv.y), style = Stroke(mm * 0.012f * (1 - k) + 2f)) }
     m.parts.draw(this)
+    drawRhythm(m)
     if (t - m.lastTouch > 6f) { val i = ((t * 1.5f).toInt()) % 8; m.bars().getOrNull(i)?.let { drawHand(it.center, mm * 0.045f, abs(sin(t * 4.7f))) } }
   }
 }

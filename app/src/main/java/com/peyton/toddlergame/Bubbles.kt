@@ -17,6 +17,7 @@ internal class Ring(val x: Float, val y: Float, val r: Float, val t0: Float, val
 internal class Pending(val b: Bub, val at: Float, val level: Int)
 
 internal class BubbleModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default) {
+  val rainbow = BubbleRainbow()
   val bubs = ArrayList<Bub>(); val rings = ArrayList<Ring>(); val pending = ArrayList<Pending>()
   val parts = Particles().apply { gravity = 600f }
   /** Looks only (which bubble is the big one), apart from [rnd] so it can't change what else spawns. */
@@ -32,13 +33,17 @@ internal class BubbleModel(private val sink: SoundSink = GameSound, private val 
       r, if (golden) Color(0xFFFFC83D) else RAINBOW.random(rnd), rnd.nextFloat() * 6f, golden, if (big) h * 0.05f else h * (0.06f + 0.1f * (1 - r / (m * 0.18f))), big)
   }
   fun step(dt: Float) {
-    if (w < 2f) return
+    if (w < 2f || h < 2f) return
     val target = (w * h / (min(w, h) * min(w, h) * 0.08f)).toInt().coerceIn(9, 24)
     if (bubs.isEmpty()) repeat(target) { spawn(atBottom = false) }
     while (bubs.size < target) spawn()
-    for (b in bubs) { b.y -= b.speed * dt; b.x += sin(t * 1.3f + b.phase) * 25f * dt }
+    for (b in bubs) { b.y -= b.speed * dt; b.x = (b.x + sin(t * 1.3f + b.phase) * 25f * dt).coerceIn(0f, w) }
     bubs.removeAll { it.y < -it.r * 2 }
-    val due = pending.filter { it.at <= t }; pending.removeAll(due.toSet()); due.forEach { pop(it.b, it.level) }
+    // Newly scheduled links always have a later deadline. Process this frame in insertion order.
+    while (pending.isNotEmpty() && pending.first().at <= t) {
+      val due = pending.removeAt(0)
+      pop(due.b, due.level)
+    }
     rings.removeAll { t - it.t0 > 0.4f }
     parts.step(dt)
   }
@@ -48,7 +53,9 @@ internal class BubbleModel(private val sink: SoundSink = GameSound, private val 
     parts.burst(b.x, b.y, (8 + b.r / 8).toInt().coerceAtMost(30), listOf(b.color, Color.White), speed = b.r * 6f, size = b.r * 0.12f, up = 100f, decay = 1.8f)
     val m = min(w, h)
     sink.play(Sfx.pop(1500.0 * sqrt(m * 0.08 / b.r) * 1.12.pow(level)), 0.6f)
-    if (b.big) { parts.burst(b.x, b.y, 24, listOf(Color.White, Color(0xFFBFE6FF), Color(0xFFFFD6F5)), kind = 1, speed = b.r * 5f, size = b.r * 0.07f, up = 80f, decay = 1.2f)
+    if (b.big) {
+      rainbow.reveal(Offset(b.x, b.y), w, h, t)
+      parts.burst(b.x, b.y, 24, listOf(Color.White, Color(0xFFBFE6FF), Color(0xFFFFD6F5)), kind = 1, speed = b.r * 5f, size = b.r * 0.07f, up = 80f, decay = 1.2f)
       rings += Ring(b.x, b.y, b.r * 1.3f, t + 0.06f, Color.White) }
     if (b.golden) {
       sink.play(Sfx.chime, 0.5f); parts.burst(b.x, b.y, 20, kind = 1, speed = 900f, size = m * 0.025f)
@@ -59,6 +66,14 @@ internal class BubbleModel(private val sink: SoundSink = GameSound, private val 
   }
   fun tap(p: Offset) {
     lastTouch = t
+    val note = rainbow.touch(p, t)
+    if (note >= 0) {
+      sink.haptic()
+      sink.play(Sfx.xylo[note + 1], 0.45f)
+      parts.burst(p.x, p.y, 8, listOf(Color.White, RAINBOW[note]), kind = 1, speed = 200f, size = min(w,h) * 0.024f)
+      if (rainbow.complete && sink === GameSound) Finds.award?.invoke("rainbow")
+      return
+    }
     val b = bubs.lastOrNull { hypot(it.x - p.x, it.y - p.y) < it.r * 1.25f + 20f }
     if (b != null) { sink.haptic(); pop(b, 0) } else parts.burst(p.x, p.y, 5, listOf(Color.White), speed = 200f, size = 8f)
   }
@@ -68,7 +83,7 @@ internal class BubbleModel(private val sink: SoundSink = GameSound, private val 
 fun BubblesScreen() {
   val m = remember { BubbleModel() }
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
-  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) }, onMove = { _, p -> m.bubs.lastOrNull { hypot(it.x - p.x, it.y - p.y) < it.r }?.let { m.pop(it, 0) } })) {
+  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) }, onMove = { _, p -> m.lastTouch = m.t; m.bubs.lastOrNull { hypot(it.x - p.x, it.y - p.y) < it.r }?.let { m.pop(it, 0) } })) {
     val t = time.value; m.w = size.width; m.h = size.height
     modeBackdrop(Color(0xFF7FE0F5), Color(0xFF3A7BD5), t, calm = true)   // v14 house backdrop; bubbles are the only things floating
     for (i in 0 until 5) { val x = size.width * (0.1f + i * 0.2f) + sin(t * 0.3f + i) * 40f
@@ -85,7 +100,8 @@ fun BubblesScreen() {
       drawCircle(Color.White.copy(alpha = 0.9f), r * 0.1f, c + Offset(r * 0.35f, -r * 0.45f))
       if (b.golden) drawStar(c, r * 0.5f, Color(0xFFFFE680), t * 40f)
     }
-    for (rg in m.rings) { val k = (t - rg.t0) / 0.4f; drawCircle(rg.color.copy(alpha = 1 - k), rg.r * (1 + k * 0.8f), Offset(rg.x, rg.y), style = Stroke(rg.r * 0.12f * (1 - k) + 2f)) }
+    for (rg in m.rings) { if (t < rg.t0) continue; val k = (t - rg.t0) / 0.4f; drawCircle(rg.color.copy(alpha = 1 - k), rg.r * (1 + k * 0.8f), Offset(rg.x, rg.y), style = Stroke(rg.r * 0.12f * (1 - k) + 2f)) }
+    drawRainbow(m.rainbow, t)
     m.parts.draw(this)
     if (t - m.lastTouch > 8f) m.bubs.maxByOrNull { it.r }?.let { drawHand(Offset(it.x, it.y), min(size.width, size.height) * 0.05f, abs(sin(t * 3f))) }
   }

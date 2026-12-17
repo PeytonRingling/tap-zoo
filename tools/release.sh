@@ -19,29 +19,30 @@ TAG="v$VN"; NAME="tap-zoo-v$VN-vc$VC.apk"; OUT="release/$NAME"
 [[ "$VC" =~ ^[0-9]+$ ]] || { echo "versionCode must be a number" >&2; exit 1; }
 [[ "$VN" =~ ^[0-9][0-9A-Za-z.]*$ ]] || { echo "versionName must look like 9" >&2; exit 1; }
 
-git submodule update --init sounds
+if [[ -z "${TAP_ZOO_VOICES:-}" ]]; then git submodule update --init sounds; fi
+raw="${TAP_ZOO_VOICES:-sounds/res}/raw"
 ./gradlew -q assembleDebug -Pvc="$VC" -Pvn="$VN"
 mkdir -p release && cp app/build/outputs/apk/debug/app-debug.apk "$OUT"
 
 badging=$("$BT/aapt" dump badging "$OUT" | sed -n 1p)  # not head: with pipefail, head's early exit SIGPIPEs aapt
 echo "$badging"
 [[ "$badging" == *"name='$PKG' versionCode='$VC' versionName='$VN'"* ]] || { echo "FAIL: package/version mismatch" >&2; exit 1; }
-certs=$("$BT/apksigner" verify --print-certs "$OUT" | grep -o 'SHA-256 digest: [0-9a-f]*' | awk '{print $3}' | sort -u)
+certs=$("$BT/apksigner" verify --print-certs "$OUT" | awk '/certificate SHA-256 digest:/ {print $NF}' | sort -u)
 echo "signer: $certs"
 [[ "$certs" == "$CERT" ]] || { echo "FAIL: not signed with the release key (see RELEASING.md)" >&2; exit 1; }
 sounds=$(unzip -l "$OUT" | grep -c 'res/raw/animal_' || true)
 echo "animal sounds: $sounds"
 want=23   # all private: 6 ElevenLabs (v13.9: lion and frog became recordings) + 17 recordings with ElevenLabs names
-[[ "$(ls sounds/res/raw/animal_*.ogg 2>/dev/null | wc -l)" == "$want" && "$sounds" == "$want" ]] || { echo "FAIL: expected $want res/raw/animal_* sounds from the private submodule (is it checked out?)" >&2; exit 1; }
+[[ "$(ls "$raw"/animal_*.ogg 2>/dev/null | wc -l)" == "$want" && "$sounds" == "$want" ]] || { echo "FAIL: expected $want res/raw/animal_* sounds from the private submodule (is it checked out?)" >&2; exit 1; }
 where=$(unzip -l "$OUT" | grep -c 'res/raw/where_' || true)
 echo "where's-the-cow prompts: $where"
 wantw=19  # v13.9: 18 "Where's the ...?" prompts + the cheer, private ElevenLabs Jessica
-[[ "$(ls sounds/res/raw/where_*.ogg 2>/dev/null | wc -l)" == "$wantw" && "$where" == "$wantw" ]] || { echo "FAIL: expected $wantw res/raw/where_* prompts from the private submodule" >&2; exit 1; }
+[[ "$(ls "$raw"/where_*.ogg 2>/dev/null | wc -l)" == "$wantw" && "$where" == "$wantw" ]] || { echo "FAIL: expected $wantw res/raw/where_* prompts from the private submodule" >&2; exit 1; }
 
 babies=$(unzip -l "$OUT" | grep -c 'res/raw/baby_' || true)
 echo "baby animal calls: $babies"
 wantb=7   # v14: puppy, kitten, calf, lamb, piglet, chick, foal (CC0/CC BY calls + private ElevenLabs names)
-[[ "$(ls sounds/res/raw/baby_*.ogg 2>/dev/null | wc -l)" == "$wantb" && "$babies" == "$wantb" ]] || { echo "FAIL: expected $wantb res/raw/baby_* calls from the private submodule" >&2; exit 1; }
+[[ "$(ls "$raw"/baby_*.ogg 2>/dev/null | wc -l)" == "$wantb" && "$babies" == "$wantb" ]] || { echo "FAIL: expected $wantb res/raw/baby_* calls from the private submodule" >&2; exit 1; }
 
 # Music + balloon pop are in the public repo (res/raw); make sure they made it into the APK.
 listing=$(unzip -l "$OUT")

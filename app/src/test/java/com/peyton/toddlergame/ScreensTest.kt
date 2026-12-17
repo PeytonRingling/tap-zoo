@@ -138,6 +138,21 @@ class ScreensTest {
   @Test fun balloons() = shot("03_balloons_unfolded", "BALLOONS", settle = 4000)
   @Test fun balloonsPop() = shot("04_balloons_pop_unfolded", "BALLOONS", grid, after = 140, settle = 4000)
   @Test fun aquarium() = shot("05_aquarium_unfolded", "AQUARIUM", listOf(0.5f to 0.4f))
+  @Test fun rhythmReplay() = shot("rhythm", "DRUMS",
+    listOf(0.3f to 0.3f, 0.63f to 0.8f, 0.52f to 0.32f, 0.5f to 0.553f))
+  @Config(qualifiers = FOLDED) @Test fun rhythmFolded() = shot("rhythm_folded", "DRUMS",
+    listOf(0.3f to 0.3f, 0.63f to 0.8f))
+  @Test fun rainbow() {
+    val rainbow = BubbleRainbow()
+    rule.setContent {
+      androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        drawRect(androidx.compose.ui.graphics.Color(0xFF539ADA))
+        rainbow.reveal(center, size.width, size.height, 0f)
+        drawRainbow(rainbow, 1f)
+      }
+    }
+    rule.onRoot().captureRoboImage("$out/rainbow.png")
+  }
   @Test fun drums() = shot("08_drums_unfolded", "DRUMS", listOf(0.3f to 0.3f, 0.6f to 0.8f))
   @Test fun animals() = shot("09_animals_unfolded", "ANIMALS", listOf(0.5f to 0.3f))
   @Test fun bubbles() {
