@@ -1,7 +1,15 @@
 # Tap Zoo
 
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
-No network access, no ads, no links out; settings sit behind a parent lock.
+Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
+
+## New in 14.4
+
+- **Drums** remembers up to six notes from the drums and xylophone. Tap the purple play button after two notes to hear them back. Play a new note to interrupt. The game uses note numbers and timing, never the microphone.
+- **Bubbles** hides a musical rainbow inside the giant bubbles. Tap the three stars in any order. Another rainbow will come along if this one fades.
+- Completing a replay or finding all three stars for the first time can earn a discovery star. The existing daily limit still applies.
+- **Paint** responds again after a finger rests on the screen long enough for its trail to disappear.
+- Partial progress toward a star saves when the app pauses. Returning to the game requires a new touch before more play time counts.
 
 ## Build
 ```bash

@@ -131,6 +131,18 @@ class GameModelsTest {
     m.t += 0.2f; m.move(1, Offset(1100f, 900f)); assertEquals(2, s.plays.size)
   }
 
+  @Test fun paintResumesAfterHoldingStillThroughTheFade() {
+    val (m, sink) = paint()
+    m.down(1, Offset(30f, 50f))
+    m.t = 5f
+    m.step(0.01f)
+    m.move(1, Offset(320f, 120f))
+    m.move(1, Offset(360f, 130f))
+    assertEquals(2, m.active.getValue(1).pts.size)
+    assertEquals(2, sink.plays.size)
+    assertEquals(1, sink.haptics.size)
+  }
+
   @Test fun paintTrailsFadeAfterFourSecondsAndPointsAreCapped() {
     val (m, _) = paint()
     m.down(1, Offset(0f, 900f)); for (i in 1..2500) m.move(1, Offset(i * 6f % W, 900f + (i % 2) * 6f))

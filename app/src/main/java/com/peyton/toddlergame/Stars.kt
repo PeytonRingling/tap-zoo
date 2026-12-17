@@ -21,6 +21,7 @@ class StarBank(stars: Int = 0, secs: Float = 0f, day: Long = 0L, today: Int = 0)
   private var clock = 0f
   private var lastTouch = Float.NEGATIVE_INFINITY
 
+  fun pause() { lastTouch = Float.NEGATIVE_INFINITY }
   fun touch() { lastTouch = clock }
 
   fun discovery(dayNow: Long): Boolean {

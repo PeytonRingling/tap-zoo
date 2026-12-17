@@ -1,0 +1,74 @@
+name: Verified Tap Zoo build
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish the verified v14.4 APK to the parent updater
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'PeytonRingling/tap-zoo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare SDK and unchanged voice resources
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+          test "$(git rev-parse HEAD:sounds)" = f574942eff74a019d9b240fdabf2518c3eeebb47
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --silent --show-error https://github.com/PeytonRingling/tap-zoo/releases/download/v14.3/tap-zoo-v14.3-vc20.apk -o previous.apk
+          echo '3465d63de933ac128ac39978146c814d960fee1aa7d539dcde12ba5472649914  previous.apk' | sha256sum --check
+          unzip -q previous.apk 'res/raw/animal_*.ogg' 'res/raw/where_*.ogg' 'res/raw/baby_*.ogg' -d voices
+      - name: Sign and verify package, version, certificate and audio
+        env:
+          TVL_KEYSTORE_B64: ${{ secrets.TVL_KEYSTORE_B64 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${TVL_KEYSTORE_B64:?Missing signing key}"
+          mkdir -p "$HOME/.android"
+          key="$HOME/.android/debug.keystore"
+          test ! -e "$key"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$TVL_KEYSTORE_B64" | base64 --decode > "$key"
+          unset TVL_KEYSTORE_B64
+          test -s "$key"
+          TAP_ZOO_VOICES="$RUNNER_TEMP/voices/res" bash tools/release.sh 21 14.4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-apk
+          path: release/tap-zoo-v14.4-vc21.apk
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -n verified-apk
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v14.3
+          gh release create v14.4 tap-zoo-v14.4-vc21.apk --target "$GITHUB_SHA" --latest --title "Tap Zoo v14.4" --notes 'Play a short rhythm on the drums or xylophone, then tap the play button to hear it back. Pop a giant bubble to find three musical stars. Both games have new sticker book discoveries. Partial star progress now saves when you pause.
+
+          Update from Parent settings → App updates.'

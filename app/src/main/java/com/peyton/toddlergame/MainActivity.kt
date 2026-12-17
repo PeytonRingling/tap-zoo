@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
@@ -99,16 +100,15 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   val bank = remember { Prefs.starBank() }
   var earned by remember { mutableIntStateOf(0) }
   var celebration by remember { mutableStateOf<Sticker?>(null) }
-  fun reward() {
-    Prefs.saveStars(bank); earned++
+  fun reward(discovery: String? = null) {
+    Prefs.saveStars(bank, discovery); earned++
     GameSound.play(Sfx.twinkle, 0.35f)
     celebration = Sticker.entries.firstOrNull { it.need == bank.stars }
   }
   DisposableEffect(bank) {
     Finds.award = { key ->
       if (Prefs.sp?.contains("found.$key") == false && bank.discovery(java.time.LocalDate.now().toEpochDay())) {
-        Prefs.sp?.edit()?.putBoolean("found.$key", true)?.apply()
-        reward()
+        reward(key)
       }
     }
     onDispose { Finds.award = null }
@@ -135,15 +135,25 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     val pick = MusicDirector.trackFor(screen, musicSlots, musicVol) { BgMusic.has(ctx, it) }
     if (!expired && pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
   }
-  LaunchedEffect(screen) {
-    if (!StarBank.earns(screen)) return@LaunchedEffect
-    var last = withFrameNanos { it }; var day = java.time.LocalDate.now().toEpochDay(); var dayAt = last
-    try {
-      while (true) { val n = withFrameNanos { it }
-        if (n - dayAt > 60_000_000_000L) { day = java.time.LocalDate.now().toEpochDay(); dayAt = n }   // the date, re-read once a minute (no per-frame allocation)
-        if (bank.tick((n - last) / 1e9f, screen, day)) reward()
-        last = n }
-    } finally { Prefs.saveStars(bank) }
+  val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(lifecycle, screen, settings, gate, expired) {
+    if (!StarBank.earns(screen) || settings || gate || expired) return@LaunchedEffect
+    lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+      var last = withFrameNanos { it }
+      var day = java.time.LocalDate.now().toEpochDay()
+      var dayAt = last
+      try {
+        while (true) {
+          val n = withFrameNanos { it }
+          if (n - dayAt > 60_000_000_000L) { day = java.time.LocalDate.now().toEpochDay(); dayAt = n }
+          if (bank.tick((n - last) / 1e9f, screen, day)) reward()
+          last = n
+        }
+      } finally {
+        bank.pause()
+        Prefs.saveStars(bank)
+      }
+    }
   }
   Box(Modifier.fillMaxSize().pointerInput(Unit) {
     // sees every touch first without taking it, so games work exactly as before; a touch marks "she's playing"
