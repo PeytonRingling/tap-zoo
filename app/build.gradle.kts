@@ -7,6 +7,16 @@ android {
   // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4.
   defaultConfig { applicationId = "com.peyton.toddlergame"; minSdk = 26; targetSdk = 34
     versionCode = (findProperty("vc") as String?)?.toInt() ?: 21; versionName = (findProperty("vn") as String?) ?: "14.4" }
+  // Android's default debug directory can differ from the restored keystore on hosted runners.
+  System.getenv("TAP_ZOO_SIGNING_FILE")?.let { restored ->
+    val verified = signingConfigs.create("verified") {
+      storeFile = file(restored).also { require(it.isFile) { "Missing restored signing file" } }
+      keyAlias = "androiddebugkey"
+      storePassword = "android"
+      keyPassword = "android"
+    }
+    buildTypes.getByName("debug").signingConfig = verified
+  }
   buildFeatures { compose = true }
   composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
