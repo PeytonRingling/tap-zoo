@@ -1,6 +1,6 @@
 # Releasing Tap Zoo (com.peyton.toddlergame)
 
-## GitHub Actions for v14.4
+## GitHub Actions for v14.5
 
 Run **Verified Tap Zoo build** on main. The default produces a verified artifact only. Select **publish** for an approved public release.
 The signing job uses the repository secret `TVL_KEYSTORE_B64`. The publishing job only gets the APK.

@@ -159,8 +159,13 @@ fun AquariumScreen() {
 
 @Composable
 internal fun AquariumScreenFor(m: AquaModel) {
+  val reef = remember(m) {
+    Reef(Prefs.sp?.getString("reef", null).orEmpty()) { Prefs.sp?.edit()?.putString("reef", it)?.apply() }
+  }
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
-  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {
+  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(m,
+    onDown = { id, p -> if (!reef.down(id, p, Offset(m.w,m.h), m.t)) m.tap(p) },
+    onMove = { id, p -> reef.move(id, p, Offset(m.w,m.h)) }, onUp = reef::up)) {
     val t = time.value; val mm = min(size.width, size.height)
     meshBg(Color(0xFF7FDBFF), Color(0xFF2F6BD8), listOf(Color(0xFFB6F3FF) to Offset(0.2f, 0.1f), Color(0xFF6C5CE7) to Offset(0.9f, 0.9f)), t)
     edgeGlow(Color(0xFF2F6BD8))   // v14 shared soft edge
@@ -176,6 +181,7 @@ internal fun AquariumScreenFor(m: AquaModel) {
       for (k in 1..4) { val yy = sandY - hh * k / 4; p.quadraticBezierTo(x + sin(t * 1.5f + i + k) * mm * 0.035f * k, yy + hh / 8, x + sin(t * 1.5f + i + k + 1) * mm * 0.02f * k, yy) }
       drawPath(p, col, style = Stroke(mm * 0.025f, cap = StrokeCap.Round)) }
     listOf(0.2f to Pal.pink, 0.55f to Pal.sun, 0.75f to Pal.grape).forEach { (fx, c) -> clayCircle(Offset(size.width * fx, sandY + mm * 0.04f), mm * 0.03f, c.lighten(0.3f)) }
+    if (!reef.editing) drawReef(reef,t,false)
     for (b in m.bubs) { val a = ((t - b.t0) / 0.3f).coerceIn(0f, 1f)
       drawCircle(Color.White.copy(alpha = 0.35f * a), b.r, Offset(b.x, b.y)); drawCircle(Color.White.copy(alpha = 0.8f * a), b.r * 0.3f, Offset(b.x - b.r * 0.3f, b.y - b.r * 0.3f)) }
     for (c in m.crumbs) { val a = (1f - (t - c.t0 - 7f)).coerceIn(0f, 1f)
@@ -196,6 +202,8 @@ internal fun AquariumScreenFor(m: AquaModel) {
     for (sd in listOf(-1f, 1f)) { drawLine(Color(0xFFE8504F), cc + Offset(sd * cs * 0.3f, -cs * 0.5f), cc + Offset(sd * cs * 0.35f, -cs * 0.95f), cs * 0.08f); drawCircle(Color.White, cs * 0.17f, cc + Offset(sd * cs * 0.35f, -cs * 1.0f)); drawCircle(Pal.ink, cs * 0.09f, cc + Offset(sd * cs * 0.35f, -cs * 1.0f)) }
     drawArc(Pal.ink, 20f, 140f, false, cc + Offset(-cs * 0.25f, -cs * 0.25f), Size(cs * 0.5f, cs * 0.3f), style = Stroke(cs * 0.07f, cap = StrokeCap.Round))
     m.parts.draw(this)
-    if (t - m.lastTouch > 7f) m.fish.firstOrNull { it.x in size.width * 0.2f..size.width * 0.8f }?.let { drawHand(Offset(it.x, it.y), mm * 0.045f, abs(sin(t * 3f))) }
+    if (reef.editing) drawReef(reef,t,false)
+    drawReef(reef,t,true)
+    if (!reef.editing && t - m.lastTouch > 7f) m.fish.firstOrNull { it.x in size.width * 0.2f..size.width * 0.8f }?.let { drawHand(Offset(it.x, it.y), mm * 0.045f, abs(sin(t * 3f))) }
   }
 }

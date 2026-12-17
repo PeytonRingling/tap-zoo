@@ -43,6 +43,7 @@ import kotlin.random.Random
 val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), Mode.WHERE to (Color(0xFFFFF6D8) to Color(0xFFCDEFB8)), Mode.FAMILY to (Color(0xFFFFE6EE) to Color(0xFFFFC9D9)), Mode.ANIMALS to (Color(0xFFD7F5C8) to Color(0xFFA8E39A)),
   Mode.AQUARIUM to (Color(0xFF8FE3FF) to Color(0xFF4E8DF0)), Mode.BUBBLES to (Color(0xFFC8F3FF) to Color(0xFF7FD3F5)),
   Mode.DRUMS to (Color(0xFFFFE1D2) to Color(0xFFFFB9A0)), Mode.PEEKABOO to (Color(0xFFFFF3CF) to Color(0xFFFFD9A8)),
+  Mode.TRAIN to (Color(0xFFA0E4FF) to Color(0xFFFFEAB3)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)),
   Mode.BOOK to (Color(0xFFFFF4E0) to Color(0xFFFFD9C7)))
 
@@ -107,6 +108,7 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         scale(o, o, d.center) { drawCritter(Critter.COW, d.center + Offset(0f, s * 0.03f), s * 0.12f, Offset(0f, 0.3f), 0f, 0.4f) }
         val pw = d.width * (1 - o * 0.88f); drawRect(Color(0xFFE25A4C), d.topLeft, Size(pw, d.height)); drawRect(Color(0xFFFFF7EC), d.topLeft, Size(pw, d.height), style = Stroke(s * 0.015f))
         drawLine(Color(0xFFFFF7EC), d.topLeft, Offset(d.left + pw, d.bottom), s * 0.012f); drawLine(Color(0xFFFFF7EC), Offset(d.left, d.bottom), Offset(d.left + pw, d.top), s * 0.012f) }
+      Mode.TRAIN -> locomotive(c, s * 0.39f, t * 2f)
       Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
         for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.93f - bs * (i + 0.5f))
           drawRoundRect(Pal.vivid[(i * 2 + 1) % Pal.vivid.size], bc - Offset(bs / 2, bs / 2), Size(bs, bs), CornerRadius(bs * 0.18f))
@@ -156,7 +158,7 @@ internal class MenuModel {
     return cache
   }
   private fun layoutRects(n: Int): List<Rect> {
-    val pad = min(w, h) * 0.06f; val top = pad * 1.4f
+    val pad = min(w, h) * (if (n >= 19) 0.028f else 0.06f); val top = pad * 1.4f
     if (n <= 1) return listOf(Rect(w * 0.2f, h * 0.15f, w * 0.8f, h * 0.85f))
     return if (w > h) {
       // Candidates: hero at 36/32/28/24/20/16% of the width (the small heroes only win on short phones with 14+ tiles; 16% since v13.9), grid full / clear of the gear's column / below the gear's row. Take the first

@@ -62,7 +62,7 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
   var giggleAt = -10f; private set
   var chompAt = -10f; private set
   private val fingers = HashSet<Long>()
-  private var lastChomp = -10f; private var placed = false
+  private var lastChomp = -10f; private var placed = Offset.Zero
   /** Bites in a quick run (resets after [LADDER_GAP] s); each one adds a note higher up the ladder. */
   var run = 0; private set
   private var lastBite = -10f
@@ -93,7 +93,15 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
   fun home(slot: Int) = Offset(w * (0.12f + 0.76f * slot / 4f), h * (if (slot % 2 == 0) 0.17f else 0.3f))
   private fun ok(p: Offset) = p.x.isFinite() && p.y.isFinite() && w >= 2f && h >= 2f
 
-  private fun place() { if (placed || w < 2f) return; placed = true; foods.forEach { val p = home(it.slot); it.x = p.x; it.y = p.y } }
+  private fun place() {
+    if (placed == Offset(w, h) || w < 2f || h < 2f) return
+    placed = Offset(w, h)
+    for (food in foods) if (food.state == FoodState.IDLE) {
+      val p = home(food.slot)
+      food.x = p.x
+      food.y = p.y
+    }
+  }
 
   fun down(id: Long, p: Offset) {
     if (!ok(p)) return
@@ -171,27 +179,6 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
     FoodKind.LEMON -> listOf(LEMON, Pal.lime); FoodKind.CARROT -> listOf(Pal.tangerine, Pal.lime); FoodKind.CAKE -> listOf(Pal.pink, Color.White) }
 }
 
-internal fun DrawScope.drawFood(k: FoodKind, c: Offset, r: Float, rot: Float = 0f) = rotate(rot, c) {
-  softShadow(Rect(c.x - r * 0.7f, c.y + r * 0.8f, c.x + r * 0.7f, c.y + r * 1.05f), r * 0.3f, r * 0.15f)
-  when (k) {
-    FoodKind.APPLE -> { drawCircle(Pal.coral, r * 0.85f, c + Offset(0f, r * 0.08f)); drawCircle(Color.White.copy(alpha = 0.5f), r * 0.2f, c + Offset(-r * 0.35f, -r * 0.2f))
-      drawLine(Color(0xFF6B3E26), c + Offset(0f, -r * 0.6f), c + Offset(r * 0.08f, -r * 1.0f), r * 0.12f, StrokeCap.Round)
-      drawOval(Pal.lime, c + Offset(r * 0.1f, -r * 1.05f), Size(r * 0.5f, r * 0.28f)) }
-    FoodKind.BANANA -> { drawArc(Pal.sun, 20f, 140f, false, c - Offset(r * 0.9f, r * 1.2f), Size(r * 1.8f, r * 1.8f), style = Stroke(r * 0.55f, cap = StrokeCap.Round))
-      drawCircle(Color(0xFF6B3E26), r * 0.1f, c + Offset(-r * 0.83f, -r * 0.05f)) }
-    FoodKind.LEMON -> { drawOval(LEMON, c - Offset(r * 0.95f, r * 0.68f), Size(r * 1.9f, r * 1.36f))
-      for (s in listOf(-1f, 1f)) drawCircle(LEMON, r * 0.16f, c + Offset(s * r * 0.92f, 0f))
-      drawCircle(Color.White.copy(alpha = 0.5f), r * 0.18f, c + Offset(-r * 0.35f, -r * 0.28f))
-      drawOval(Pal.lime, c + Offset(-r * 0.05f, -r * 0.95f), Size(r * 0.5f, r * 0.28f)) }
-    FoodKind.CARROT -> { drawPath(tmpPath().apply { moveTo(c.x - r * 0.45f, c.y - r * 0.55f); lineTo(c.x + r * 0.45f, c.y - r * 0.55f); lineTo(c.x, c.y + r * 1.0f); close() }, Pal.tangerine)
-      for (i in -1..1) drawLine(Pal.lime, c + Offset(i * r * 0.15f, -r * 0.55f), c + Offset(i * r * 0.35f, -r * 1.05f), r * 0.16f, StrokeCap.Round) }
-    FoodKind.CAKE -> { drawPath(tmpPath().apply { moveTo(c.x - r * 0.7f, c.y); lineTo(c.x + r * 0.7f, c.y); lineTo(c.x + r * 0.5f, c.y + r * 0.9f); lineTo(c.x - r * 0.5f, c.y + r * 0.9f); close() }, Pal.sky)
-      for (i in -1..1) drawLine(Color.White.copy(alpha = 0.6f), Offset(c.x + i * r * 0.3f, c.y + r * 0.08f), Offset(c.x + i * r * 0.22f, c.y + r * 0.82f), r * 0.07f)
-      drawCircle(Pal.pink, r * 0.45f, c + Offset(-r * 0.35f, -r * 0.1f)); drawCircle(Pal.pink, r * 0.45f, c + Offset(r * 0.35f, -r * 0.1f)); drawCircle(Pal.pink, r * 0.5f, c + Offset(0f, -r * 0.35f))
-      drawCircle(Color.White.copy(alpha = 0.45f), r * 0.14f, c + Offset(-r * 0.25f, -r * 0.45f))
-      drawCircle(Pal.coral, r * 0.18f, c + Offset(0f, -r * 0.88f)) }
-  }
-}
 
 /** Big round friendly monster; [open] 0..1.4 mouth, [look] pupils direction, [wob] squish, [tint] body colour,
  *  [belly] 0..1 how round the tummy patch is, [pucker] 0..1 sour face (squinty eyes, little "o" mouth). */
@@ -201,13 +188,16 @@ internal fun DrawScope.drawMonster(c: Offset, r: Float, open: Float, look: Offse
   softShadow(Rect(c.x - r, c.y + r * 0.75f, c.x + r, c.y + r * 1.05f), r * 0.5f, r * 0.2f)
   scale(tummy * (1 + wob * 0.06f), tummy * (1 - wob * 0.05f), c + Offset(0f, r)) {
     for (s in listOf(-1f, 1f)) drawPath(tmpPath().apply { moveTo(c.x + s * r * 0.45f, c.y - r * 0.75f); lineTo(c.x + s * r * 0.75f, c.y - r * 1.15f); lineTo(c.x + s * r * 0.75f, c.y - r * 0.6f); close() }, Pal.sun)
-    drawCircle(body, r, c); drawCircle(tummyColor?.let { androidx.compose.ui.graphics.lerp(body.lighten(0.25f), it.lighten(0.2f), 0.75f) } ?: body.lighten(0.25f), r * (0.55f + 0.17f * belly), c + Offset(0f, r * (0.35f + 0.08f * belly)))
+    drawCircle(softRadial(listOf(body.lighten(.19f), body, body.darken(.16f)), c - Offset(.31f,.38f)*r, r*1.48f), r, c)
+    drawCircle(tummyColor?.let { androidx.compose.ui.graphics.lerp(body.lighten(0.25f), it.lighten(0.2f), 0.75f) } ?: body.lighten(0.25f), r * (0.55f + 0.17f * belly), c + Offset(0f, r * (0.35f + 0.08f * belly)))
     drawCircle(Color.White.copy(alpha = 0.25f), r * 0.25f, c + Offset(-r * 0.5f, -r * 0.5f))
     for (s in listOf(-1f, 1f)) { val e = c + Offset(s * r * 0.36f, -r * 0.3f)
-      if (pucker > 0.5f) { drawLine(Pal.ink, e + Offset(-r * 0.16f, -s * r * 0.0f - r * 0.06f), e + Offset(r * 0.16f * s, 0f), r * 0.06f, StrokeCap.Round)
+      if (pucker > 0.5f) { drawLine(Pal.ink, e + Offset(-r * 0.16f * s, -r * 0.06f), e + Offset(r * 0.16f * s, 0f), r * 0.06f, StrokeCap.Round)
         drawLine(Pal.ink, e + Offset(r * 0.16f * s, 0f), e + Offset(-r * 0.16f * s, r * 0.08f), r * 0.06f, StrokeCap.Round); continue }
+      val blink = (1f - abs(t % 4.6f - 3.7f) / .14f).coerceIn(0f, 1f)
+      scale(1f, 1f - blink * .96f, e) {
       drawCircle(Color.White, r * 0.22f, e); drawCircle(Pal.ink, r * 0.11f, e + Offset(look.x * r * 0.08f, look.y * r * 0.08f))
-      drawCircle(Color.White, r * 0.035f, e + Offset(look.x * r * 0.08f - r * 0.03f, look.y * r * 0.08f - r * 0.03f)) }
+      drawCircle(Color.White, r * 0.035f, e + Offset(look.x * r * 0.08f - r * 0.03f, look.y * r * 0.08f - r * 0.03f)) } }
     if (pucker > 0.5f) { val mc = c + Offset(0f, r * 0.3f)
       drawCircle(Color(0xFF3A1F5C), r * 0.1f, mc); drawCircle(Pal.pink, r * 0.1f, mc, style = Stroke(r * 0.05f))
       for (s in listOf(-1f, 1f)) drawCircle(Pal.pink.copy(alpha = 0.4f), r * 0.1f, c + Offset(s * r * 0.62f, r * 0.05f))
@@ -231,7 +221,20 @@ internal fun FeedScreenFor(m: FeedModel) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = min(size.width, size.height)
     meshBg(Color(0xFFFFF1C9), Color(0xFFFFD6E8), listOf(Pal.sky.copy(alpha = 0.5f) to Offset(0.85f, 0.15f), Pal.mint.copy(alpha = 0.4f) to Offset(0.1f, 0.8f)), t)
     edgeGlow(Color(0xFFFFD6E8))   // v14 shared soft edge
-    drawRect(Color(0xFFB8E68C), Offset(0f, size.height * 0.88f), Size(size.width, size.height * 0.12f))
+    for (side in 0..1) {
+      val x = side * size.width
+      drawOval(if (side == 0) Color(0xFF91D9A6) else Color(0xFFA9DD8C),
+        Offset(x - size.width * .85f, size.height - mm * .24f), Size(size.width * 1.7f, mm * .64f))
+    }
+    drawOval(Color(0xFFC2E88F), Offset(-size.width * .25f, size.height - mm * .15f), Size(size.width * 1.5f, mm * .41f))
+    for (i in 0..5) {
+      val base = Offset(size.width * (if (i < 3) .05f else .81f) + mm * .07f * (i%3), size.height - mm * (.05f + .027f * (i%3)))
+      val bloom = base + Offset(.009f * sin(t * 1.5f + i), -.055f) * mm
+      drawLine(Color(0xFF55AE77), base, bloom, mm * .008f, StrokeCap.Round)
+      for (j in 0..4) drawCircle(Color.White, mm * .011f,
+        bloom + Offset(cos(j * 1.257f), sin(j * 1.257f)) * (mm * .016f))
+      drawCircle(Pal.sun, mm * .012f, bloom)
+    }
     val target = m.foods.firstOrNull { it.state == FoodState.FLYING || it.state == FoodState.HELD }
     val look = target?.let { val d = Offset(it.x - m.monster.x, it.y - m.monster.y); d / max(1f, d.getDistance()) } ?: Offset(sin(t * 0.7f) * 0.6f, -0.3f)
     val g = t - m.giggleAt; val ch = t - m.chompAt
@@ -253,10 +256,11 @@ internal fun FeedScreenFor(m: FeedModel) {
     if (m.reacting(Reaction.WIGGLE)) for (i in 0 until 3) drawHeart(m.monster + Offset((i - 1) * m.monsterR * 0.6f, -m.monsterR * (1.2f + rk * 0.5f)), mm * 0.025f, Pal.pink.copy(alpha = 1f - rk / FeedModel.REACT))
     for (f in m.foods) {
       if (f.state == FoodState.EATEN) continue
-      val born = ((t - f.bornAt) / 0.35f).coerceIn(0f, 1f); val s = if (f.bornAt < 0f) 1f else born
+      val born = ((t - f.bornAt) / 0.35f).coerceIn(0f, 1f); val s = if (f.bornAt < 0f) 1f else 1f + (born - 1f).pow(2) * (2.4f * born - 1f)
       val bob = if (f.state == FoodState.IDLE) sin(t * 2f + f.slot) * mm * 0.012f else 0f
-      val rr = m.foodR * s * (if (f.state == FoodState.HELD) 1.15f else 1f) * (if (f.state == FoodState.FLYING) 1f - 0.3f * ((t - f.flyT0) / FeedModel.FLY).coerceIn(0f, 1f) else 1f)
-      drawFood(f.kind, Offset(f.x, f.y + bob), rr, if (f.state == FoodState.FLYING) (t - f.flyT0) * 500f else sin(t * 1.5f + f.slot) * 6f)
+      val flight = ((t - f.flyT0) / FeedModel.FLY).coerceIn(0f, 1f)
+      val rr = m.foodR * s * (if (f.state == FoodState.HELD) 1.15f else 1f) * (if (f.state == FoodState.FLYING) 1f - 0.82f * flight.pow(3) else 1f)
+      drawFood(f.kind, Offset(f.x, f.y + bob), rr, if (f.state == FoodState.FLYING) 45f * sin(flight * PI.toFloat()) * sign(m.mouth.x - f.fromX) else sin(t * 1.5f + f.slot) * 6f)
     }
     if (PlayOptions.adaptive) {
       val c = Offset(mc.x + m.monsterR * 1.35f, mc.y - m.monsterR * 0.85f)

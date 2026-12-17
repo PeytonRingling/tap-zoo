@@ -71,8 +71,20 @@ internal class BedtimeModel(minutes: Int, private val sink: SoundSink = GameSoun
   /** Bell loudness for a tap: softer as the night goes on (to 40% at the end). */
   fun twinkleGain() = TWINKLE_GAIN * (1f - 0.6f * progress)
 
+  private val tuckedAt = FloatArray(3) { Float.POSITIVE_INFINITY }
+  fun pillow(i: Int) = Offset(w * (.28f + i * .22f), h * .72f - min(w,h) * .02f)
+  fun quilt(i: Int): Float {
+    // Even without interaction, everyone settles before the final fade.
+    val start = min(tuckedAt[i], total * (.24f + .15f * i))
+    val k = ((t - start) / 1.8f).coerceIn(0f, 1f)
+    return k * k * (3f - 2f * k)
+  }
+
   fun tap(p: Offset) {
     if (asleep || !p.x.isFinite() || !p.y.isFinite()) return
+    val friend = tuckedAt.indices.minBy { (pillow(it) - p).getDistanceSquared() }
+    if ((pillow(friend) - p).getDistance() <= min(w,h) * .16f)
+      tuckedAt[friend] = min(tuckedAt[friend], t)
     val note = ((p.x / max(1f, w)) * 6).toInt().coerceIn(0, 6)
     twinkles += Twinkle(p.x, p.y, t, note); if (twinkles.size > MAX_TWINKLES) twinkles.removeAt(0)
     if (t - lastSound >= SOUND_GAP) { lastSound = t; sink.play(Sfx.bells[note + 3], twinkleGain()) }
@@ -108,10 +120,23 @@ internal fun BedtimeScreenFor(m: BedtimeModel) {
     for (i in 0 until 5) drawCircle(Color(0xFF5B5A9C).copy(alpha = 0.9f * dim), mm * 0.16f, Offset(size.width * (0.1f + i * 0.2f), bedY + mm * 0.12f))
     drawRect(Color(0xFF5B5A9C).copy(alpha = 0.9f * dim), Offset(0f, bedY + mm * 0.12f), Size(size.width, size.height))
     listOf(Critter.CAT, Critter.DOG, Critter.DUCK).forEachIndexed { i, k ->
-      val c = Offset(size.width * (0.28f + i * 0.22f), bedY - mm * 0.02f); val br = 1f + 0.03f * sin(t * 1.2f * slow + i)
-      drawCritter(k, c, mm * 0.085f * br, Offset.Zero, 1f, 0f)
+      val c = m.pillow(i); val br = 1f + 0.03f * sin(t * 1.2f * slow + i)
+      val q = m.quilt(i)
+      val r = mm * .105f
+      val head = c + Offset(0f, r * .12f * q)
+      drawCircle(Color(0xFF9891CC).copy(alpha = dim), r, c)
+      drawCritter(k, head, mm * .085f * br, Offset.Zero, q, 0f)
+      val top = c + Offset(-r, r * (1.12f - .66f * q + br - 1f))
+      val color = when (i) { 0 -> Pal.grape; 1 -> Pal.blue; else -> Color(0xFF397E92) }
+      val corner = androidx.compose.ui.geometry.CornerRadius(r * .27f)
+      drawRoundRect(color.copy(alpha = dim), top, Size(r * 2, r * 1.24f), corner)
+      drawRoundRect(Color.White.copy(alpha = dim * .5f), top, Size(r * 2, r * .23f), corner)
+      for (j in 0..2) drawStar(top + Offset(.43f + j * .57f, .6f + j%2 * .19f) * r,
+        r * .14f, Pal.sun.copy(alpha = dim * .8f))
+      if (q > 0f && q < 1f) drawHeart(c - Offset(0f,r * (1f + q)), r * .23f,
+        Pal.pink.copy(alpha = dim * sin(q * PI.toFloat()).coerceIn(0f,1f)))
       val zt = ((t * 0.3f * slow + i * 0.33f) % 1f)
-      drawStar(c + Offset(mm * 0.08f + zt * mm * 0.05f, -mm * 0.12f - zt * mm * 0.15f), mm * 0.015f, Color.White.copy(alpha = (1 - zt) * 0.6f * dim))
+      drawStar(c + Offset(mm * 0.08f + zt * mm * 0.05f, -mm * 0.12f - zt * mm * 0.15f), mm * 0.015f, Color.White.copy(alpha = (1 - zt) * 0.6f * dim * q))
     }
     drawRect(Color(0xFF05061A).copy(alpha = (1f - dim) * 0.5f))   // the sleepy friends dim with the sky
     for (tw in m.twinkles) { val k = ((m.t - tw.t0) / BedtimeModel.TWINKLE_SECS).coerceIn(0f, 1f); val c = Offset(tw.x, tw.y - k * mm * 0.05f)

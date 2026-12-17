@@ -162,6 +162,13 @@ class ScreensTest {
   }
   @Test fun peekaboo() = shot("11_peekaboo_unfolded", "PEEKABOO", listOf(0.25f to 0.7f))
   @Test fun paint() = shot("12_paint_unfolded", "PAINT", drag = true)
+  @Test fun train() = shot("50_train", "TRAIN", listOf(0.82f to 0.55f))
+  @Config(qualifiers = FOLDED) @Test fun trainFolded() = shot("51_train_folded", "TRAIN")
+  @Test fun tuck() = shot("52_tuck", "BEDTIME", listOf(0.28f to 0.7f, 0.5f to 0.7f), after = 1800)
+  @Test fun reef() = shot("53_reef", "AQUARIUM", listOf(0.89f to 0.16f, 0.4f to 0.68f), after = 700)
+  @Config(qualifiers = FOLDED) @Test fun reefFolded() = shot("54_reef_folded", "AQUARIUM", listOf(0.89f to 0.16f, 0.45f to 0.16f, 0.6f to 0.75f), after = 700)
+  @Config(qualifiers = FOLDED) @Test fun tuckFolded() = shot("55_tuck_folded", "BEDTIME", listOf(0.72f to 0.7f), after = 1800)
+  @Test fun treatTray() = shot("56_treats", "FEED")
   @Test fun bedtime() = shot("21_bedtime_unfolded", "BEDTIME", listOf(0.3f to 0.3f))
   private val fireTaps = listOf(0.25f to 0.3f, 0.7f to 0.25f, 0.5f to 0.45f, 0.2f to 0.55f, 0.8f to 0.5f)
   @Test fun fireworks() {

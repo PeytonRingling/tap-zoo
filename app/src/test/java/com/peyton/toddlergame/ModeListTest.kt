@@ -24,7 +24,7 @@ class ModeListTest {
   private val c = ApplicationProvider.getApplicationContext<Context>()
 
   @Test fun tilesIncludingBedtimeSinceV139() {
-    assertEquals(listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW, Mode.TILES)
+    assertEquals(listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN, Mode.TILES)
     assertTrue(Mode.BEDTIME in Mode.TILES)
     assertEquals("every mode is a tile except the v14 sticker book", Mode.TILES + Mode.BOOK, Mode.entries)
     assertFalse(Mode.BOOK.tile)
@@ -33,18 +33,18 @@ class ModeListTest {
   /** Cars & trains (v13.4) is gone: a saved menu that had it, or a start name for it, just loses it. */
   @Test fun carsAndTrainsIsGoneAndSavedSettingsDropIt() {
     assertTrue(Mode.entries.none { it.name == "VEHICLES" })
-    assertEquals("only the 11 old tiles + the v13.5 and v13.9 ones", 11 + V13_5_NEW.size + V13_9_NEW.size, Mode.TILES.size)
+    assertEquals("old and new tiles", 11 + V13_5_NEW.size + V13_9_NEW.size + 1, Mode.TILES.size)
     val v13 = setOf("BALLOONS", "ANIMALS", "AQUARIUM", "BUBBLES", "VEHICLES", "DRUMS", "PEEKABOO", "PAINT", "FIREWORKS", "FEED", "WASH", "POND")
     assertEquals("a v13 menu with every tile keeps the other 11 and shows the new ones", Mode.TILES.toSet(), enabledFrom(v13, v13))
-    assertEquals("a parent's v13.4 custom menu keeps its choice, and the new v13.5 modes start on", setOf(Mode.PAINT) + V13_5_NEW + V13_9_NEW, enabledFrom(setOf("PAINT"), v13 - "VEHICLES"))
-    assertEquals(setOf(Mode.PAINT, Mode.BALLOONS) + V13_5_NEW + V13_9_NEW, enabledFrom(setOf("VEHICLES", "PAINT", "BALLOONS"), v13))
+    assertEquals("a parent's v13.4 custom menu keeps its choice, and the new v13.5 modes start on", setOf(Mode.PAINT) + V13_5_NEW + V13_9_NEW + Mode.TRAIN, enabledFrom(setOf("PAINT"), v13 - "VEHICLES"))
+    assertEquals(setOf(Mode.PAINT, Mode.BALLOONS) + V13_5_NEW + V13_9_NEW + Mode.TRAIN, enabledFrom(setOf("VEHICLES", "PAINT", "BALLOONS"), v13))
     assertEquals("only the dropped tile saved: everything shows", Mode.TILES.toSet(), enabledFrom(setOf("VEHICLES"), v13))
     assertNull("a saved/starting screen name for it opens the menu", runCatching { Mode.valueOf("VEHICLES") }.getOrNull())
     assertTrue("no vehicle honks or sounds left", Sfx::class.java.declaredMethods.none { it.name.contains("honks") })
   }
 
   @Test fun savedTilesKeepTheOnesThatStillExist() {
-    assertEquals("Pond (and the v13.5 modes) are new since that set was saved, so they're on", setOf(Mode.BUBBLES, Mode.PAINT, Mode.POND) + V13_5_NEW + V13_9_NEW,
+    assertEquals("Pond (and the v13.5 modes) are new since that set was saved, so they're on", setOf(Mode.BUBBLES, Mode.PAINT, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN,
       enabledFrom(setOf("BUBBLES", "GARDEN", "PAINT", "SKY", "MUSIC", "STICKERS")))
     val now = Mode.TILES.map { it.name }.toSet()
     assertEquals("saved by v13: a parent who hid Pond keeps it hidden", setOf(Mode.BUBBLES, Mode.PAINT), enabledFrom(setOf("BUBBLES", "PAINT"), now))
@@ -53,7 +53,7 @@ class ModeListTest {
 
   @Test fun savedSetWithOnlyRemovedOrHiddenModesShowsEveryTile() {
     assertEquals(Mode.TILES.toSet(), enabledFrom(setOf("GARDEN", "MUSIC", "SKY", "STICKERS")))
-    assertEquals("a very old saved Bedtime tile is a tile again; tiles newer than that set start on", setOf(Mode.BEDTIME, Mode.POND) + V13_5_NEW + V13_9_NEW, enabledFrom(setOf("BEDTIME")))
+    assertEquals("a very old saved Bedtime tile is a tile again; tiles newer than that set start on", setOf(Mode.BEDTIME, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN, enabledFrom(setOf("BEDTIME")))
     assertEquals(Mode.TILES.toSet(), enabledFrom(emptySet()))
     assertEquals(Mode.TILES.toSet(), enabledFrom(null))
     assertEquals(Mode.TILES.toSet(), enabledFrom(setOf("", "balloons", "NOT_A_MODE")))
@@ -63,7 +63,7 @@ class ModeListTest {
     val sp = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
     sp.edit().clear().putStringSet("modes", setOf("BALLOONS", "GARDEN", "MUSIC", "SKY", "BEDTIME", "STICKERS")).putBoolean("bsym", false).commit()
     Prefs.init(c)
-    assertEquals("old tiles kept, Stickers dropped, new Pond (and v13.5, v13.9) tiles on", setOf(Mode.BALLOONS, Mode.POND) + V13_5_NEW + V13_9_NEW, Prefs.enabled)
+    assertEquals("old tiles kept, Stickers dropped, new Pond (and v13.5, v13.9) tiles on", setOf(Mode.BALLOONS, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN, Prefs.enabled)
     Prefs.enabled = setOf(Mode.BALLOONS, Mode.PAINT)
     assertEquals(setOf("BALLOONS", "PAINT"), sp.getStringSet("modes", null))
     assertEquals("after saving, Pond stays hidden", setOf(Mode.BALLOONS, Mode.PAINT), Prefs.enabled)

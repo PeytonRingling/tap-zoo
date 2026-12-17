@@ -179,6 +179,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.BALLPIT -> BallPitScreen()
         Mode.FLAP -> LiftFlapScreen()
         Mode.PIANO -> PianoScreen()
+        Mode.TRAIN -> TrainScreen()
         Mode.BLOCKS -> BlocksScreen()
         Mode.WHERE -> WhereScreen()
         Mode.FAMILY -> FamilyScreen()
