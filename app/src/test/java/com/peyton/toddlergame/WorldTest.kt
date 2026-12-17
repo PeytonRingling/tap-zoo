@@ -64,7 +64,7 @@ class WorldTest {
   }
 
   @Test fun placeWithOneGameOpensItStraightAway() {
-    val on = Mode.TILES.toSet() - Mode.PIANO
+    val on = Mode.TILES.toSet() - Mode.PIANO - Mode.TRAIN
     val m = model(841f, 701f, on)
     val t = m.tap(m.areaRects[m.areas.indexOf(Area.STAGE)].center)
     assertTrue(t is WorldTap.Open && t.mode == Mode.DRUMS)

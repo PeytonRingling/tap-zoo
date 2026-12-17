@@ -26,7 +26,7 @@ enum class Area(val modes: List<Mode>) {
   FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH)),
   POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES)),
   FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO)),
-  STAGE(listOf(Mode.DRUMS, Mode.PIANO)),
+  STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN)),
   ART(listOf(Mode.PAINT, Mode.FIREWORKS)),
   HOME(listOf(Mode.FAMILY, Mode.WHERE, Mode.BEDTIME)),
   /** v14 sticker book: always there (it isn't a game a parent switches off). */
