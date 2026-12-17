@@ -46,6 +46,12 @@ jobs:
           printf %s "$TVL_KEYSTORE_B64" | base64 --decode > "$key"
           unset TVL_KEYSTORE_B64
           test -s "$key"
+          fingerprint=$(keytool -exportcert -alias androiddebugkey -keystore "$key" -storepass android | sha256sum | cut -d' ' -f1)
+          test "$fingerprint" = 65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f || {
+            echo "Restored certificate differs from Tap Zoo 14.3" >&2
+            exit 1
+          }
+          export TAP_ZOO_SIGNING_FILE="$key"
           TAP_ZOO_VOICES="$RUNNER_TEMP/voices/res" bash tools/release.sh 21 14.4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
