@@ -31,9 +31,14 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    Prefs.init(this); AnimalSounds.init(this)
+    Prefs.init(this)
     val app = applicationContext
-    Thread { runCatching { Samples.load(app) }; runCatching { Sfx.prewarm() } }.apply { name = "sfx-prewarm"; isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+    window.decorView.postOnAnimation {
+      if (!isDestroyed && !isFinishing) {
+        AnimalSounds.init(app)
+        Sfx.warmOnce(app)
+      }
+    }
     Audio.volume = Prefs.volumeGain(Prefs.volume); BgMusic.musicGain = Prefs.volumeGain(Prefs.musicVolume); Fx.haptics = Prefs.haptics
     @Suppress("DEPRECATION") run { Fx.vib = getSystemService(Vibrator::class.java) }
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -122,7 +127,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
   var musicVol by remember { mutableIntStateOf(Prefs.musicVolume) }
   val ctx = androidx.compose.ui.platform.LocalContext.current
-  LaunchedEffect(Unit) { Photos.load(ctx) }
+  LaunchedEffect(Unit) { Photos.loadAsync(ctx.applicationContext) }
   val archive = rememberFamilyArchive()
   SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.FAMILY, Mode.PIANO) }
   SessionClock(!settings && !gate && !expired && screen != Mode.BEDTIME && PlayOptions.minutes > 0) { seconds ->
@@ -179,6 +184,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.BALLPIT -> BallPitScreen()
         Mode.FLAP -> LiftFlapScreen()
         Mode.PIANO -> PianoScreen()
+        Mode.ZOO -> ZooScreen(bank.stars)
         Mode.TRAIN -> TrainScreen()
         Mode.BLOCKS -> BlocksScreen()
         Mode.WHERE -> WhereScreen()
@@ -186,7 +192,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.BOOK -> BookScreen()
       }
     }
-    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.FAMILY && screen != Mode.BOOK) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
+    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.FAMILY && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (screen != null) StarToast(earned, bank.stars)

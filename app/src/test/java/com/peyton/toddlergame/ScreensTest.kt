@@ -162,6 +162,10 @@ class ScreensTest {
   }
   @Test fun peekaboo() = shot("11_peekaboo_unfolded", "PEEKABOO", listOf(0.25f to 0.7f))
   @Test fun paint() = shot("12_paint_unfolded", "PAINT", drag = true)
+  @Test fun zooHome() = shot("52_zoo", "ZOO")
+  @Config(qualifiers = FOLDED) @Test fun zooDig() = shot("53_dig", "ZOO", listOf(.38f to .88f, .2f to .62f, .21f to .62f, .2f to .62f))
+  @Test fun zooCare() = shot("54_care", "ZOO", listOf(.62f to .88f))
+  @Config(qualifiers = FOLDED) @Test fun zooBook() = shot("55_story", "ZOO", listOf(.86f to .88f))
   @Test fun train() = shot("50_train", "TRAIN", listOf(0.82f to 0.55f))
   @Config(qualifiers = FOLDED) @Test fun trainFolded() = shot("51_train_folded", "TRAIN")
   @Test fun tuck() = shot("52_tuck", "BEDTIME", listOf(0.28f to 0.7f, 0.5f to 0.7f), after = 1800)

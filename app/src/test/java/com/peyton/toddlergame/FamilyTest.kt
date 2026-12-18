@@ -65,6 +65,16 @@ class FamilyTest {
     assertFalse("an empty voice file doesn't count", store.hasVoice(photo("b").also { voice(it, 10) }))
   }
 
+  @Test fun backgroundPhotoLoadKeepsVoicesAndDoesNotDuplicateFaces() {
+    val good = photo("ok")
+    val broken = photo("broken", false)
+    voice(broken)
+    kotlinx.coroutines.runBlocking { Photos.loadAsync(c); Photos.loadAsync(c) }
+    assertEquals(good, Photos.images.single().first)
+    assertEquals(broken, Photos.broken.single())
+    assertTrue(store.hasVoice(broken))
+  }
+
   @Test fun archiveAddsNamedCopiesWithoutReplacingTheOriginal() {
     val original = photo("saved")
     voice(original)
