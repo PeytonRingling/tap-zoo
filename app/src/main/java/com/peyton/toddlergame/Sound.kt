@@ -35,28 +35,29 @@ object Sfx {
   val bells: List<FloatArray> by lazy { PENTA.map { bell(it) } }
   fun pop(freq: Double) = mix(tone(freq * 0.6, freq * 1.6, 0.08, harm = 0.1, decay = 4.0), tone(3000.0, 3000.0, 0.015, noise = 0.9, gain = 0.5))
 
-  val animal: Map<Critter, FloatArray> by lazy {
-    mapOf(
-      Critter.DOG to seq(tone(330.0, 240.0, 0.13, harm = 0.9, noise = 0.25, decay = 2.0), silence(0.06), tone(350.0, 250.0, 0.15, harm = 0.9, noise = 0.25, decay = 2.0)),
-      Critter.CAT to seq(tone(450.0, 760.0, 0.2, vib = 15.0, harm = 0.5, decay = 0.3), tone(760.0, 470.0, 0.35, vib = 20.0, harm = 0.5, decay = 2.0)),
-      Critter.PIG to oinkOink,
-      Critter.COW to tone(190.0, 150.0, 0.9, vib = 8.0, vibRate = 4.0, harm = 1.0, decay = 1.2),
-      Critter.FROG to seq(tone(180.0, 220.0, 0.09, harm = 1.0, vib = 60.0, vibRate = 45.0), silence(0.04), tone(200.0, 260.0, 0.14, harm = 1.0, vib = 60.0, vibRate = 45.0)),
-      Critter.LION to tone(150.0, 115.0, 0.7, vib = 20.0, vibRate = 25.0, harm = 1.0, noise = 0.35, decay = 1.5),
-      Critter.DUCK to seq(tone(520.0, 420.0, 0.16, harm = 1.0, noise = 0.2, vib = 40.0, vibRate = 50.0), silence(0.07), tone(500.0, 400.0, 0.18, harm = 1.0, noise = 0.2, vib = 40.0, vibRate = 50.0)),
-      Critter.CHICK to seq(tone(1800.0, 2400.0, 0.07, decay = 1.0), silence(0.04), tone(1900.0, 2500.0, 0.07), silence(0.04), tone(2000.0, 2600.0, 0.08)),
-      // Fallbacks only (before the recorded clip loads, or if it's missing): the recordings in res/raw are what normally plays.
-      Critter.HORSE to tone(950.0, 520.0, 0.9, vib = 70.0, vibRate = 11.0, harm = 0.8, decay = 1.2, noise = 0.1, gain = 0.8),
-      Critter.SHEEP to baa,
-      Critter.ROOSTER to seq(tone(500.0, 650.0, 0.12, harm = 0.9, noise = 0.15), tone(650.0, 700.0, 0.12, harm = 0.9, noise = 0.15), tone(700.0, 750.0, 0.14, harm = 0.9, noise = 0.15), tone(800.0, 560.0, 0.4, vib = 20.0, vibRate = 12.0, harm = 0.9, noise = 0.15, decay = 1.5)),
-      Critter.OWL to seq(tone(420.0, 390.0, 0.22, harm = 0.15, decay = 1.5), silence(0.12), tone(430.0, 370.0, 0.4, harm = 0.15, decay = 1.5)),
-      Critter.ELEPHANT to trumpet,
-      Critter.GOAT to seq(tone(560.0, 470.0, 0.3, vib = 45.0, vibRate = 32.0, harm = 0.9, noise = 0.1, decay = 1.2, gain = 0.6), silence(0.06), tone(600.0, 480.0, 0.34, vib = 45.0, vibRate = 32.0, harm = 0.9, noise = 0.1, decay = 1.2, gain = 0.6)),
-      Critter.HEN to seq(tone(700.0, 600.0, 0.07, harm = 0.9, noise = 0.2), silence(0.05), tone(720.0, 620.0, 0.07, harm = 0.9, noise = 0.2), silence(0.05), tone(740.0, 640.0, 0.07, harm = 0.9, noise = 0.2), silence(0.06), tone(520.0, 760.0, 0.3, vib = 18.0, vibRate = 12.0, harm = 0.9, noise = 0.15)),
-      Critter.TURKEY to seq(tone(700.0, 560.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(640.0, 520.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(600.0, 480.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(560.0, 440.0, 0.1, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0)),
-      Critter.MONKEY to seq(tone(500.0, 650.0, 0.12, harm = 0.7), silence(0.04), tone(520.0, 700.0, 0.12, harm = 0.7), silence(0.04), tone(600.0, 950.0, 0.2, harm = 0.7, noise = 0.1), tone(950.0, 700.0, 0.22, harm = 0.7, noise = 0.1)),
-      Critter.DONKEY to seq(tone(950.0, 850.0, 0.28, harm = 0.9, noise = 0.2, decay = 0.8), tone(380.0, 320.0, 0.38, harm = 0.9, noise = 0.3, decay = 0.8), tone(950.0, 850.0, 0.28, harm = 0.9, noise = 0.2, decay = 0.8), tone(380.0, 300.0, 0.4, harm = 0.9, noise = 0.3, decay = 1.5)),
-    )
+  // A first tap while clips load should only synthesize that one animal, never wait for all 18.
+  private val fallback = Critter.entries.associateWith { key -> lazy { synth(key) } }
+  fun voice(key: Critter): FloatArray = fallback.getValue(key).value
+  val animal by lazy { Critter.entries.associateWith(::voice) }
+  private fun synth(key: Critter): FloatArray = when (key) {
+    Critter.DOG -> seq(tone(330.0, 240.0, 0.13, harm = 0.9, noise = 0.25, decay = 2.0), silence(0.06), tone(350.0, 250.0, 0.15, harm = 0.9, noise = 0.25, decay = 2.0))
+    Critter.CAT -> seq(tone(450.0, 760.0, 0.2, vib = 15.0, harm = 0.5, decay = 0.3), tone(760.0, 470.0, 0.35, vib = 20.0, harm = 0.5, decay = 2.0))
+    Critter.PIG -> oinkOink
+    Critter.COW -> tone(190.0, 150.0, 0.9, vib = 8.0, vibRate = 4.0, harm = 1.0, decay = 1.2)
+    Critter.FROG -> seq(tone(180.0, 220.0, 0.09, harm = 1.0, vib = 60.0, vibRate = 45.0), silence(0.04), tone(200.0, 260.0, 0.14, harm = 1.0, vib = 60.0, vibRate = 45.0))
+    Critter.LION -> tone(150.0, 115.0, 0.7, vib = 20.0, vibRate = 25.0, harm = 1.0, noise = 0.35, decay = 1.5)
+    Critter.DUCK -> seq(tone(520.0, 420.0, 0.16, harm = 1.0, noise = 0.2, vib = 40.0, vibRate = 50.0), silence(0.07), tone(500.0, 400.0, 0.18, harm = 1.0, noise = 0.2, vib = 40.0, vibRate = 50.0))
+    Critter.CHICK -> seq(tone(1800.0, 2400.0, 0.07, decay = 1.0), silence(0.04), tone(1900.0, 2500.0, 0.07), silence(0.04), tone(2000.0, 2600.0, 0.08))
+    Critter.HORSE -> tone(950.0, 520.0, 0.9, vib = 70.0, vibRate = 11.0, harm = 0.8, decay = 1.2, noise = 0.1, gain = 0.8)
+    Critter.SHEEP -> baa
+    Critter.ROOSTER -> seq(tone(500.0, 650.0, 0.12, harm = 0.9, noise = 0.15), tone(650.0, 700.0, 0.12, harm = 0.9, noise = 0.15), tone(700.0, 750.0, 0.14, harm = 0.9, noise = 0.15), tone(800.0, 560.0, 0.4, vib = 20.0, vibRate = 12.0, harm = 0.9, noise = 0.15, decay = 1.5))
+    Critter.OWL -> seq(tone(420.0, 390.0, 0.22, harm = 0.15, decay = 1.5), silence(0.12), tone(430.0, 370.0, 0.4, harm = 0.15, decay = 1.5))
+    Critter.ELEPHANT -> trumpet
+    Critter.GOAT -> seq(tone(560.0, 470.0, 0.3, vib = 45.0, vibRate = 32.0, harm = 0.9, noise = 0.1, decay = 1.2, gain = 0.6), silence(0.06), tone(600.0, 480.0, 0.34, vib = 45.0, vibRate = 32.0, harm = 0.9, noise = 0.1, decay = 1.2, gain = 0.6))
+    Critter.HEN -> seq(tone(700.0, 600.0, 0.07, harm = 0.9, noise = 0.2), silence(0.05), tone(720.0, 620.0, 0.07, harm = 0.9, noise = 0.2), silence(0.05), tone(740.0, 640.0, 0.07, harm = 0.9, noise = 0.2), silence(0.06), tone(520.0, 760.0, 0.3, vib = 18.0, vibRate = 12.0, harm = 0.9, noise = 0.15))
+    Critter.TURKEY -> seq(tone(700.0, 560.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(640.0, 520.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(600.0, 480.0, 0.08, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0), tone(560.0, 440.0, 0.1, harm = 1.0, noise = 0.2, vib = 50.0, vibRate = 40.0))
+    Critter.MONKEY -> seq(tone(500.0, 650.0, 0.12, harm = 0.7), silence(0.04), tone(520.0, 700.0, 0.12, harm = 0.7), silence(0.04), tone(600.0, 950.0, 0.2, harm = 0.7, noise = 0.1), tone(950.0, 700.0, 0.22, harm = 0.7, noise = 0.1))
+    Critter.DONKEY -> seq(tone(950.0, 850.0, 0.28, harm = 0.9, noise = 0.2, decay = 0.8), tone(380.0, 320.0, 0.38, harm = 0.9, noise = 0.3, decay = 0.8), tone(950.0, 850.0, 0.28, harm = 0.9, noise = 0.2, decay = 0.8), tone(380.0, 300.0, 0.4, harm = 0.9, noise = 0.3, decay = 1.5))
   }
   /** Cartoon pig: two quick nasal "oink"s. A low buzzy pulse train (about 150 Hz gliding down to 105) plus breath noise, through
    *  a nasal formant bank, with a fast rough flutter (snort) and a squeezed start, so it grunts instead of whistling. */
@@ -168,6 +169,16 @@ object Sfx {
 
   /** Synthesizes every lazy sound up front (call off the main thread at startup) so the first tap in a mode doesn't stall
    *  the UI while its sounds are generated. `by lazy` is synchronized, so racing a tap is safe. Returns them for tests. */
+  private val warming = java.util.concurrent.atomic.AtomicBoolean()
+  internal fun warmOnce(app: android.content.Context) {
+    if (!warming.compareAndSet(false, true)) return
+    Thread {
+      runCatching { Samples.load(app) }
+      // Prioritize world entry sounds before synthesizing all the fallback animal voices.
+      runCatching { chime; xylo; twinkle; wheee; prewarm() }
+    }.apply { name = "sfx-prewarm"; isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+  }
+
   fun prewarm(): List<FloatArray> = animal.values + bells + xylo +
     listOf(peekaboo, boing, giggle, chime, boom, balloonPop, wheee, blub, inflate, bubblePop, plip, snap, kick, tom, snare, cymbal, march, whoosh) +
     comboNotes + blubs + boings + listOf(squeak, crackle, chomp, burp, scrub, shower, twinkle, bigBoom, pucker, crunch, splash, blowDry, trumpet, baa, swish) + plops + piano

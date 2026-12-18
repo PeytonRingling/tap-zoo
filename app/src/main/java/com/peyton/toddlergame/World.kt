@@ -23,7 +23,7 @@ import kotlin.math.*
 /** The play world's places (v14, WorldTest). Every menu tile lives in exactly one place; a place shows only the games a parent left on
  *  (non-tile screens like the sticker book are always shown). */
 enum class Area(val modes: List<Mode>) {
-  FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH)),
+  FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH, Mode.ZOO)),
   POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES)),
   FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO)),
   STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN)),
@@ -69,6 +69,7 @@ internal class WorldModel {
   /** Syncs size, the parent's game list and the place the app remembers (e.g. coming back from a game lands inside its place,
    *  already zoomed in). A remembered place that no longer has 2+ games is the whole world. */
   fun setup(width: Float, height: Float, corner: Float, enabled: Set<Mode>, focus: Area?) {
+    if (width == w && height == h && corner == this.corner && enabled == this.enabled && focus == this.focus) return
     val ar = Area.entries.filter { a -> a.modes.any { on(it, enabled) } }
     val f = focus?.takeIf { it in ar && it.modes.count { m -> on(m, enabled) } > 1 }
     if (width == w && height == h && corner == this.corner && enabled == this.enabled && f == this.focus) return

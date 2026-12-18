@@ -88,13 +88,28 @@ object Photos {
   /** Photos on disk that can't be decoded (v13.9): kept so their voice still plays in Family and a parent can delete them. */
   val broken = mutableStateListOf<File>()
   private fun dir(c: Context) = File(c.filesDir, "photos").apply { mkdirs() }
+  private var revision = 0
+  internal suspend fun loadAsync(c: Context) {
+    if (images.isNotEmpty() || broken.isNotEmpty()) return
+    val ticket = ++revision
+    val batch = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+      FamilyStore(c.filesDir).cleanOrphans()
+      dir(c).listFiles().orEmpty().filter { it.isFile }.sortedBy { it.lastModified() }
+        .take(MAX).map { it to decode(it) }
+    }
+    if (ticket != revision) return
+    for ((file, image) in batch) {
+      if (images.any { it.first == file } || file in broken) continue
+      if (image == null) broken += file else images += file to image
+    }
+  }
   fun load(c: Context) {
     if (images.isNotEmpty() || broken.isNotEmpty()) return
     FamilyStore(c.filesDir).cleanOrphans()
     dir(c).listFiles()?.filter { it.isFile }?.sortedBy { it.lastModified() }?.forEach { f -> val img = decode(f); if (img != null) images += f to img else broken += f }
   }
   /** Forget what's loaded (tests, or after files changed outside the app). */
-  internal fun reset() { images.clear(); broken.clear() }
+  internal fun reset() { revision++; images.clear(); broken.clear() }
   private fun decode(f: File): ImageBitmap? = try { BitmapFactory.decodeFile(f.path)?.asImageBitmap() } catch (_: Exception) { null }
   fun add(c: Context, uris: List<Uri>) {
     Thread {

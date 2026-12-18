@@ -3,6 +3,17 @@
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
 Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
 
+## New in 14.6
+
+On the farm, choose the **lion with a flower** to open Zoo. In tile mode the same lion opens it directly. Tap the four pictures along the bottom to switch activities.
+
+- **Build a Zoo** starts with two friends. Every two stars unlock another friend up to six. Stars earned in other games count, including earlier versions, and never get spent. Tap the middle to switch friends and the plants on either side to redecorate. Each friend remembers its own garden.
+- **Dinosaur Dig** lets children brush or tap the dirt away and tap the pieces to build a dinosaur.
+- **Animal Hospital** shows what each friend needs. Match the picture to a bandage, a cup or a pillow. A second try helps the animal even if the child needs a hint.
+- **Storybooks** includes two short stories. Tap the animal to hear its call or the object to turn the page. Tap the book again to switch stories. Narration uses an installed offline English Android voice and the game volume. Without one the pictures, text and sounds still work.
+
+Adaptive Play adjusts the guidance and number of choices in the dig and hospital. The parent menu can hide the Zoo tile. Launch now loads animal clips and saved photos off the UI thread. Train passengers sing along, and flying treats leave a short sparkle trail outside Calm mode.
+
 ## New in 14.5
 
 - **Train** lives on the Stage and has its own menu tile. Tap a wagon to swap singers or the engine to play a chord and speed up. The train slows down on its own.

@@ -147,8 +147,9 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
         else -> sink.play(Sfx.chomp, 0.8f)
       } }
     sink.haptic(true)
-    tint = hueToward(tint, foodColors(f.kind)[0], TINT); tummyColor = foodColors(f.kind)[0]
-    parts.burst(mouth.x, mouth.y, if (reaction == Reaction.CRUNCH) 24 else 12, foodColors(f.kind), kind = 0, speed = m * 0.9f, size = m * 0.015f, up = m * 0.6f, decay = 1.4f)
+    val colors = foodColors(f.kind)
+    tint = hueToward(tint, colors[0], TINT); tummyColor = colors[0]
+    parts.burst(mouth.x, mouth.y, if (reaction == Reaction.CRUNCH) 24 else 12, colors, kind = 0, speed = m * 0.9f, size = m * 0.015f, up = m * 0.6f, decay = 1.4f)
     if (reaction == Reaction.WIGGLE) parts.burst(monster.x, monster.y - monsterR * 1.1f, 6, listOf(Pal.pink, Pal.coral), kind = 3, speed = m * 0.4f, size = m * 0.03f, up = m * 0.5f, decay = 1f)
     if (bites % BURP_EVERY == 0 && bites % FULL != 0) { sink.play(Sfx.burp, 0.7f); sink.play(Sfx.giggle, 0.45f); giggleAt = t + 0.35f }
     if (bites % FULL == 0) { danceAt = t; danceDone = false; sink.play(Sfx.burp, 0.6f); sink.play(Sfx.march, 0.45f)
@@ -166,9 +167,16 @@ internal class FeedModel(private val sink: SoundSink = GameSound, private val rn
       FoodState.EATEN -> if (t - f.eatenAt >= RESPAWN) { val p = home(f.slot); f.x = p.x; f.y = p.y; f.state = FoodState.IDLE; f.bornAt = t }
       else -> {}
     }
-    val coming = foods.filter { it.state == FoodState.FLYING || it.state == FoodState.HELD }
-    val near = coming.minByOrNull { hypot(it.x - mouth.x, it.y - mouth.y) }?.takeIf { hypot(it.x - mouth.x, it.y - mouth.y) < monsterR * NEAR }
-    val target = if (near != null) 1.4f else if (fingers.isNotEmpty() || coming.isNotEmpty()) 1f else 0f
+    var moving = false
+    var near: Food? = null
+    var closest = monsterR * NEAR
+    val center = mouth
+    for (food in foods) if (food.state == FoodState.FLYING || food.state == FoodState.HELD) {
+      moving = true
+      val distance = hypot(food.x - center.x, food.y - center.y)
+      if (distance < closest) { closest = distance; near = food }
+    }
+    val target = if (near != null) 1.4f else if (fingers.isNotEmpty() || moving) 1f else 0f
     mouthOpen += (target - mouthOpen) * min(1f, dt * 10f)
     val leanTo = near?.let { ((it.x - monster.x) / (monsterR * 1.5f)).coerceIn(-1f, 1f) } ?: 0f
     lean += (leanTo - lean) * min(1f, dt * 8f)
@@ -260,6 +268,20 @@ internal fun FeedScreenFor(m: FeedModel) {
       val bob = if (f.state == FoodState.IDLE) sin(t * 2f + f.slot) * mm * 0.012f else 0f
       val flight = ((t - f.flyT0) / FeedModel.FLY).coerceIn(0f, 1f)
       val rr = m.foodR * s * (if (f.state == FoodState.HELD) 1.15f else 1f) * (if (f.state == FoodState.FLYING) 1f - 0.82f * flight.pow(3) else 1f)
+      if (f.state == FoodState.IDLE && rr > 0f) {
+        drawOval(Pal.ink.copy(alpha=.12f), Offset(f.x - rr*.68f, f.y + rr*.81f),
+          Size(rr*1.36f,rr*.24f))
+      }
+      if (f.state == FoodState.FLYING && !PlayOptions.calm) {
+        for (j in 1..3) {
+          val k = flight - j * .067f
+          if (k <= 0f) continue
+          val e = k*k*(3-2*k)
+          val pt = Offset(f.fromX + (m.mouth.x-f.fromX)*e,
+            f.fromY + (m.mouth.y-f.fromY)*e - sin(k*PI.toFloat())*mm*.15f)
+          drawStar(pt, m.foodR * (.24f-.04f*j), Color.White.copy(.78f*(1-flight)), k*140f)
+        }
+      }
       drawFood(f.kind, Offset(f.x, f.y + bob), rr, if (f.state == FoodState.FLYING) 45f * sin(flight * PI.toFloat()) * sign(m.mouth.x - f.fromX) else sin(t * 1.5f + f.slot) * 6f)
     }
     if (PlayOptions.adaptive) {

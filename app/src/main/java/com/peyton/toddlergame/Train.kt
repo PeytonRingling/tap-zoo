@@ -38,11 +38,11 @@ internal class TrainModel(private val sink: SoundSink = GameSound) {
     boost = 1f
     if (i == 2) {
       sink.play(Sfx.xylo[2], .45f)
-      sink.play(Sfx.xylo[4], .4f)
+      sink.play(Sfx.xylo[4], .34f)
     } else {
       riders[i] = (riders[i] + 1) % Critter.entries.size
       sink.animal(Critter.entries[riders[i]], .54f)
-      sink.play(Sfx.xylo[i], .3f)
+      sink.play(Sfx.xylo[i], .19f)
     }
     sink.haptic()
   }
@@ -142,7 +142,9 @@ internal fun TrainScreen() {
         }
       } else {
         val head = c+Offset(0f,-.68f-hop*.31f+.035f*sin(angle+i))*r
-        drawCritter(Critter.entries[m.riders[i]],head,r*.63f,Offset.Zero,0f,hop)
+        val blink = if ((t + i * 1.3f) % 3.8f < .12f) 1f else 0f
+        val sing = if (k < 1f) abs(sin(k * 13f)) * hop else 0f
+        drawCritter(Critter.entries[m.riders[i]],head,r*.63f,Offset.Zero,blink,sing)
         clayRect(Rect(c+Offset(-.92f,-.24f)*r,c+Offset(.92f,.39f)*r),r*.16f,if(i==0) Pal.grape else Pal.mint)
         drawNote(c+Offset(0f,.06f)*r,r*.2f,Color.White)
         chassis(c,r,angle)

@@ -6,6 +6,7 @@
   <!-- v13.9 Family voices: a parent records a short clip per family photo in Parent settings. Asked for only when they tap Record;
        recordings stay in app-private storage and are never uploaded. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
   <application android:label="Tap Zoo" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
       android:theme="@style/Toddler" android:allowBackup="false" android:resizeableActivity="true">
     <activity android:name=".MainActivity" android:exported="true"
