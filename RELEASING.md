@@ -1,8 +1,10 @@
 # Releasing Tap Zoo (com.peyton.toddlergame)
 
-## GitHub Actions for v14.7
+## GitHub Actions
 
-Run **Verified Tap Zoo build** on main. The default produces a verified artifact only. Select **publish** for an approved public release.
+First bump the defaults in `app/build.gradle.kts` and merge that to main. Then run **Verified Tap Zoo build** on main with the same version name
+and code. `tools/check-version.sh` stops the run if they differ from the source or the code isn't above the latest release, so there is nothing to
+edit in the workflow. The default produces a verified artifact only. Select **publish** and write the notes for an approved public release.
 The signing job uses the repository secret `TVL_KEYSTORE_B64`. The publishing job only gets the APK.
 
 All 49 private OGG resources at the pinned sounds revision match v14.3 byte for byte. The runner checks the previous

@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
@@ -232,7 +231,7 @@ class FamilyTest {
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)
-    rule.onNodeWithTag("family_record").performScrollTo(); rule.mainClock.advanceTimeBy(500)
+    rule.onNodeWithTag("family_record").scrollIntoView(rule); rule.mainClock.advanceTimeBy(500)
     rule.onNodeWithTag("family_record").assert(hasText("● Record"))
   }
 

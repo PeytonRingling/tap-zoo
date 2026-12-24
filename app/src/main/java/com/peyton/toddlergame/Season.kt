@@ -69,7 +69,7 @@ internal fun DrawScope.seasonAir(s: Season, t: Float) {
 }
 
 internal fun DrawScope.leaf(p: Offset, r: Float, turn: Float, color: Color) = rotate(turn, p) {
-  drawPath(tmpPath().apply { moveTo(p.x - r, p.y); quadraticBezierTo(p.x, p.y - r * 1.1f, p.x + r, p.y); quadraticBezierTo(p.x, p.y + r * 1.1f, p.x - r, p.y); close() }, color)
+  drawPath(tmpPath().apply { moveTo(p.x - r, p.y); quadraticTo(p.x, p.y - r * 1.1f, p.x + r, p.y); quadraticTo(p.x, p.y + r * 1.1f, p.x - r, p.y); close() }, color)
   drawLine(color.darken(0.25f), p - Offset(r * 1.3f, 0f), p + Offset(r * 0.7f, 0f), r * 0.12f)
 }
 internal fun DrawScope.flower(p: Offset, r: Float, color: Color, turn: Float, middle: Color = Pal.sun) {

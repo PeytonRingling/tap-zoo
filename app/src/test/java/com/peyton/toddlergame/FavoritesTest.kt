@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
 import org.junit.Before
@@ -115,13 +114,13 @@ class FavoritesTest {
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1500)
-    rule.onNodeWithTag("favorites_toggle").performScrollTo(); rule.mainClock.advanceTimeBy(300)
+    rule.onNodeWithTag("favorites_toggle").scrollIntoView(rule); rule.mainClock.advanceTimeBy(300)
     assertTrue(Prefs.favoritesFirst)
     rule.onNodeWithTag("favorites_toggle").performClick(); rule.mainClock.advanceTimeBy(100)
     assertFalse("switch turns it off", Prefs.favoritesFirst)
     rule.onNodeWithTag("favorites_toggle").performClick(); rule.mainClock.advanceTimeBy(100)
     assertTrue(Prefs.favoritesFirst)
-    rule.onNodeWithTag("favorites_reset").performScrollTo(); rule.mainClock.advanceTimeBy(300)
+    rule.onNodeWithTag("favorites_reset").scrollIntoView(rule); rule.mainClock.advanceTimeBy(300)
     assertEquals(3, Prefs.playCounts[Mode.WASH])
     rule.onNodeWithTag("favorites_reset").performClick(); rule.mainClock.advanceTimeBy(100)
     assertTrue("reset clears the counts", Prefs.playCounts.isEmpty())

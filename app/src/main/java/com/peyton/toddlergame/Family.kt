@@ -2,7 +2,7 @@ package com.peyton.toddlergame
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.content.Context
 import android.media.MediaPlayer
 import android.media.MediaRecorder

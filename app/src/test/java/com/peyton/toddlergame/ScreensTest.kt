@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -202,7 +201,7 @@ class ScreensTest {
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)
-    rule.onNodeWithText("Start bedtime").performScrollTo()
+    rule.onNodeWithText("Start bedtime").scrollIntoView(rule)
     rule.mainClock.advanceTimeBy(500)
     rule.onNodeWithText("Start bedtime").performClick()
     rule.mainClock.advanceTimeBy(1500)

@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,7 +38,7 @@ class SettingsLayoutTest {
     }
     // Then down: the panel scrolls vertically (it's long on a landscape phone); each chip must be fully visible once scrolled to.
     for (sl in MusicSlot.entries) {
-      val n = rule.onNodeWithTag("music_chip_${sl.name}"); n.performScrollTo(); rule.mainClock.advanceTimeBy(300)
+      val n = rule.onNodeWithTag("music_chip_${sl.name}"); n.scrollIntoView(rule); rule.mainClock.advanceTimeBy(300)
       val node = n.fetchSemanticsNode(); val b = node.boundsInRoot
       assertEquals("$sl fully visible after scrolling down: $b", node.size.width.toFloat(), b.width, 1f)
       assertEquals("$sl fully visible after scrolling down: $b", node.size.height.toFloat(), b.height, 1f)

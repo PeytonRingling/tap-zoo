@@ -124,7 +124,7 @@ internal fun DrawScope.drawCloth(k: Cloth, c: Offset, r: Float) {
   fun o(x: Float, y: Float) = c + Offset(x * r, y * r)
   when (k) {
     Cloth.PARTY -> { val tip = o(0f, -1.15f)
-      drawPath(tmpPath().apply { moveTo(tip.x, tip.y); lineTo(c.x + r * 0.55f, c.y + r * 0.12f); quadraticBezierTo(c.x, c.y + r * 0.3f, c.x - r * 0.55f, c.y + r * 0.12f); close() }, Pal.grape)
+      drawPath(tmpPath().apply { moveTo(tip.x, tip.y); lineTo(c.x + r * 0.55f, c.y + r * 0.12f); quadraticTo(c.x, c.y + r * 0.3f, c.x - r * 0.55f, c.y + r * 0.12f); close() }, Pal.grape)
       for ((x, y, col) in listOf(Triple(-0.2f, -0.05f, Pal.sun), Triple(0.18f, -0.18f, Pal.mint), Triple(-0.04f, -0.5f, Pal.pink))) drawCircle(col, r * 0.1f, o(x, y))
       drawStar(tip, r * 0.24f, Pal.sun) }
     Cloth.CROWN -> { drawPath(tmpPath().apply { moveTo(c.x - r * 0.62f, c.y + r * 0.2f); lineTo(c.x - r * 0.72f, c.y - r * 0.55f); lineTo(c.x - r * 0.34f, c.y - r * 0.2f); lineTo(c.x, c.y - r * 0.75f)

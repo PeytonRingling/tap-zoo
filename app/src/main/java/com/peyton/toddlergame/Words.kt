@@ -113,7 +113,7 @@ internal fun DrawScope.drawThing(kind: Int, c: Offset, s: Float) = when (kind) {
     drawStar(c + Offset(-s * 0.03f, s * 0.02f), s * 0.1f, Color.White) }
   1 -> { clayCircle(c, s * 0.29f, Pal.coral, false); drawArc(Color.White, 200f, 140f, false, c - Offset(s * 0.22f, s * 0.06f), androidx.compose.ui.geometry.Size(s * 0.44f, s * 0.3f), style = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.07f)) }
   else -> { clayRect(Rect(c.x - s * 0.3f, c.y + s * 0.14f, c.x + s * 0.32f, c.y + s * 0.26f), s * 0.05f, Color.White, 0.3f)
-    drawPath(tmpPath().apply { moveTo(c.x - s * 0.28f, c.y - s * 0.22f); lineTo(c.x + s * 0.02f, c.y - s * 0.22f); quadraticBezierTo(c.x + s * 0.06f, c.y - s * 0.02f, c.x + s * 0.3f, c.y + s * 0.04f); lineTo(c.x + s * 0.3f, c.y + s * 0.16f); lineTo(c.x - s * 0.28f, c.y + s * 0.16f); close() }, Pal.grape)
+    drawPath(tmpPath().apply { moveTo(c.x - s * 0.28f, c.y - s * 0.22f); lineTo(c.x + s * 0.02f, c.y - s * 0.22f); quadraticTo(c.x + s * 0.06f, c.y - s * 0.02f, c.x + s * 0.3f, c.y + s * 0.04f); lineTo(c.x + s * 0.3f, c.y + s * 0.16f); lineTo(c.x - s * 0.28f, c.y + s * 0.16f); close() }, Pal.grape)
     for (i in 0..1) drawLine(Color.White, c + Offset(s * (0.0f + 0.07f * i), -s * (0.12f - 0.08f * i)), c + Offset(-s * (0.12f - 0.07f * i), -s * (0.06f - 0.08f * i)), s * 0.035f, androidx.compose.ui.graphics.StrokeCap.Round) }
 }
 

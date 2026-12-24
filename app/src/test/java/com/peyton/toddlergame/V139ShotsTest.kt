@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assume
 import org.junit.Rule
@@ -140,7 +139,7 @@ class V139ShotsTest {
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)
-    rule.onNodeWithText("Kid lock (pin app to screen)").performScrollTo(); rule.mainClock.advanceTimeBy(600)   // just below the family row
+    rule.onNodeWithText("Kid lock (pin app to screen)").scrollIntoView(rule); rule.mainClock.advanceTimeBy(600)   // just below the family row
     rule.onRoot().captureRoboImage("$dir/$name.png")
     Photos.reset(); st.photos.deleteRecursively(); st.voices.deleteRecursively()
   }

@@ -99,7 +99,7 @@ private fun DrawScope.drawPaintBlob(c: Offset, r: Float, col: Color, t: Float, s
   // a wobbly circle through soft curves
   fun at(i: Int): Offset { val a = i * 2 * PI.toFloat() / n; val rr = r * (1.05f + 0.045f * sin(t * 2.2f + i * 1.9f + seed)); return c + Offset(cos(a), sin(a)) * rr }
   val first = (at(0) + at(1)) / 2f; p.moveTo(first.x, first.y)
-  for (i in 1..n) { val q = at(i % n); val e = (at(i % n) + at((i + 1) % n)) / 2f; p.quadraticBezierTo(q.x, q.y, e.x, e.y) }
+  for (i in 1..n) { val q = at(i % n); val e = (at(i % n) + at((i + 1) % n)) / 2f; p.quadraticTo(q.x, q.y, e.x, e.y) }
   p.close(); drawPath(p, col); drawCircle(softRadial(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), c - Offset(r * 0.35f, r * 0.4f), r * 0.9f), r * 0.9f, c - Offset(r * 0.05f, r * 0.05f))
   drawOval(Color.White.copy(alpha = 0.55f), c - Offset(r * 0.6f, r * 0.68f), Size(r * 0.45f, r * 0.26f))
 }

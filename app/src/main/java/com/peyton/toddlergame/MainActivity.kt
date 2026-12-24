@@ -157,7 +157,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     val pick = MusicDirector.trackFor(screen, musicSlots, musicVol) { BgMusic.has(ctx, it) }
     if (!expired && pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
   }
-  val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+  val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
   // opened again on another day: the rest is over
   LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { newDay() } }
   LaunchedEffect(lifecycle, screen, settings, gate, expired) {

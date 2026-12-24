@@ -22,9 +22,9 @@ import kotlin.random.Random
 
 /** Cute fish facing right; [wag] tail angle, [mouth] 0..1 */
 fun DrawScope.drawFish(c: Offset, s: Float, color: Color, stripe: Color, wag: Float, mouth: Float = 0f) {
-  val tail = Path().apply { moveTo(c.x - s * 0.75f, c.y); lineTo(c.x - s * 1.35f, c.y - s * 0.5f); quadraticBezierTo(c.x - s * 1.15f, c.y, c.x - s * 1.35f, c.y + s * 0.5f); close() }
+  val tail = Path().apply { moveTo(c.x - s * 0.75f, c.y); lineTo(c.x - s * 1.35f, c.y - s * 0.5f); quadraticTo(c.x - s * 1.15f, c.y, c.x - s * 1.35f, c.y + s * 0.5f); close() }
   rotate(wag, Offset(c.x - s * 0.75f, c.y)) { drawPath(tail, Brush.horizontalGradient(listOf(color.darken(0.1f), color.lighten(0.2f)), c.x - s * 1.35f, c.x - s * 0.75f)) }
-  drawPath(tmpPath().apply { moveTo(c.x - s * 0.3f, c.y - s * 0.5f); quadraticBezierTo(c.x, c.y - s * 1.0f, c.x + s * 0.35f, c.y - s * 0.52f); close() }, color.darken(0.08f))
+  drawPath(tmpPath().apply { moveTo(c.x - s * 0.3f, c.y - s * 0.5f); quadraticTo(c.x, c.y - s * 1.0f, c.x + s * 0.35f, c.y - s * 0.52f); close() }, color.darken(0.08f))
   softShadow(Rect(c.x - s * 0.85f, c.y - s * 0.4f, c.x + s * 0.85f, c.y + s * 0.75f), s * 0.6f, s * 0.25f, Pal.shadow.copy(alpha = 0.15f))
   val body = Rect(c.x - s * 0.9f, c.y - s * 0.62f, c.x + s * 0.95f, c.y + s * 0.62f)
   drawOval(softRadial(listOf(color.lighten(0.45f), color, color.darken(0.2f)), c + Offset(-s * 0.1f, -s * 0.35f), s * 1.4f), body.topLeft, body.size)
@@ -178,12 +178,12 @@ internal fun AquariumScreenFor(m: AquaModel) {
       drawPath(tmpPath().apply { moveTo(x - mm * 0.03f, 0f); lineTo(x + mm * 0.04f, 0f); lineTo(x + mm * 0.2f - size.height * 0.2f, size.height); lineTo(x - mm * 0.05f - size.height * 0.2f, size.height); close() },
         Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0f)))) }
     val sandY = size.height * 0.86f
-    drawPath(tmpPath().apply { moveTo(0f, size.height); lineTo(0f, sandY); quadraticBezierTo(size.width * 0.3f, sandY - mm * 0.05f, size.width * 0.6f, sandY); quadraticBezierTo(size.width * 0.85f, sandY + mm * 0.04f, size.width, sandY - mm * 0.02f); lineTo(size.width, size.height); close() },
+    drawPath(tmpPath().apply { moveTo(0f, size.height); lineTo(0f, sandY); quadraticTo(size.width * 0.3f, sandY - mm * 0.05f, size.width * 0.6f, sandY); quadraticTo(size.width * 0.85f, sandY + mm * 0.04f, size.width, sandY - mm * 0.02f); lineTo(size.width, size.height); close() },
       Brush.verticalGradient(listOf(Color(0xFFFFE4B5), Color(0xFFF3C98B)), sandY - mm * 0.05f, size.height))
     for (i in 0 until 7) { val x = size.width * (0.05f + i * 0.15f); val hh = mm * (0.18f + (i % 3) * 0.08f)
       val col = if (i % 2 == 0) Color(0xFF2EC4B6) else Color(0xFF52D273)
       val p = Path(); p.moveTo(x, sandY + mm * 0.03f)
-      for (k in 1..4) { val yy = sandY - hh * k / 4; p.quadraticBezierTo(x + sin(t * 1.5f + i + k) * mm * 0.035f * k, yy + hh / 8, x + sin(t * 1.5f + i + k + 1) * mm * 0.02f * k, yy) }
+      for (k in 1..4) { val yy = sandY - hh * k / 4; p.quadraticTo(x + sin(t * 1.5f + i + k) * mm * 0.035f * k, yy + hh / 8, x + sin(t * 1.5f + i + k + 1) * mm * 0.02f * k, yy) }
       drawPath(p, col, style = Stroke(mm * 0.025f, cap = StrokeCap.Round)) }
     listOf(0.2f to Pal.pink, 0.55f to Pal.sun, 0.75f to Pal.grape).forEach { (fx, c) -> clayCircle(Offset(size.width * fx, sandY + mm * 0.04f), mm * 0.03f, c.lighten(0.3f)) }
     if (!reef.editing) drawReef(reef,t,false)

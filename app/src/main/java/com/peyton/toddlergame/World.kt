@@ -202,7 +202,7 @@ private fun DrawScope.drawTrail(ps: List<Pair<Area, Rect>>) {
   if (ps.size < 2) return
   val pts = ps.map { (_, r) -> val s = min(r.width, r.height); Offset(r.center.x, r.center.y + s * 0.3f) }
   val path = tmpPath().apply { moveTo(pts[0].x, pts[0].y)
-    for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; quadraticBezierTo((a.x + b.x) / 2, max(a.y, b.y) + min(size.width, size.height) * 0.08f, b.x, b.y) } }
+    for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; quadraticTo((a.x + b.x) / 2, max(a.y, b.y) + min(size.width, size.height) * 0.08f, b.x, b.y) } }
   val wid = min(size.width, size.height) * 0.035f
   drawPath(path, Color(0xFFF3E2B8), style = Stroke(wid, cap = StrokeCap.Round))
   drawPath(path, Color(0xFFFFF3D6), style = Stroke(wid * 0.25f, cap = StrokeCap.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(wid * 0.6f, wid * 0.9f))))

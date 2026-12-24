@@ -1,7 +1,7 @@
 # AGENTS.md: Tap Zoo (com.peyton.toddlergame)
 
 Kotlin + Jetpack Compose toddler game (ages ~1–3). Targets a Pixel Fold (inner and outer screens). Current
-release: **v14.7** (versionCode 24, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
+release: **v14.7** (versionCode 24); the source is at **v14.8** (25, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
 
 ## Checkout: the sounds submodule
 Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `PeytonRingling/tap-zoo-sounds`, mounted as a git
@@ -48,7 +48,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
 * Where's the cow? (`WhereModel` in Where.kt, WhereTest): asks for one of 3 (later 4) big animals; right = soft chime + "Yay, you
   found it!" + its clip, then a new round; wrong = that animal's clip and a soft re-ask after it; a quiet stretch brings at most 3
   soft re-asks with a glow. No score, no fail state. Targets come from a shuffle bag (all 18 before repeats, never twice in a row).
-  The animal parade is off here and in Bedtime. Menu layout must fit every tile (`Mode.TILES`, now 23) ≥ 90 dp on every screen (MenuLayoutTest).
+  The animal parade is off here and in Bedtime. Menu layout must fit every tile (`Mode.TILES`, now 28) ≥ 90 dp on every screen (MenuLayoutTest).
 * Family (Family.kt, FamilyTest): family photos (system photo picker, no storage permission; at most `Photos.MAX` = 20) each get
   one voice recorded by a parent in Parent settings (`RECORD_AUDIO`, asked only on Record; `Mic.state` covers never asked / ask
   again / denied for good → app settings). Photos and voices live only in filesDir (`photos/`, `voices/<photo>.m4a`, `FamilyStore`);
@@ -122,7 +122,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   note climbs); taps during a fall queue (max 2). Full tower (`height()`, max 8, fewer on short screens) or a tap or sideways swipe
   on a 2+ tower tumbles it (giggle + the top friend's call). Blocks stay on the floor to drag, fling and restack; at `MAX_BLOCKS`
   (12) the oldest loose block fades. No music slot. No fail state.
-* Menu layout (`MenuModel.rects`, MenuLayoutTest): all 23 tiles must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
+* Menu layout (`MenuModel.rects`, MenuLayoutTest): all 28 tiles must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
   clear of the parent gear corner.
 * Audio: one output thread at a time (generation counter in `Audio`); the `Mixer` fades a stolen voice over 5 ms instead of cutting it.
   A lost output (`checkWrite`: AudioTrack reports it as a negative code) is reopened up to `REOPEN_TRIES` times (AudioOutputTest).
@@ -144,6 +144,19 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
 * Seasons (Season.kt, SeasonTest): month + time-zone id decide the season on the device, no lookups. Nothing falls in Calm mode. `PlayOptions.seasons` switches it.
 * Play log (PlayLog.kt, PlayLogTest): seconds per game per day in Prefs `playlog`, 7 days, only while touched in the last minute; not Bedtime or the menu. It must
   never leave the phone.
+* My words (`WordsModel` in Words.kt, WordsTest, v14.8): photos of things with a recorded word, on the `FamilyBoard`. `WordPhotos` (max 12, filesDir/words) and `Photos` are both a
+  `PhotoShelf`. The owl button starts "Where's your ...?" rounds, only with 2+ recorded words; another picture just says its own word; at most `MAX_IDLE` idle re-asks.
+* Voice messages (Messages.kt, MessagesTest): `Message.GOODNIGHT` (once, `BedtimeModel.GOODNIGHT` s before the end, quiet), `GOODBYE` (after the owl's twinkle), `WHERE` (before each word). Files in
+  filesDir/messages. One `Recording` is shared by every recorder in Parent settings, so only one can run. `Memories` backs up family, words and messages; a restore never replaces a message that is already on the phone.
+* Play together (`TogetherModel`, TogetherTest): the longer screen side is the way across, so it works folded too. `ROLLS` rolls, then a balloon that needs `PUMPS` from both sides.
+* Counting ducks (`CountModel`, CountTest): one duck per tap, at least `GAP` s apart so every number is heard; 3, then 4, then 5. Numbers go through `rememberSpeaker()` (offline voice only, silent without one).
+* Dress-up (`DressModel`, DressTest): one `Cloth` per `Wear` place, dropped anywhere on the friend it goes where it belongs; all four places filled = the big dance, then a new friend.
+* Flashlight (`BarnModel`, BarnTest): dusk at `DARK`, never black; holding the light on a sleeper wakes it, a flick past doesn't. No parade here.
+* Color mixing (`MixModel` in Mixing.kt, MixTest): inside Paint behind its round button. Blobs are bitmasks (1 red, 2 yellow, 4 blue); resting blobs never mix by themselves.
+* Songs (`Tunes`, `TuneBits`, TunesTest): public-domain tunes only, on `Sfx.piano`; a line must be over before the next round starts.
+* Seasons in games (`pondSeason`, `blocksSeason`, `feedSeason` in Season.kt): drawing only, behind the play, never a target. Models don't know about them.
+* Daily limit (`DayUse`, DayUseTest/DailyLimitTest): `PlayOptions.daily`; used seconds in Prefs `dayuse` as `day:secs`. A new day resets it, also on resume; going back to play from settings after the end gives another full turn.
+* Libraries: the newest that build against platform 34 (Compose 1.7.8). Compose 1.8+ needs compileSdk 35. Kotlin 2's strong skipping stays off (app/build.gradle.kts): models change in place, and skipped canvases would not redraw.
 * The sticker scene (Book › Play scene) is saved as text in Prefs `scene` (`Scene` in Discoveries.kt).
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.
 * **Signing:** must stay `~/.android/debug.keystore`, cert SHA-256 `65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f`.

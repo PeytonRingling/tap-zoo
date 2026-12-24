@@ -1,4 +1,4 @@
-plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
   namespace = "com.peyton.toddlergame"
   compileSdk = 34
@@ -18,7 +18,6 @@ android {
     buildTypes.getByName("debug").signingConfig = verified
   }
   buildFeatures { compose = true }
-  composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = "17" }
   lint { abortOnError = false }
@@ -31,13 +30,18 @@ android {
 // Robolectric/Compose tests need ui-test-manifest (debugImplementation only), so they only run on the debug variant.
 // Without this, `./gradlew test` also runs testReleaseUnitTest, which fails with "Unable to resolve activity ... ComponentActivity".
 androidComponents { beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false } }
+// Kotlin 2's compiler would skip redrawing when a screen gets the same model object again. The models here are plain objects that change in
+// place, so that stays off: screens redraw exactly when they did before.
+composeCompiler { featureFlags = setOf(org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag.StrongSkipping.disabled()) }
 dependencies {
-  implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+  // the newest versions that build against platform 34; Compose 1.8 and later need 35
+  implementation(platform("androidx.compose:compose-bom:2025.04.00"))
   implementation("androidx.compose.ui:ui")
   implementation("androidx.compose.foundation:foundation")
-  implementation("androidx.activity:activity-compose:1.9.0")
+  implementation("androidx.activity:activity-compose:1.9.3")
   implementation("androidx.core:core-ktx:1.13.1")
-  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+  implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
   testImplementation("junit:junit:4.13.2")
   testImplementation("org.robolectric:robolectric:4.13")
   testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
