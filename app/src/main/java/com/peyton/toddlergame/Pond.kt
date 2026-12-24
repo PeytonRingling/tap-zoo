@@ -158,12 +158,13 @@ private val WATER_TOP = Color(0xFF5CC8E8); private val WATER_BOT = Color(0xFF2F8
 private val PAD = Color(0xFF5DBB63); private val PAD_DARK = Color(0xFF3E9A4C)
 
 @Composable
-internal fun PondScreenFor(m: PondModel) {
+internal fun PondScreenFor(m: PondModel, season: Season? = Season.now()) {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val mm = m.m
     modeBackdrop(WATER_TOP, WATER_BOT, t, calm = true)   // water: no clouds, just the house colours and edge
+    season?.let { pondSeason(it, t) }
     for (i in 0 until 9) { val y = size.height * (i + 0.5f) / 9; val x = (sin(t * 0.4f + i * 1.7f) * 0.5f + 0.5f) * size.width   // gentle sparkle streaks
       drawLine(Color.White.copy(alpha = 0.18f), Offset(x - mm * 0.08f, y), Offset(x + mm * 0.08f, y), mm * 0.008f) }
     for (r in m.ripples) { val k = ((t - r.t0) / PondModel.RIPPLE_LIFE).coerceIn(0f, 1f); val rad = mm * (0.03f + 0.22f * r.big * k)
@@ -188,6 +189,7 @@ internal fun PondScreenFor(m: PondModel) {
       null -> {}
     } }
     m.parts.draw(this)
+    season?.let { seasonAir(it, t) }
   }
 }
 
@@ -204,7 +206,7 @@ private fun DrawScope.drawLilyPad(c: Offset, r: Float, rot: Float, flower: Boole
 }
 
 /** A floating duck seen from the side: body, tail, head with beak. [dir] 1 = facing right. */
-private fun DrawScope.drawDuck(c: Offset, r: Float, dir: Float, mouth: Float, body: Color = Color.White) {
+internal fun DrawScope.drawDuck(c: Offset, r: Float, dir: Float, mouth: Float, body: Color = Color.White) {
   drawOval(Color.Black.copy(alpha = 0.12f), Offset(c.x - r * 1.1f, c.y + r * 0.2f), Size(r * 2.2f, r * 0.6f))
   drawOval(body, Offset(c.x - r, c.y - r * 0.45f), Size(r * 2f, r * 1.0f))
   val tail = Path().apply { moveTo(c.x - dir * r * 0.8f, c.y - r * 0.2f); lineTo(c.x - dir * r * 1.25f, c.y - r * 0.6f); lineTo(c.x - dir * r * 0.6f, c.y + r * 0.1f); close() }

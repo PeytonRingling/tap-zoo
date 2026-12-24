@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
@@ -35,6 +37,8 @@ internal data class PlayLog(val days: Map<Long, Map<Mode, Int>> = emptyMap()) {
         val m = Mode.entries.firstOrNull { it.name == g.substringBefore('=') }; val s = g.substringAfter('=', "").toIntOrNull()
         if (m == null || s == null || s !in 1..DAY_MAX) null else m to s }.toMap()
       if (games.isEmpty()) null else day to games }.toMap())
+    /** For a narrow bar: "4m", "1h 5m". */
+    fun short(secs: Int): String { val m = (secs + 30) / 60; return if (m < 1) "<1m" else if (m < 60) "${m}m" else if (m % 60 == 0) "${m / 60}h" else "${m / 60}h ${m % 60}m" }
     fun text(secs: Int): String { val m = (secs + 30) / 60; return when { secs <= 0 -> "0 min"; m < 1 -> "under a minute"; m < 60 -> "$m min"; m % 60 == 0 -> "${m / 60} h"; else -> "${m / 60} h ${m % 60} min" } }
   }
 }
@@ -57,7 +61,30 @@ internal class PlayCounter(private val today: () -> Long = { java.time.LocalDate
 internal val Mode.label: String get() = when (this) {
   Mode.BALLPIT -> "Ball pit"; Mode.FLAP -> "Lift the flap"; Mode.WHERE -> "Where's the cow?"; Mode.HIDE -> "Who's hiding?"; Mode.SHADOW -> "Shadow match"
   Mode.SORT -> "Color sorting"; Mode.POND -> "Splash pond"; Mode.BLOCKS -> "Block tower"; Mode.FEED -> "Feed the monster"; Mode.WASH -> "Wash the animals"; Mode.BOOK -> "Sticker book"
+  Mode.WORDS -> "My words"; Mode.TOGETHER -> "Play together"; Mode.COUNT -> "Counting ducks"; Mode.DRESS -> "Dress-up"; Mode.BARN -> "Flashlight"
   else -> name.lowercase().replaceFirstChar { it.uppercase() }
+}
+
+/** One bar per day, oldest first, today last and in bold. One measure and one color, so no legend; the minutes stand on each bar. */
+@Composable
+internal fun WeekChart(log: PlayLog, today: Long) {
+  val days = (today - PlayLog.DAYS + 1..today).toList(); val most = max(60, days.maxOf { log.day(it) })
+  val ink = Color(0xFF333344); val soft = Color(0xFF666677)
+  Column(Modifier.testTag("week_chart").fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+      for (d in days) { val s = log.day(d)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+          if (s > 0) BasicText(PlayLog.short(s), style = TextStyle(fontSize = 12.sp, color = if (d == today) ink else soft, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal), maxLines = 1)
+          Box(Modifier.padding(top = 3.dp).width(24.dp).height((72f * s / most).coerceAtLeast(if (s > 0) 3f else 0f).dp).background(Color(0xFF6BCB77), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
+        }
+      }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFD5D8E2)))
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+      for (d in days) BasicText(if (d == today) "Today" else java.time.LocalDate.ofEpochDay(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), maxLines = 1,
+        modifier = Modifier.weight(1f), style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center, color = if (d == today) ink else soft, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal))
+    }
+  }
 }
 
 @Composable
@@ -70,6 +97,7 @@ internal fun PlaySummary(label: TextStyle) {
     if (week.isEmpty()) BasicText("Nothing yet. Minutes in each game show up here, kept only on this phone.", style = small)
     else {
       BasicText("${PlayLog.text(week.sumOf { it.second })} in the last 7 days, ${PlayLog.text(log.day(today))} today. Kept only on this phone.", style = small)
+      WeekChart(log, today)
       val most = max(1, week[0].second)
       for ((m, s) in week.take(5)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText(m.label, style = small.copy(color = Color(0xFF333344)), modifier = Modifier.width(130.dp))

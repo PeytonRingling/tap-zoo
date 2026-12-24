@@ -123,7 +123,7 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
   }
   val mw = if (k == Critter.FROG) 0.9f else 0.46f
   if (k == Critter.ELEPHANT) {   // the trunk hangs down and swings up into a trumpet while it "talks"
-    val up = mouth.coerceIn(0f, 1f); val tr = Path().apply { moveTo(c.x, c.y + r * 0.15f); quadraticBezierTo(c.x + r * 0.05f, c.y + r * (0.9f - 0.4f * up), c.x + r * 0.3f * up, c.y + r * (1.15f - 1.35f * up)) }
+    val up = mouth.coerceIn(0f, 1f); val tr = Path().apply { moveTo(c.x, c.y + r * 0.15f); quadraticTo(c.x + r * 0.05f, c.y + r * (0.9f - 0.4f * up), c.x + r * 0.3f * up, c.y + r * (1.15f - 1.35f * up)) }
     drawPath(tr, darker(body, 0.93f), style = Stroke(r * 0.4f, cap = StrokeCap.Round)); drawPath(tr, lighter(body), style = Stroke(r * 0.1f, cap = StrokeCap.Round))
     for (i in 1..3) { val y = c.y + r * (0.55f + i * 0.12f - 0.3f * up); drawLine(darker(body, 0.78f), Offset(c.x - r * 0.15f, y), Offset(c.x + r * 0.15f, y), r * 0.03f, StrokeCap.Round) }
   } else if (mouth < 0.1f) drawArc(INK, 20f, 140f, false, o(-mw / 2, mouthY - 0.2f), Size(r * mw, r * 0.28f), style = Stroke(r * 0.06f, cap = StrokeCap.Round))

@@ -3,6 +3,26 @@
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
 Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
 
+## New in 14.8
+
+Five new games:
+
+- **My words** (at home on the map) In Parent settings, photograph a cup, a ball or shoes and record the word. Tap a picture to hear it. With two or more recorded words, tap the owl and it asks where one of them is.
+- **Play together** (fair) One player on each side of the screen. Roll the ball back and forth, then both sides tap to fill a balloon until it pops.
+- **Counting ducks** (pond) Every tap sends one duck into the water with a rising note and its number. It starts with three ducks and grows to five. The numbers are spoken when the phone has an offline English voice.
+- **Dress-up** (art corner) Drag or tap hats, glasses, a scarf and shoes onto an animal. Any mix works. Tap the animal to see it dance.
+- **Flashlight** (farm) The barn is dark and a finger is the light. Hold it on a sleepy animal to wake it. When all are awake the lamp comes on.
+
+And around them:
+
+- **Paint** has a color mixing board behind the round button: push two blobs together to make a new color, tap it to split it again.
+- **In your voice** (Parent settings) Record a goodnight for the end of Bedtime, a goodbye for the end of playtime and the question for My words.
+- **Seasons** also show in Splash pond, Block tower and Feed the monster. The switch in Parent settings covers them too.
+- **Shadow match and Color sorting** play the next line of a song after each finished round.
+- **Playtime** can be limited per day instead of per session, and "Playtime this week" shows a bar for each day.
+
+Fixes: on the folded screen, the volume labels and the list of games in Parent settings are no longer squashed. The Adaptive play text names every game it changes.
+
 ## New in 14.7
 
 Three new games:

@@ -43,6 +43,8 @@ internal class ShadowModel(private val sink: SoundSink = GameSound, private val 
   var doneAt: Float? = null; private set
   var pieces: List<ShadowPiece> = emptyList(); private set
   val parts = Particles(200)
+  /** Each finished round plays the next line of a song. */
+  internal val tune = TuneBits(sink)
   private val guide = Guide(); private val fold = FoldWatch(); private val groups = Bag(GROUPS, rnd); private var lastTouch = 0f; private var lastHint = 0f
 
   /** Four only fit side by side at a good size on a wide screen. */
@@ -68,6 +70,7 @@ internal class ShadowModel(private val sink: SoundSink = GameSound, private val 
   fun step(dtIn: Float) {
     val dt = if (dtIn.isFinite()) dtIn.coerceIn(0f, 0.1f) else 0f
     t += dt; parts.step(dt)
+    if (tune.step(dt)) parts.burst(w * 0.5f, h * 0.55f, 3, Pal.vivid, kind = 3, speed = min(w, h) * 0.6f, size = min(w, h) * 0.03f, up = min(w, h) * 0.5f, decay = 0.7f)
     val k = 1f - exp(-9f * dt)
     for (p in pieces) if (p.finger < 0) { val to = if (p.placed) shadow(p.spot) else home(p.slot); p.x += (to.x - p.x) * k; p.y += (to.y - p.y) * k }
     doneAt?.let { if (t - it >= DANCE) { round++; newRound() } }
@@ -109,7 +112,7 @@ internal class ShadowModel(private val sink: SoundSink = GameSound, private val 
     val n = pieces.count { it.placed }; val c = shadow(q.spot)
     sink.play(Sfx.comboNotes[(n * 2 - 1).coerceIn(0, Sfx.comboNotes.size - 1)], 0.5f); sink.haptic(true)
     parts.burst(c.x, c.y, 18, kind = 1, speed = r * 6f, size = r * 0.16f, up = r * 2f, decay = 0.9f)
-    if (n == pieces.size) { doneAt = t; sink.play(Sfx.twinkle, 0.45f); sink.play(Sfx.giggle, 0.3f)
+    if (n == pieces.size) { doneAt = t; sink.play(Sfx.twinkle, 0.3f); sink.play(Sfx.giggle, 0.25f); tune.next()
       if (sink === GameSound) Finds.award?.invoke("shadow") }
   }
 }

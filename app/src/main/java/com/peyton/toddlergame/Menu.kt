@@ -45,6 +45,8 @@ val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), M
   Mode.DRUMS to (Color(0xFFFFE1D2) to Color(0xFFFFB9A0)), Mode.PEEKABOO to (Color(0xFFFFF3CF) to Color(0xFFFFD9A8)),
   Mode.ZOO to (Color(0xFFFFF1BB) to Color(0xFF83DEAC)),
   Mode.HIDE to (Color(0xFFCDEEFF) to Color(0xFFA8DB8C)), Mode.SHADOW to (Color(0xFFFFF4DC) to Color(0xFFC9BCF7)), Mode.SORT to (Color(0xFFEAF6FF) to Color(0xFFFFD2A8)),
+  Mode.WORDS to (Color(0xFFFFF6DF) to Color(0xFFA9DDF5)), Mode.TOGETHER to (Color(0xFFFFD2C8) to Color(0xFFBFE0FA)), Mode.COUNT to (Color(0xFFD5F1FF) to Color(0xFF4FB3DB)),
+  Mode.DRESS to (Color(0xFFFFDCEB) to Color(0xFFD3C6FA)), Mode.BARN to (Color(0xFF2B3470) to Color(0xFF5A3A33)),
   Mode.TRAIN to (Color(0xFFA0E4FF) to Color(0xFFFFEAB3)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)),
   Mode.BOOK to (Color(0xFFFFF4E0) to Color(0xFFFFD9C7)))
@@ -123,6 +125,21 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
           val mine = (t * 0.6f).toInt() % 2 == i
           if (mine) drawSortBall(i, Offset(bx, rc.top + s * 0.16f + (b.top - rc.top - s * 0.12f) * k * k), s * 0.09f)
           drawSortBucket(b, i, if (mine && k > 0.8f) 1f else 0f) } }
+      Mode.WORDS -> { val who = (t / 1.6f).toInt() % 3
+        listOf(Triple(-0.23f, 0.12f, -7f), Triple(0.23f, 0.12f, 7f), Triple(0f, -0.14f, 0f)).forEachIndexed { i, (dx, dy, tilt) ->
+          val fc = c + Offset(dx * s, dy * s - (if (i == who) abs(sin(t * 5f)) * s * 0.03f else 0f)); val fs = s * 0.38f
+          rotate(tilt, fc) { clayRect(Rect(fc.x - fs / 2, fc.y - fs / 2, fc.x + fs / 2, fc.y + fs / 2), fs * 0.12f, Color.White, 0.5f); drawThing(i, fc, fs * 0.95f) } } }
+      Mode.TOGETHER -> { val k = sin(t * 1.6f) * 0.5f + 0.5f; val y = c.y + s * 0.14f
+        drawCritter(Critter.DOG, Offset(rc.left + s * 0.2f, y), s * 0.15f, Offset(0.8f, 0f), 0f, if (k < 0.2f) 0.7f else 0f); drawCritter(Critter.CAT, Offset(rc.right - s * 0.2f, y), s * 0.15f, Offset(-0.8f, 0f), 0f, if (k > 0.8f) 0.7f else 0f)
+        drawPlayBall(Offset(rc.left + s * (0.36f + 0.28f * k), y - s * 0.02f - sin(k * PI.toFloat()) * s * 0.3f), s * 0.095f, k * 400f) }
+      Mode.COUNT -> { val n = 1 + ((t * 0.9f).toInt() % 3); drawOval(Color.White.copy(alpha = 0.5f), Offset(c.x - s * 0.4f, c.y + s * 0.14f), Size(s * 0.8f, s * 0.22f), style = Stroke(s * 0.014f))
+        for (i in 0 until 3) { val on = i < n; val x = rc.left + s * (0.22f + 0.28f * i); drawDuck(Offset(x, c.y + s * (if (on) 0.16f else 0.1f) + sin(t * 2f + i) * s * 0.01f), s * 0.11f, 1f, 0.3f, if (on) Critter.CHICK.body else Color(0x66FFFFFF))
+          val d = Offset(x, rc.top + s * 0.22f); if (on) clayCircle(d, s * 0.055f, RAINBOW[i], false) else drawCircle(Color.White, s * 0.05f, d, style = Stroke(s * 0.014f)) } }
+      Mode.DRESS -> { val k = (t / 2f).toInt() % 3; val r = s * 0.24f; val hc = c + Offset(0f, s * 0.12f + sin(t * 2f) * s * 0.01f)
+        drawCritter(Critter.PIG, hc, r, Offset.Zero, 0f, 0.4f); drawCloth(listOf(Cloth.ROUND, Cloth.STARS, Cloth.ROUND)[k], hc - Offset(0f, r * 0.12f), r); drawCloth(listOf(Cloth.CROWN, Cloth.PARTY, Cloth.STRAW)[k], hc - Offset(0f, r * 0.95f), r) }
+      Mode.BARN -> { val x = c.x + sin(t * 1.3f) * s * 0.24f; val lit = abs(x - c.x) < s * 0.13f; val p = Offset(x, c.y + s * 0.04f)
+        drawCircle(softRadial(listOf(Color(0xFFFFF3B0), Color(0x88FFE680), Color.Transparent), p, s * 0.36f), s * 0.36f, p)
+        drawCritter(Critter.OWL, c + Offset(0f, s * 0.06f), s * 0.2f, Offset(sin(t * 1.3f), 0f), if (lit) 0f else 1f, if (lit) 0.6f else 0f) }
       Mode.TRAIN -> locomotive(c, s * 0.39f, t * 2f)
       Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
         for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.93f - bs * (i + 0.5f))
@@ -262,6 +279,8 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
   var bed by remember { mutableIntStateOf(Prefs.bedtimeMinutes) }
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(20)) { uris -> if (uris.isNotEmpty()) Photos.add(ctx, uris) }
+  val things = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(WordPhotos.LIMIT)) { uris -> if (uris.isNotEmpty()) WordPhotos.add(ctx, uris) }
+  val rec = rememberRecording()
   var kl by remember { mutableStateOf(Prefs.kidLock) }
   var vol by remember { mutableIntStateOf(Prefs.volume) }
   var hap by remember { mutableStateOf(Prefs.haptics) }
@@ -331,7 +350,11 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
         for (mn in listOf(10, 15, 20)) Box(Modifier.background(if (bed == mn) Color(0xFF5B5A9C) else Color(0xFFE4E2F2), RoundedCornerShape(14.dp)).clickable { bed = mn; Prefs.bedtimeMinutes = mn }.padding(horizontal = 14.dp, vertical = 8.dp)) {
           BasicText("$mn min", style = label.copy(color = if (bed == mn) Color.White else Color(0xFF333344))) }
       }
-      FamilySettings(label) { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+      FamilySettings(label, rec) { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+      BasicText("My words: photograph things from home (cup, ball, shoes) and record the word. Tap one to hear it; with two or more, the owl asks where they are.", style = label)
+      ShelfSettings(WordPhotos, WordPhotos.LIMIT, "words", "Word", "say the word", label, rec) { things.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+      MessageSettings(label, rec)
+      if (rec.idle) FamilyArchiveControls()
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BasicText("Kid lock (pin app to screen)", style = label)
         Box(Modifier.size(64.dp, 36.dp).background(if (kl) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { kl = !kl; onKidLock(kl) },
@@ -348,16 +371,16 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
           contentAlignment = if (bstream) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
       }
       BasicText("Games shown on the menu (tap to hide/show)", style = label)
-      Mode.TILES.chunked(4).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-          row.forEach { mode -> val on = mode in enabled
+      // as many as fit in a row: four fixed columns squashed the last one on the folded screen
+      @OptIn(ExperimentalLayoutApi::class)
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Mode.TILES.forEach { mode -> val on = mode in enabled
             Canvas(Modifier.size(80.dp).clickable { onToggle(mode) }) {
               drawModeIcon(mode, Rect(Offset.Zero, size), time.value, 0f)
               if (!on) { drawRoundRect(Color.White.copy(alpha = 0.7f), cornerRadius = CornerRadius(size.width * 0.2f)); drawLine(Color(0xFFFF5D5D), Offset(size.width * 0.2f, size.height * 0.2f), Offset(size.width * 0.8f, size.height * 0.8f), 10f, StrokeCap.Round) }
               else drawCircle(Color(0xFF6BCB77), size.width * 0.12f, Offset(size.width * 0.85f, size.height * 0.15f))
             }
           }
-        }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.background(Color(0xFF4D96FF), RoundedCornerShape(16.dp)).clickable { onClose() }.padding(horizontal = 22.dp, vertical = 14.dp)) { BasicText("Back to play", style = label.copy(color = Color.White)) }
@@ -392,9 +415,9 @@ internal val CREDITS = listOf("Monkeys Spinning Monkeys", "Beachfront Celebratio
 @Composable
 private fun VolumeBars(value: Int, label: TextStyle, onPick: (Int) -> Unit) {
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-    for (i in 0..5) Box(Modifier.size(44.dp, (18 + i * 9).dp).background(if (i == 0) (if (value == 0) Color(0xFFFF5D5D) else Color(0xFFF2C4C4)) else if (i <= value) Color(0xFF4D96FF) else Color(0xFFDDDDE6), RoundedCornerShape(10.dp))
+    for (i in 0..5) Box(Modifier.weight(1f, fill = false).widthIn(max = 44.dp).fillMaxWidth().height((18 + i * 9).dp).background(if (i == 0) (if (value == 0) Color(0xFFFF5D5D) else Color(0xFFF2C4C4)) else if (i <= value) Color(0xFF4D96FF) else Color(0xFFDDDDE6), RoundedCornerShape(10.dp))
       .clickable { onPick(i) })
-    BasicText(if (value == 0) "Muted" else "${value * 20}%", style = label)
+    BasicText(if (value == 0) "Muted" else "${value * 20}%", style = label, maxLines = 1, modifier = Modifier.widthIn(min = 56.dp))
   }
 }
 

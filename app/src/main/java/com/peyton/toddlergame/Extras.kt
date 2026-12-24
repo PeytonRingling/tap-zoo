@@ -87,21 +87,28 @@ object BgMusic {
 }
 
 /** Family photos chosen by a parent via the system Photo Picker; copied into app-private storage, never uploaded. */
-object Photos {
+object Photos : PhotoShelf("", 20) {
   /** At most this many family photos (v13.9: so every face on the Family board stays at least 90 dp, even folded). */
   const val MAX = 20
+}
+/** Photos of her own things for "My words" (v14.8), in their own folder: they never float out of balloons or hide in Peekaboo. */
+internal object WordPhotos : PhotoShelf("words", 12) { const val LIMIT = 12 }
+
+/** One set of photos in the app's private files ([folder] under filesDir, "" = the family). */
+open class PhotoShelf internal constructor(private val folder: String, private val max: Int) {
   val images = mutableStateListOf<Pair<File, ImageBitmap>>()
   /** Photos on disk that can't be decoded (v13.9): kept so their voice still plays in Family and a parent can delete them. */
   val broken = mutableStateListOf<File>()
-  private fun dir(c: Context) = File(c.filesDir, "photos").apply { mkdirs() }
+  internal fun root(c: Context) = if (folder.isEmpty()) c.filesDir else File(c.filesDir, folder)
+  private fun dir(c: Context) = File(root(c), "photos").apply { mkdirs() }
   private var revision = 0
   internal suspend fun loadAsync(c: Context) {
     if (images.isNotEmpty() || broken.isNotEmpty()) return
     val ticket = ++revision
     val batch = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-      FamilyStore(c.filesDir).cleanOrphans()
+      FamilyStore(root(c)).cleanOrphans()
       dir(c).listFiles().orEmpty().filter { it.isFile }.sortedBy { it.lastModified() }
-        .take(MAX).map { it to decode(it) }
+        .take(max).map { it to decode(it) }
     }
     if (ticket != revision) return
     for ((file, image) in batch) {
@@ -111,9 +118,11 @@ object Photos {
   }
   fun load(c: Context) {
     if (images.isNotEmpty() || broken.isNotEmpty()) return
-    FamilyStore(c.filesDir).cleanOrphans()
+    FamilyStore(root(c)).cleanOrphans()
     dir(c).listFiles()?.filter { it.isFile }?.sortedBy { it.lastModified() }?.forEach { f -> val img = decode(f); if (img != null) images += f to img else broken += f }
   }
+  /** Every photo, the ones that can't be shown (null) last. */
+  internal fun faces(): List<Pair<File, ImageBitmap?>> = images.map { it.first to it.second } + broken.map { it to null }
   /** Forget what's loaded (tests, or after files changed outside the app). */
   internal fun reset() { revision++; images.clear(); broken.clear() }
   private fun decode(f: File): ImageBitmap? = try { BitmapFactory.decodeFile(f.path)?.asImageBitmap() } catch (_: Exception) { null }
@@ -132,12 +141,12 @@ object Photos {
   }
   fun add(c: Context, uris: List<Uri>) {
     Thread {
-      val room = (MAX - images.size - broken.size).coerceAtLeast(0)
+      val room = (max - images.size - broken.size).coerceAtLeast(0)
       val added = uris.take(room).mapNotNull { u ->
         try {
           val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
           c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-          var s = 1; while (max(bounds.outWidth, bounds.outHeight) / (s * 2) >= 700) s *= 2
+          var s = 1; while (kotlin.math.max(bounds.outWidth, bounds.outHeight) / (s * 2) >= 700) s *= 2
           val bmp = c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }
             ?.let { upright(it, c.contentResolver.openInputStream(u)?.use(::orientation) ?: 0) } ?: return@mapNotNull null
           val f = File(dir(c), UUID.randomUUID().toString() + ".jpg"); f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
@@ -147,7 +156,7 @@ object Photos {
       Handler(Looper.getMainLooper()).post { images += added }
     }.start()
   }
-  /** Deletes the photo and its family voice (v13.9). Needs the photos dir's parent: filesDir. */
+  /** Deletes the photo and its family voice (v13.9). Needs the photos dir's parent. */
   fun remove(f: File): Boolean {
     val root = f.parentFile?.parentFile ?: return false
     if (!FamilyStore(root).removePhoto(f)) return false

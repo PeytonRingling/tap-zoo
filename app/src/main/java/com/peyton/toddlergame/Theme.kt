@@ -83,7 +83,7 @@ fun DrawScope.softCloud(c: Offset, s: Float, alpha: Float = 0.95f) {
 fun DrawScope.hills(color: Color, baseY: Float, amp: Float, phase: Float) {
   val p = Path(); p.moveTo(0f, size.height); p.lineTo(0f, baseY)
   val n = 6; val w = size.width
-  for (i in 0 until n) { val x0 = w * i / n; val x1 = w * (i + 1) / n; p.quadraticBezierTo((x0 + x1) / 2, baseY - amp * (if ((i + phase.toInt()) % 2 == 0) 1f else 0.4f), x1, baseY) }
+  for (i in 0 until n) { val x0 = w * i / n; val x1 = w * (i + 1) / n; p.quadraticTo((x0 + x1) / 2, baseY - amp * (if ((i + phase.toInt()) % 2 == 0) 1f else 0.4f), x1, baseY) }
   p.lineTo(w, size.height); p.close()
   drawPath(p, Brush.verticalGradient(listOf(color.lighten(0.15f), color.darken(0.05f)), baseY - amp, size.height))
 }

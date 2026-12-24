@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
 import org.junit.Before
@@ -26,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 class FavoritesTest {
   @get:Rule val rule = createComposeRule()
   private val c = ApplicationProvider.getApplicationContext<Context>()
-  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN + Mode.ZOO + V14_7_NEW
+  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN + Mode.ZOO + V14_7_NEW + V14_8_NEW
   private fun rawPrefs() = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
 
   @Before fun fresh() { rawPrefs().edit().clear().commit(); Prefs.init(c) }
@@ -115,13 +114,13 @@ class FavoritesTest {
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1500)
-    rule.onNodeWithTag("favorites_toggle").performScrollTo(); rule.mainClock.advanceTimeBy(300)
+    rule.onNodeWithTag("favorites_toggle").scrollIntoView(rule); rule.mainClock.advanceTimeBy(300)
     assertTrue(Prefs.favoritesFirst)
     rule.onNodeWithTag("favorites_toggle").performClick(); rule.mainClock.advanceTimeBy(100)
     assertFalse("switch turns it off", Prefs.favoritesFirst)
     rule.onNodeWithTag("favorites_toggle").performClick(); rule.mainClock.advanceTimeBy(100)
     assertTrue(Prefs.favoritesFirst)
-    rule.onNodeWithTag("favorites_reset").performScrollTo(); rule.mainClock.advanceTimeBy(300)
+    rule.onNodeWithTag("favorites_reset").scrollIntoView(rule); rule.mainClock.advanceTimeBy(300)
     assertEquals(3, Prefs.playCounts[Mode.WASH])
     rule.onNodeWithTag("favorites_reset").performClick(); rule.mainClock.advanceTimeBy(100)
     assertTrue("reset clears the counts", Prefs.playCounts.isEmpty())

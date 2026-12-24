@@ -33,6 +33,7 @@ internal class BedtimeModel(minutes: Int, private val sink: SoundSink = GameSoun
     const val TWINKLE_GAIN = 0.15f
     /** Fastest drift, in screen widths per second (a near star crosses the screen in about 4 minutes). */
     const val DRIFT = 0.004f
+    const val GOODNIGHT = 25f; const val GOODNIGHT_GAIN = 0.6f
   }
   /** Session length in seconds; a bad setting falls back to 15 minutes and stays within 1..60 minutes. */
   val total = (if (minutes in 1..60) minutes else 15) * 60f
@@ -68,6 +69,9 @@ internal class BedtimeModel(minutes: Int, private val sink: SoundSink = GameSoun
     val end = max(0.05f, s * 0.3f).coerceAtMost(s)
     return s + (end - s) * progress
   }
+  /** The parent's "sleep tight" (v14.8): due once, [GOODNIGHT] seconds before everyone is asleep, when the lullaby is almost gone. */
+  private var said = false
+  fun goodnightDue(): Boolean { if (said || asleep || t < total - GOODNIGHT) return false; said = true; return true }
   /** Bell loudness for a tap: softer as the night goes on (to 40% at the end). */
   fun twinkleGain() = TWINKLE_GAIN * (1f - 0.6f * progress)
 
@@ -102,10 +106,11 @@ internal fun BedtimeScreenFor(m: BedtimeModel) {
   val time = rememberTicker { dt, _ ->
     m.step(dt)
     BgMusic.setFade(m.musicFade())
+    if (m.goodnightDue()) Message.GOODNIGHT.play(ctx, BedtimeModel.GOODNIGHT_GAIN)
     m.windowBrightness(startBright)?.let { b -> if (abs(b - applied) > 0.01f) { applied = b; act?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = b } } } }
     if (m.asleep && !slept) { slept = true; BgMusic.stop(); act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
   }
-  DisposableEffect(Unit) { onDispose { act?.window?.let { w -> w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }; BgMusic.setFade(1f) } }
+  DisposableEffect(Unit) { onDispose { VoicePlayer.stop(); act?.window?.let { w -> w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }; BgMusic.setFade(1f) } }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {
     val t = time.value; val mm = min(size.width, size.height); val dim = m.dim(); val slow = 1f - 0.5f * m.progress
     modeBackdrop(Color(0xFF0B1030), Color(0xFF2B2660), t * slow, night = true, calm = true)   // its own stars twinkle; nothing extra

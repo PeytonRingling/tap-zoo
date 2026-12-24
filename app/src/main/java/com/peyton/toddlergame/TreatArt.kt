@@ -15,8 +15,8 @@ internal fun DrawScope.drawFood(k: FoodKind, c: Offset, r: Float, rot: Float = 0
     fun shade(first:Color,last:Color) = softRadial(listOf(first,last),Offset(-.33f,-.32f),1.24f)
     fun leaf() {
       drawPath(Path().apply {
-        moveTo(0f,-.62f); quadraticBezierTo(.1f,-1.2f,.76f,-.99f)
-        quadraticBezierTo(.56f,-.49f,0f,-.62f)
+        moveTo(0f,-.62f); quadraticTo(.1f,-1.2f,.76f,-.99f)
+        quadraticTo(.56f,-.49f,0f,-.62f)
       }, Color(0xFF219B56))
       line(.06f,-.66f,.51f,-.91f,.05f,Pal.lime)
     }
@@ -28,7 +28,7 @@ internal fun DrawScope.drawFood(k: FoodKind, c: Offset, r: Float, rot: Float = 0
         drawPath(Path().apply {
           moveTo(0f,-.52f)
           cubicTo(-1.18f,-1.06f,-1.04f,.78f,-.34f,.89f)
-          quadraticBezierTo(0f,.8f,.34f,.89f)
+          quadraticTo(0f,.8f,.34f,.89f)
           cubicTo(1.04f,.78f,1.18f,-1.06f,0f,-.52f)
         },shade(Color(0xFFFF7761),Color(0xFFC50B38)))
         line(-.54f,-.16f,-.45f,-.28f,.16f,light)
@@ -44,7 +44,7 @@ internal fun DrawScope.drawFood(k: FoodKind, c: Offset, r: Float, rot: Float = 0
           cubicTo(-.2f,1.33f,1.19f,.49f,.66f,-.71f)
           close()
         },Brush.verticalGradient(listOf(Pal.lime,Color(0xFFFFEA56),Color(0xFFF49B13)),-.78f,.84f))
-        drawPath(Path().apply { moveTo(-.62f,.52f); quadraticBezierTo(.39f,.66f,.54f,-.42f) },
+        drawPath(Path().apply { moveTo(-.62f,.52f); quadraticTo(.39f,.66f,.54f,-.42f) },
           Color(0xFFFFF4A3),style=Stroke(.087f,cap=StrokeCap.Round))
         line(-.9f,.39f,-.95f,.5f,.11f,brown)
       }
@@ -56,7 +56,7 @@ internal fun DrawScope.drawFood(k: FoodKind, c: Offset, r: Float, rot: Float = 0
             for (s in listOf(1f,-1f)) {
               cubicTo(-.93f*s,-.29f*s,-.8f*s,-.09f*s,-.66f*s,-.39f*s)
               cubicTo(-.35f*s,-.91f*s,.51f*s,-.77f*s,.76f*s,-.22f*s)
-              quadraticBezierTo(.99f*s,-.15f*s,s,0f)
+              quadraticTo(.99f*s,-.15f*s,s,0f)
             }
           },shade(Color(0xFFFFFB79),Color(0xFFF6B000)))
           line(-.36f,-.32f,-.13f,-.38f,.13f,light)
@@ -68,7 +68,7 @@ internal fun DrawScope.drawFood(k: FoodKind, c: Offset, r: Float, rot: Float = 0
         drawPath(Path().apply {
           moveTo(0f,1.07f)
           cubicTo(-.2f,1.07f,-.64f,-.31f,-.4f,-.49f)
-          quadraticBezierTo(0f,-.77f,.4f,-.49f)
+          quadraticTo(0f,-.77f,.4f,-.49f)
           cubicTo(.64f,-.31f,.2f,1.07f,0f,1.07f)
         },shade(Color(0xFFFFBB42),Color(0xFFF45813)))
         line(-.26f,-.31f,-.22f,-.03f,.09f,light)
