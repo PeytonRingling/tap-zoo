@@ -114,11 +114,14 @@ internal class FamilyBoard(private val sink: SoundSink = GameSound, private val 
   val bounceAt = HashMap<Int, Float>(); val talkUntil = HashMap<Int, Float>()
   var speaking = -1; private set
 
-  fun setup(n: Int, width: Float, height: Float) {
-    if (n == count && width == w && height == h) return
-    count = n.coerceIn(0, MAX_FACES); w = width; h = height
+  private var corner = 0f
+  /** [corner]: the home button's size in px and [least] the smallest a face may get to make room for it. */
+  fun setup(n: Int, width: Float, height: Float, corner: Float = 0f, least: Float = 0f) {
+    if (n == count && width == w && height == h && corner == this.corner) return
+    count = n.coerceIn(0, MAX_FACES); w = width; h = height; this.corner = corner
     // tidy rows look calmer for a few faces; with many, the biggest faces win
-    rects = if (count == 0 || !(w > 0f && h > 0f)) emptyList() else Layout.grid(count, w, h, min(w, h) * 0.05f, square = true, tidy = count <= 9)
+    rects = if (count == 0 || !(w > 0f && h > 0f)) emptyList() else Layout.clearOfHome(w, h, corner, least) { aw, ah ->
+      Layout.grid(count, aw, ah, min(w, h) * 0.05f, square = true, tidy = count <= 9) }
     if (speaking >= count) speaking = -1
   }
   fun step(dt: Float) { if (dt.isFinite() && dt > 0f) t += min(dt, 0.1f); if (speaking >= 0 && t >= (talkUntil[speaking] ?: 0f)) speaking = -1 }
@@ -262,7 +265,8 @@ internal fun FamilyScreenFor(board: FamilyBoard, faces: List<Pair<File, ImageBit
       }, { hint = true })
     }
   }
-  board.setup(faces.size, size.width.toFloat(), size.height.toFloat())
+  val density = androidx.compose.ui.platform.LocalDensity.current.density
+  board.setup(faces.size, size.width.toFloat(), size.height.toFloat(), Layout.HOME_DP * density, 90f * density)
   Box(Modifier.fillMaxSize()) {
     Canvas(Modifier.fillMaxSize().onSizeChanged { size = it }.multiTouch(Unit, onDown = { _, p ->
       val hit = board.hit(p)
@@ -326,11 +330,13 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
   var version by remember { mutableIntStateOf(0) }
   DisposableEffect(Unit) { onDispose { recorder.stopQuietly(); VoicePlayer.stop(); review?.let { store.discard(it) } } }
   fun finished(result: TakeResult) { if (result == TakeResult.REVIEW) review = recordingFor; recordingFor = null; version++; note = result.message }
+  val taping = recordingFor != null
+  DisposableEffect(taping) { onDispose { if (taping) BgMusic.hold(false) } }
   fun startRecording(f: File) {
-    VoicePlayer.stop()
+    VoicePlayer.stop(); BgMusic.hold(true)   // or the menu music is in the recording for good
     if (recorder.start(f) { ok -> finished(ok) }) { recordingFor = f; note = null; blocked = false }
-    else if (recorder.storageError) note = TakeResult.STORAGE.message
-    else note = "Couldn't start the microphone (another app may be using it). Try again in a moment."
+    else { BgMusic.hold(false); note = if (recorder.storageError) TakeResult.STORAGE.message
+      else "Couldn't start the microphone (another app may be using it). Try again in a moment." }
   }
   val granted = { androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED }
   val askMic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->

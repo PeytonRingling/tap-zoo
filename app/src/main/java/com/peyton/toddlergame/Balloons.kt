@@ -51,7 +51,7 @@ fun DrawScope.drawBalloon(c: Offset, r: Float, color: Color, t: Float, phase: Fl
 /** ANIMAL: looks like any other balloon; popping it reveals an animal (v13.9). BIG: a rare big balloon with a star that splits into 3 when popped. */
 internal enum class BKind { ROUND, ANIMAL, BIG }
 
-internal class Balloon(var x: Float, var y: Float, val r: Float, val color: Color, val phase: Float, var vx: Float, var vy: Float,
+internal class Balloon(var x: Float, var y: Float, var r: Float, val color: Color, val phase: Float, var vx: Float, var vy: Float,
                        val kind: BKind = BKind.ROUND, val critter: Critter = Critter.CAT) {
   var born = 0f; var leaving = false
   /** When a neighbour's pop last bumped it (it wobbles for a moment). */
@@ -63,7 +63,7 @@ internal class Balloon(var x: Float, var y: Float, val r: Float, val color: Colo
 internal class SoapBubble(var x: Float, var y: Float, val r: Float, val phase: Float, var vy: Float) { var born = 0f }
 /** An animal that just popped out of a surprise balloon: it springs out big and says its sound and name for [BalloonModel.REVEAL_SECS],
  *  then floats down on a [Parachute]. */
-internal class Reveal(val x: Float, val y: Float, val critter: Critter, val t0: Float, val r: Float)
+internal class Reveal(var x: Float, var y: Float, val critter: Critter, val t0: Float, val r: Float)
 /** An animal that popped out of a balloon, floating down on a little parachute. */
 internal class Parachute(var x: Float, var y: Float, val critter: Critter, val t0: Float, val r: Float, val color: Color)
 internal class PhotoFloat(var x: Float, var y: Float, val img: androidx.compose.ui.graphics.ImageBitmap, val t0: Float, val s: Float)
@@ -103,6 +103,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
       listOf(Color(0xFFFF8A5B), Color(0xFFFFC23D), Color(0xFFFF5E8A), Color(0xFFFFA07A), Color(0xFFE86AD0), Color(0xFFFFE066)),
       listOf(Color(0xFF3FC1E8), Color(0xFF4DD9A6), Color(0xFF6C8CFF), Color(0xFF9BE86A), Color(0xFF30D5D0), Color(0xFFA98BFF)))
   }
+  private val fold = FoldWatch()
   private val colors = THEMES[theme.mod(THEMES.size)]
   private var risers = 0
   val balloons = ArrayList<Balloon>(); internal val drawOrder = ArrayList<Balloon>(); val bubbles = ArrayList<SoapBubble>(); val parachutes = ArrayList<Parachute>(); val reveals = ArrayList<Reveal>()
@@ -178,6 +179,11 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
   fun step(dtIn: Float) {
     if (w < 2f || h < 2f) return
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.1f)
+    fold.check(w, h) { kx, ky, km ->
+      for (b in balloons) { b.x *= kx; b.y *= ky; b.r *= km; b.vx *= km; b.vy *= km }
+      for (u in bubbles) { u.x *= kx; u.y *= ky }; for (r in reveals) { r.x *= kx; r.y *= ky }
+      for (p in parachutes) { p.x *= kx; p.y *= ky }; for (p in photos) { p.x *= kx; p.y *= ky }
+    }
     if (!started) start()
     if (balloons.any { it.popAt >= 0f && t - it.popAt >= SQUASH }) balloons.filter { it.popAt >= 0f && t - it.popAt >= SQUASH }.forEach { burst(it) }
     val m = min(w, h)

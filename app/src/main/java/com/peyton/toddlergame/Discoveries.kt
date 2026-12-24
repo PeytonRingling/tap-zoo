@@ -124,11 +124,23 @@ internal class Garden {
 }
 
 internal data class Placed(val sticker: Sticker, val x: Float, val y: Float)
+/** Her sticker scene as text (`night;DOG,0.5,0.5;...`), in fractions of the scene so it survives folding. Bad pieces are skipped. */
+internal object Scene {
+  const val MAX = 24
+  fun encode(night: Boolean, items: List<Placed>) = (listOf(if (night) "night" else "day") + items.map { "${it.sticker.name},${it.x},${it.y}" }).joinToString(";")
+  fun decode(s: String): Pair<Boolean, List<Placed>> = s.startsWith("night") to s.split(';').drop(1).mapNotNull { part ->
+    val f = part.split(','); val k = Sticker.entries.firstOrNull { it.name == f[0] }
+    val x = f.getOrNull(1)?.toFloatOrNull()?.takeIf { it in 0f..1f }; val y = f.getOrNull(2)?.toFloatOrNull()?.takeIf { it in 0f..1f }
+    if (k == null || x == null || y == null) null else Placed(k, x, y)
+  }.takeLast(MAX)
+}
 
 @Composable internal fun SceneOrBook(model: BookModel) {
-  var dusk by remember { mutableStateOf(false) }
+  val saved = remember { Scene.decode(Prefs.sp?.getString("scene", null).orEmpty()) }
+  var dusk by remember { mutableStateOf(saved.first) }
   var scene by remember { mutableStateOf(false) }
-  val tray = remember { mutableStateListOf<Placed>() }
+  val tray = remember { mutableStateListOf<Placed>().apply { addAll(saved.second) } }
+  fun save() { Prefs.sp?.edit()?.putString("scene", Scene.encode(dusk, tray))?.apply() }
   var chosen by remember { mutableStateOf(Sticker.DOG) }
   Box(Modifier.fillMaxSize()) {
     if (!scene) BookScreenFor(model)
@@ -146,11 +158,11 @@ internal data class Placed(val sticker: Sticker, val x: Float, val y: Float)
         owner = id
         val index = tray.indexOfLast { (Offset(it.x * bounds.x, it.y * bounds.y) - p).getDistance() < min(bounds.x, bounds.y) * 0.12f }
         if (index >= 0) drag = index else {
-          if (tray.size >= 24) tray.removeAt(0)
+          if (tray.size >= Scene.MAX) tray.removeAt(0)
           tray.add(Placed(chosen, 0.5f, 0.5f)); drag = tray.lastIndex
         }
         place(p); stickerSound(tray[drag].sticker, GameSound)
-      }, onMove = { id, p -> if (owner == id) place(p) }, onUp = { if (owner == it) { drag = -1; owner = null } })) {
+      }, onMove = { id, p -> if (owner == id) place(p) }, onUp = { if (owner == it) { drag = -1; owner = null; save() } })) {
         val t = clock.value
         if (size.minDimension > 0f) {
           if (dusk) modeBackdrop(Color(0xFF35326B), Color(0xFF965D8B), t, night = true) else worldBackdrop(t)
@@ -158,7 +170,7 @@ internal data class Placed(val sticker: Sticker, val x: Float, val y: Float)
         }
       }
       Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(8.dp)) {
-        Chip(if (dusk) "Day" else "Night") { dusk = !dusk }
+        Chip(if (dusk) "Day" else "Night") { dusk = !dusk; save() }
         for (s in Sticker.entries.take(model.unlocked)) Canvas(Modifier.size(64.dp).clickable { chosen = s }) {
           if (s == chosen) drawCircle(Pal.sun.copy(alpha = 0.45f))
           drawSticker(s, center, size.width * 0.39f, 0f, true)
@@ -166,7 +178,7 @@ internal data class Placed(val sticker: Sticker, val x: Float, val y: Float)
       }
     }
     if (model.unlocked > 0) Row(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-      if (scene) Chip("Undo") { if (tray.isNotEmpty()) tray.removeAt(tray.lastIndex) }
+      if (scene) Chip("Undo") { if (tray.isNotEmpty()) { tray.removeAt(tray.lastIndex); save() } }
       Chip(if (scene) "Book" else "Play scene", true) { scene = !scene }
     }
   }

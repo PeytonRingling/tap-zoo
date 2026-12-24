@@ -252,16 +252,31 @@ object Audio {
   fun stop() { synchronized(this) { running = false; generation++ }; mixer.clear() }
   fun isRunning() = running
 
+  /** Android can take the output away mid-play (audio service restart, a headset or Bluetooth change). It is reopened this many times
+   *  in a row, waiting a little longer each time, then given up until the next [start]. */
+  internal const val REOPEN_TRIES = 3
+  private const val HEALTHY_BLOCKS = 200
+  private fun current(my: Int) = generation == my && running
   private fun runOutput(my: Int) {
-    val out = try { openOutput(Sfx.RATE) } catch (_: Throwable) { null }
-    if (out == null) { synchronized(this) { if (generation == my) running = false }; return }
-    try {
-      val buf = ShortArray(FRAMES); val mixBuf = FloatArray(FRAMES)
-      while (pump(my, mixBuf, buf)) out.write(buf, FRAMES)
-    } catch (_: Throwable) {
-      synchronized(this) { if (generation == my) running = false }
-    } finally { try { out.close() } catch (_: Throwable) {} }
+    val buf = ShortArray(FRAMES); val mixBuf = FloatArray(FRAMES)
+    var lost = 0
+    while (current(my)) {
+      var out: PcmOut? = null; var blocks = 0
+      try {
+        out = openOutput(Sfx.RATE)
+        // what was asked for while there was no output is stale: it must not all blurt out now
+        if (lost > 0) synchronized(this) { if (current(my)) mixer.clear() }
+        while (pump(my, mixBuf, buf)) { out.write(buf, FRAMES); if (++blocks == HEALTHY_BLOCKS) lost = 0 }
+        return
+      } catch (_: Throwable) {
+      } finally { try { out?.close() } catch (_: Throwable) {} }
+      if (++lost > REOPEN_TRIES) break
+      try { Thread.sleep(100L * lost * lost) } catch (_: InterruptedException) { break }
+    }
+    synchronized(this) { if (generation == my) running = false }
   }
+  /** AudioTrack.write reports a lost output as a negative code, not an exception; ignored, it means silence and a spinning thread. */
+  internal fun checkWrite(written: Int) { check(written >= 0) { "audio output lost: $written" } }
   /** One block: mix (only if generation [my] is still current) and convert with soft clipping. False = this thread should exit. */
   internal fun pump(my: Int, mixBuf: FloatArray, buf: ShortArray): Boolean {
     if (!mixer.render(mixBuf) { generation == my && running }) return false
@@ -287,7 +302,7 @@ private fun audioTrackOut(rate: Int): PcmOut {
     .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build()
   track.play()
   return object : PcmOut {
-    override fun write(buf: ShortArray, frames: Int) { track.write(buf, 0, frames) }
+    override fun write(buf: ShortArray, frames: Int) { Audio.checkWrite(track.write(buf, 0, frames)) }
     override fun close() { try { track.stop() } catch (_: Exception) {}; track.release() }
   }
 }

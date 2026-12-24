@@ -58,6 +58,26 @@ class AudioOutputTest {
     assertFalse(Audio.isRunning()); assertTrue(bad.closed.await(1, TimeUnit.SECONDS))
   }
 
+  /** The phone can take the output away mid-play (audio service restart, a headset change). Sound must come back by itself. */
+  @Test fun aLostOutputIsReopenedWithoutWaitingForPauseAndResume() {
+    val bad = FakeOut(failWrite = true); val ok = FakeOut(); val outs = ArrayDeque(listOf(bad, ok))
+    Audio.openOutput = { outs.removeFirst() }
+    Audio.start()
+    assertTrue("reopened", ok.firstWrite.await(2, TimeUnit.SECONDS)); assertTrue(Audio.isRunning())
+    assertTrue("the lost one was closed", bad.closed.await(1, TimeUnit.SECONDS))
+  }
+
+  @Test fun aDeadOutputGivesUpAfterAFewTriesInsteadOfSpinning() {
+    val opens = AtomicInteger(); Audio.openOutput = { opens.incrementAndGet(); FakeOut(failWrite = true) }
+    Audio.start(); Audio.thread!!.join(3000)
+    assertFalse(Audio.isRunning()); assertEquals(1 + Audio.REOPEN_TRIES, opens.get())
+  }
+
+  @Test fun anErrorCodeFromTheTrackCountsAsALostOutput() {
+    Audio.checkWrite(256); Audio.checkWrite(0)
+    assertThrows(IllegalStateException::class.java) { Audio.checkWrite(android.media.AudioTrack.ERROR_DEAD_OBJECT) }
+  }
+
   @Test fun stoppedEngineRefusesToPump() {
     Audio.openOutput = { FakeOut() }; Audio.start(); val g = Audio.generation
     Audio.stop(); Audio.thread?.join(2000)

@@ -26,7 +26,7 @@ import kotlin.math.*
 import kotlin.random.Random
 
 /** One bouncy ball. [critter] != null: an animal-face ball (it giggles when tapped). */
-internal class Ball(var x: Float, var y: Float, val r: Float, val size: Int, val color: Color, val critter: Critter?) {
+internal class Ball(var x: Float, var y: Float, var r: Float, val size: Int, val color: Color, val critter: Critter?) {
   var vx = 0f; var vy = 0f
   var lastBoing = -10f; var squashAt = -10f; var squash = 0f; var born = 0f
   /** Finger holding it (-1 = free), where on the ball it was grabbed, and how far the finger moved since the last frame. */
@@ -65,6 +65,7 @@ internal class BallPitModel(private val sink: SoundSink = GameSound, private val
   private val boingTimes = FloatArray(MAX_BOINGS) { -10f }; private var boingIdx = 0
   private var colorIdx = rnd.nextInt(Pal.vivid.size)
   private var made = 0
+  private val fold = FoldWatch()
 
   fun m() = min(w, h)
 
@@ -101,6 +102,7 @@ internal class BallPitModel(private val sink: SoundSink = GameSound, private val
   fun step(dtIn: Float) {
     if (w < 2f || h < 2f) return
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.05f)
+    fold.check(w, h) { kx, ky, km -> for (b in balls) { b.x *= kx; b.y *= ky; b.r *= km; b.vx *= km; b.vy *= km } }
     if (!started) start()
     val m = m(); val gAcc = GRAVITY * m
     val flat = flatness(); val friction = DRAG + FLAT_FRICTION * flat * flat; val rest = REST_SPEED * m

@@ -1,5 +1,7 @@
 package com.peyton.toddlergame
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,7 +116,8 @@ internal object PlayOptions {
   var error by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
-  Column(Modifier.background(Color.White, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(16.dp),
+  // the pad takes every touch on it: a miss between two keys fell through to the dimmed background and closed the pad
+  Column(Modifier.pointerInput(Unit) { detectTapGestures { } }.background(Color.White, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
     if (setup) BasicText("Keep this PIN somewhere safe. You need it to reopen settings.")
     BasicText(if (!setup) "Parent PIN" else if (first.isEmpty()) "Choose four digits" else "Repeat your PIN")
@@ -171,5 +174,27 @@ internal object PlayOptions {
 @Composable internal fun RestScreen() {
   Box(Modifier.fillMaxSize().background(Color(0xFF203257)), contentAlignment = Alignment.Center) {
     BasicText("Time for a little rest\n\nHold the gear to start again", style = TextStyle(color = Color.White, fontSize = 21.sp))
+  }
+}
+
+/** The screen stays on while someone plays; after [Awake.IDLE_MINUTES] without a touch the phone may sleep as usual, so a phone left
+ *  on the sofa doesn't run its battery down. True = keep it on. Counts only while the app is in front. */
+@Composable internal fun rememberAwake(touched: BooleanArray): MutableState<Boolean> {
+  val awake = remember { mutableStateOf(true) }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(awake.value, lifecycle) {
+    if (awake.value) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      var quiet = 0
+      while (quiet < Awake.IDLE_MINUTES) { delay(60_000); if (touched[0]) { touched[0] = false; quiet = 0 } else quiet++ }
+      awake.value = false
+    }
+  }
+  return awake
+}
+internal object Awake {
+  const val IDLE_MINUTES = 5
+  fun apply(window: android.view.Window?, on: Boolean) {
+    val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    if (on) window?.addFlags(flag) else window?.clearFlags(flag)
   }
 }

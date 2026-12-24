@@ -131,8 +131,8 @@ internal class WashModel(private val sink: SoundSink = GameSound, private val rn
     sink.play(Sfx.shower, 0.5f); sink.haptic(true)
   }
 
-  private fun voice() { val v = animal.critter ?: Critter.SHEEP.takeIf { animal == WashAnimal.SHEEP }   // the sheep has a real baa now
-    if (v != null) sink.animal(v, 0.9f, 0) else sink.play(Sfx.trumpet, 0.6f) }
+  /** Every friend says its own Animals clip; the two drawn here (elephant, sheep) have real recordings too. */
+  private fun voice() = sink.animal(animal.critter ?: if (animal == WashAnimal.SHEEP) Critter.SHEEP else Critter.ELEPHANT, 0.9f, 0)
 
   fun step(dtIn: Float) {
     if (w < 2f || h < 2f) return

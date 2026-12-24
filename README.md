@@ -3,6 +3,15 @@
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
 Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
 
+## Coming next (not released yet)
+
+- **Folding and unfolding** mid-game works in Blocks, Ball pit, Aquarium, Balloons and Splash pond: everything moves to the new screen at the right size. A tall tower no longer gets stuck when the phone opens.
+- **Family photos** taken in portrait stay upright. Remove and re-add any that are already sideways. Menu music pauses while you record a voice.
+- **Sound** comes back by itself if Android drops the audio output.
+- **Battery**: the screen may sleep when playtime is over, or after five minutes without a touch.
+- **Drums** are much bigger on the folded screen, and the dog no longer sits under the home button.
+- **Sticker scenes** are saved. The elephant in Wash uses its real recording. A miss between two PIN keys no longer closes the pad.
+
 ## New in 14.6
 
 On the farm, choose the **lion with a flower** to open Zoo. In tile mode the same lion opens it directly. Tap the four pictures along the bottom to switch activities.

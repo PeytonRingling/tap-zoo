@@ -1,7 +1,7 @@
 # AGENTS.md: Tap Zoo (com.peyton.toddlergame)
 
 Kotlin + Jetpack Compose toddler game (ages ~1–3). Targets a Pixel Fold (inner and outer screens). Current
-release label: **v8** (classic Balloons mode, see BALLOONS_CLASSIC_NOTES.md; audio credits in SOUND_CREDITS.md).
+release: **v14.6** (versionCode 23, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
 
 ## Checkout: the sounds submodule
 Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `PeytonRingling/tap-zoo-sounds`, mounted as a git
@@ -109,8 +109,8 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   Each bite turns the tummy the food's colour and shifts the body hue 20% (`hueToward`, never grey); bite 10 = round belly + 3 s dance.
 * Wash the animal (`WashModel`, WashTest): rub or tap the mud (3 rubs a splat, twice as hard after 10 s); every touch foams and
   squeaks. At 20% mud left: RINSE (shower) → SHAKE (splash) → DRY (blow-dryer, rubbing speeds it, finishes alone in 1.6 s) →
-  FLUFFY (voice + sparkles) → next friend. Animals: `WashAnimal` (pig, dog, elephant, sheep + 4 critters; each plays its Animals clip; elephant/sheep drawn and
-  voiced in Wash.kt). Belly rub giggles (0.8 s gap); up to 6 soap bubbles float up and pop on tap. Music: the `WASH` slot.
+  FLUFFY (voice + sparkles) → next friend. Animals: `WashAnimal` (pig, dog, elephant, sheep + 4 critters; each plays its Animals clip; elephant/sheep are
+  drawn in Wash.kt). Belly rub giggles (0.8 s gap); up to 6 soap bubbles float up and pop on tap. Music: the `WASH` slot.
 * Splash pond (`PondModel`, PondTest): every water tap = ripple + droplets + a plop (`Sfx.plops`, 0.05 s sound gap); every 2nd
   splash pops up a friend (duck on the water, then a frog on the nearest free lily pad, max 4, 9 s each); tapping a friend
   quacks/ribbits (0.35 s gap); tapping a pad bobs it and seats a frog. Drags leave wake ripples every 6% of the short side
@@ -125,6 +125,13 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
 * Menu layout (`MenuModel.rects`, MenuLayoutTest): 15 tiles (v13.6) must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
   clear of the parent gear corner.
 * Audio: one output thread at a time (generation counter in `Audio`); the `Mixer` fades a stolen voice over 5 ms instead of cutting it.
+  A lost output (`checkWrite`: AudioTrack reports it as a negative code) is reopened up to `REOPEN_TRIES` times (AudioOutputTest).
+* Fold/unfold doesn't recreate the activity. A model that keeps absolute positions must call `FoldWatch.check` in `step` and move
+  its things to the new screen (Blocks, Ball pit, Aquarium, Balloons, Pond; FoldResizeTest). Add new modes to that test.
+* Nothing tappable under the home button: grids that can reach the corner go through `Layout.clearOfHome` (Animals, Family).
+* The screen stays on while she plays; after `Awake.IDLE_MINUTES` without a touch, or when playtime is over, the phone may sleep.
+  Bedtime handles its own. `BgMusic.hold` silences the music while a family voice is recorded.
+* The sticker scene (Book › Play scene) is saved as text in Prefs `scene` (`Scene` in Discoveries.kt).
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.
 * **Signing:** must stay `~/.android/debug.keystore`, cert SHA-256 `65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f`.
   On a new machine, restore that keystore before the first build (see RELEASING.md). Never create or commit a key.

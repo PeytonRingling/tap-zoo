@@ -42,7 +42,11 @@ internal class DrumModel(private val sink: SoundSink = GameSound) {
   private fun buildBars(): List<Rect> { val a = xyloArea(); val gap = a.width * 0.02f; val bw = (a.width - gap * 9) / 8
     return (0 until 8).map { i -> val bh = a.height * (0.95f - i * 0.045f); val x = a.left + gap + i * (bw + gap); Rect(x, a.center.y - bh / 2, x + bw, a.center.y + bh / 2) } }
   private fun buildDrums(): List<Pair<Offset, Float>> { val top = h * 0.58f; val avail = h - top - h * 0.05f
-    val r = min(w / 4f * 0.42f, avail * 0.42f); return (0 until 4).map { i -> Offset(w * (0.125f + i * 0.25f), top + avail * 0.55f) to r * (if (i == 1) 1.15f else 1f) } }
+    val r = min(w / 4f * 0.42f, avail * 0.42f)
+    // folded: four in a row are tiny with half the space empty, so two rows of two when that makes them bigger
+    val t2 = h * 0.6f; val row = (h * 0.97f - t2) / 2f; val r2 = min(w / 2f * 0.36f, row * 0.47f)
+    if (portrait() && r2 > r) return (0 until 4).map { i -> Offset(w * (0.27f + 0.46f * (i % 2)), t2 + row * (i / 2 + 0.47f)) to r2 * (if (i == 1) 1.08f else 1f) }
+    return (0 until 4).map { i -> Offset(w * (0.125f + i * 0.25f), top + avail * 0.55f) to r * (if (i == 1) 1.15f else 1f) } }
   fun hit(id: Long, p: Offset, fresh: Boolean) {
     lastTouch = t
     if (fresh && rhythm.size >= 2 && echoPad().contains(p)) {
