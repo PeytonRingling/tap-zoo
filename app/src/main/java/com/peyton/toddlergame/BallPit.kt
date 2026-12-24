@@ -198,7 +198,7 @@ internal fun tiltToScreen(ax: Float, ay: Float, rotation: Int): Pair<Float, Floa
 
 /** Listens to the accelerometer only while [enabled] and the screen is RESUMED (paused or backgrounded: unregistered, no battery). */
 @Composable
-private fun TiltListener(enabled: Boolean, onTilt: (Float, Float) -> Unit) {
+internal fun TiltListener(enabled: Boolean, onTilt: (Float, Float) -> Unit) {
   val ctx = LocalContext.current; val owner = LocalLifecycleOwner.current; val cb = rememberUpdatedState(onTilt)
   DisposableEffect(enabled, owner) {
     val sm = if (enabled) ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager else null

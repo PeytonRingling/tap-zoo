@@ -50,6 +50,22 @@ internal class ZooModel(
   var page by mutableIntStateOf(0)
     private set
   var stars = 0
+  /** Pages of the family's own story ([StoryPhotos]); they come after the two built-in stories, but open first. */
+  var own = 0
+  val inOwn get() = page >= pages.size
+  /** Which page of its own story this is, and how many that story has. */
+  val leaf get() = if (inOwn) page - pages.size else page % 3
+  val leaves get() = if (inOwn) own else 3
+  private fun lastPage() = leaf == leaves - 1
+  private fun turned(p: Int) = when { p == pages.size + own -> 0; p == pages.size && own == 0 -> 0; else -> p }
+  /** When a family photo was tapped: its line is read again. */
+  var rereads by mutableIntStateOf(0)
+    private set
+  /** A family page: the photo and, beside it, the round arrow that turns the page, together in the middle. */
+  val photoSize get() = min(w - 3.2f * r, h * .5f)
+  private val left get() = (w - photoSize - 2.3f * r) / 2
+  val photoSpot get() = Offset(left + photoSize / 2, h * .4f)
+  val nextSpot get() = Offset(left + photoSize + 1.35f * r, h * .4f)
   private val friends = listOf(Critter.DUCK, Critter.CAT, Critter.FROG, Critter.DOG, Critter.ELEPHANT, Critter.LION)
   val unlocked get() = (2 + stars / 2).coerceIn(2, friends.size)
   // Save two independent decoration choices per resident, plus the last open habitat.
@@ -105,8 +121,9 @@ internal class ZooModel(
   fun tick(dt: Float) {
     if (!dt.isFinite() || dt <= 0f) return
     t += dt
+    if (page >= pages.size + own) page = 0   // the story was taken away
     if (finished && t - last > 2.1f) {
-      if (place == ZooPlace.TALE) { page = (page + 1) % pages.size; last = t }
+      if (place == ZooPlace.TALE) { page = turned(page + 1); last = t }
       if (place == ZooPlace.DIG) { built = 0; dug.fill(0) }
       if (place == ZooPlace.CLINIC) {
         patient = (patient + 1 + random.nextInt(2)) % 3
@@ -121,7 +138,7 @@ internal class ZooModel(
     finished = true
     sink.play(Sfx.twinkle, .44f)
     sink.haptic(true)
-    award("zoo." + place.name + if (place == ZooPlace.TALE) page / 3 else "")
+    award("zoo." + place.name + if (place != ZooPlace.TALE) "" else if (inOwn) "family" else page / 3)
   }
   fun tap(p: Offset, rub: Boolean = false) {
     if (!p.x.isFinite() || !p.y.isFinite() || w < 2 || h < 2) return
@@ -129,9 +146,9 @@ internal class ZooModel(
       if (rub) return
       val tab = (0..3).minBy { abs(p.x - tab(it).x) }
       if (place.ordinal == tab) {
-        if (place == ZooPlace.TALE) page = if (page < 3) 3 else 0
+        if (place == ZooPlace.TALE) page = turned(if (inOwn) 0 else if (page < 3) 3 else pages.size)
         else return
-      }
+      } else if (tab == ZooPlace.TALE.ordinal && own > 0) page = pages.size
       place = ZooPlace.entries[tab]
       last = t - .1f
       if (built == 3) { built = 0; dug.fill(0) }
@@ -185,9 +202,10 @@ internal class ZooModel(
         } else { hint = t; sink.play(Sfx.plip, .3f) }
       }
       ZooPlace.TALE -> {
-        if (p.x < w * .46f) { sink.animal(pages[page].friend); return }
+        if (inOwn && (p - nextSpot).getDistance() > r * 1.15f && p.x < nextSpot.x) { rereads++; return }
+        if (!inOwn && p.x < w * .46f) { sink.animal(pages[page].friend); return }
         sink.play(Sfx.bells[page % Sfx.bells.size], .4f)
-        if (page % 3 == 2) win() else finished = true
+        if (lastPage()) win() else finished = true
       }
     }
   }
@@ -240,6 +258,14 @@ internal class Speaker(private val tts: TextToSpeech, private val owner: android
   LaunchedEffect(speaker, page) { speaker?.say(pages[page].line) }
 }
 
+/** The parent's own voice, or the phone's voice reading the words under the photo. */
+@Composable private fun ReadOwnPage(photo: java.io.File, again: Int) {
+  val c = LocalContext.current; val speaker by rememberSpeaker(); val store = remember { FamilyStore(StoryPhotos.root(c)) }
+  LaunchedEffect(photo, again) { if (store.hasVoice(photo)) VoicePlayer.play(store.voiceFor(photo)) }
+  LaunchedEffect(speaker, photo, again) { if (!store.hasVoice(photo)) speaker?.say(faceName(photo)) }
+  DisposableEffect(photo) { onDispose { VoicePlayer.stop() } }
+}
+
 @Composable internal fun ZooScreen(stars: Int) {
   val m = remember {
     ZooModel(saved = Prefs.sp?.getString("zoo.home", null)?.split(",")?.map { it.toIntOrNull() ?: 0 }.orEmpty(),
@@ -247,16 +273,19 @@ internal class Speaker(private val tts: TextToSpeech, private val owner: android
       award = { Finds.award?.invoke(it) })
   }
   m.stars = stars
-  if (m.place == ZooPlace.TALE) ReadPage(m.page)
+  val story = StoryPhotos.faces(); m.own = story.size
+  val mine = if (m.place == ZooPlace.TALE && m.inOwn) story.getOrNull(m.leaf) else null
+  if (mine != null) ReadOwnPage(mine.first, m.rereads) else if (m.place == ZooPlace.TALE && !m.inOwn) ReadPage(m.page)
   val clock = rememberTicker { dt, _ -> m.tick(dt) }
   Box(Modifier.fillMaxSize()) {
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(m, onDown = { _, p -> m.tap(p) }, onMove = { _, p -> m.tap(p, true) })) {
-    drawZoo(m, clock.value)
+    drawZoo(m, clock.value, mine?.second)
   }
-    if (m.place == ZooPlace.TALE) BasicText(pages[m.page].line,
+    val line = if (mine != null) faceName(mine.first) else pages.getOrNull(m.page)?.line.orEmpty()
+    if (m.place == ZooPlace.TALE && line.isNotBlank()) BasicText(line,
       Modifier.align(Alignment.TopCenter).padding(top = 24.dp, start = 72.dp, end = 40.dp),
-      style = TextStyle(color = if (m.page < 3) Color(0xFF174957) else Color.White,
+      style = TextStyle(color = if (m.page !in 3..5) Color(0xFF174957) else Color.White,
         fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
   }
 }

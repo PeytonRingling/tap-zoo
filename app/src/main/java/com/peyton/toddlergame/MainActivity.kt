@@ -30,6 +30,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
+    Problems.install(this)
     super.onCreate(savedInstanceState)
     Prefs.init(this)
     val app = applicationContext
@@ -49,10 +50,10 @@ class MainActivity : ComponentActivity() {
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() {} })
     hideBars()
     intent?.let { handleInstallResult(it) }
-    val start = if (!PlayOptions.hasPin && PlayOptions.minutes == 0) intent?.getStringExtra("screen") else null
+    val start = (if (savedInstanceState == null) Shortcuts.game(intent) else null)?.also { Prefs.recordPlay(it) }?.name ?: if (!PlayOptions.hasPin && PlayOptions.minutes == 0) intent?.getStringExtra("screen") else null
     setContent { App(start, onExit = { unlock(); finishAndRemoveTask() }, onLock = { on -> if (on) lock() else unlock() }) }
   }
-  override fun onResume() { super.onResume(); Audio.start(); BgMusic.resume(); AnimalSounds.resume(); hideBars()
+  override fun onResume() { super.onResume(); Audio.start(); BgMusic.resume(); Lullaby.resume(); AnimalSounds.resume(); hideBars()
     if (Prefs.kidLock && !askedThisSession) { askedThisSession = true; window.decorView.post { lock() } }
     Updater.onResume(this, lifecycleScope) }
 
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: android.content.Intent) {
     super.onNewIntent(intent)
     handleInstallResult(intent)
+    Shortcuts.game(intent)?.let { Shortcuts.asked = it }
   }
   private fun handleInstallResult(intent: android.content.Intent) {
     if (intent.action == Updater.ACTION_STATUS) Updater.onStatus(this, intent)?.let { confirm ->
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity() {
   fun lock() { if (!Prefs.kidLock || isLocked()) return; try { startLockTask() } catch (_: Exception) {} }
   fun unlock() { if (!isLocked()) return; try { stopLockTask() } catch (_: Exception) {} }
   private fun isLocked() = (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
-  override fun onPause() { super.onPause(); VoicePlayer.stop(); Audio.stop(); BgMusic.pause(); AnimalSounds.pause() }
+  override fun onPause() { super.onPause(); VoicePlayer.stop(); Audio.stop(); BgMusic.pause(); Lullaby.pause(); AnimalSounds.pause() }
   override fun onDestroy() { super.onDestroy(); if (isFinishing) AnimalSounds.release() }
   override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }
   private fun hideBars() {
@@ -98,7 +100,8 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var expired by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlayOptions.daily && PlayOptions.minutes > 0 && DayUse.read() >= PlayOptions.minutes * 60) }
   var elapsed by androidx.compose.runtime.saveable.rememberSaveable(PlayOptions.minutes, PlayOptions.daily) { mutableStateOf(if (PlayOptions.daily) DayUse.read() else 0f) }
   var playDay by androidx.compose.runtime.saveable.rememberSaveable { mutableLongStateOf(DayUse.today()) }
-  fun newDay() { val d = DayUse.today(); if (d != playDay) { playDay = d; if (PlayOptions.daily) { elapsed = 0f; expired = false } } }
+  var gamesDay by remember { mutableLongStateOf(DayUse.today()) }   // which week's games are out; it only moves on between games
+  fun newDay() { val d = DayUse.today(); if (screen == null) gamesDay = d; if (d != playDay) { playDay = d; if (PlayOptions.daily) { elapsed = 0f; expired = false } } }
   fun parents() { if (PlayOptions.hasPin) gate = true else settings = true }
   fun resumePlay() {
     elapsed = DayUse.afterSettings(elapsed, PlayOptions.minutes, expired); if (PlayOptions.daily) DayUse.write(elapsed)
@@ -131,14 +134,21 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   val touched = remember { booleanArrayOf(false) }; val touchedAt = remember { longArrayOf(android.os.SystemClock.elapsedRealtime()) }; val awake = rememberAwake(touched)
   fun go(to: Mode?) { if (iris == null && to != screen) iris = Iris(to, Offset(lastDown[0], lastDown[1])) }
   val menuOrder = remember { MenuOrder() }
+  val shown = PlayOptions.shown(enabled, gamesDay)
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
   var musicVol by remember { mutableIntStateOf(Prefs.musicVolume) }
+  // a restored backup: this screen takes over everything it had read before
+  val seen = remember { Prefs.loaded }
+  LaunchedEffect(Prefs.loaded) { if (Prefs.loaded != seen) { bank.adopt(Prefs.starBank()); enabled = Prefs.enabled; homeMap = Prefs.homeMap; area = null; musicSlots = Prefs.musicSlots; musicVol = Prefs.musicVolume; menuOrder.refresh() } }
   val ctx = androidx.compose.ui.platform.LocalContext.current
-  LaunchedEffect(Unit) { Photos.loadAsync(ctx.applicationContext); WordPhotos.loadAsync(ctx.applicationContext) }
+  LaunchedEffect(Unit) { Photos.loadAsync(ctx.applicationContext); WordPhotos.loadAsync(ctx.applicationContext); StoryPhotos.loadAsync(ctx.applicationContext); Paintings.loadAsync(ctx.applicationContext) }
   val archive = rememberFamilyArchive()
   // Bedtime looks after the screen itself (it lets the phone sleep once everyone is asleep)
   LaunchedEffect(awake.value, expired, screen) { if (screen != Mode.BEDTIME) Awake.apply((ctx as? android.app.Activity)?.window, awake.value && !expired) }
-  SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.HIDE, Mode.FAMILY, Mode.WORDS, Mode.PIANO) }
+  // hold the app icon: Bedtime and the pinned games
+  LaunchedEffect(settings, enabled, PlayOptions.pins) { if (!settings) Shortcuts.update(ctx.applicationContext) }
+  LaunchedEffect(Shortcuts.asked, settings, gate) { Shortcuts.asked?.let { if (!settings && !gate) { Shortcuts.asked = null; if (!expired) { Prefs.recordPlay(it); go(it) } } } }
+  SideEffect { Problems.game = screen; PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.HIDE, Mode.FAMILY, Mode.WORDS, Mode.PIANO, Mode.NOSE) }
   SessionClock(!settings && !gate && !expired && screen != Mode.BEDTIME && PlayOptions.minutes > 0) { seconds ->
     newDay(); elapsed += seconds; if (PlayOptions.daily) DayUse.write(elapsed)
     if (elapsed >= PlayOptions.minutes * 60) {
@@ -155,11 +165,17 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   DisposableEffect(screen, settings) { onDispose { counter.flush() } }
   LaunchedEffect(screen, musicSlots, musicVol, expired) {
     val pick = MusicDirector.trackFor(screen, musicSlots, musicVol) { BgMusic.has(ctx, it) }
+    // a parent's own lullaby takes the music's place at bedtime
+    if (!expired && screen == Mode.BEDTIME && musicVol > 0 && Lullaby.start(ctx)) { BgMusic.stop(); return@LaunchedEffect }
+    Lullaby.stop()
     if (!expired && pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
   }
   val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
   // opened again on another day: the rest is over
   LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { newDay() } }
+  // evening comes, and next week's games appear, only while she is on the home screen
+  LaunchedEffect(lifecycle, screen, PlayOptions.evening) { if (screen == null) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+    while (true) { Evening.check(); newDay(); kotlinx.coroutines.delay(30_000) } } }
   LaunchedEffect(lifecycle, screen, settings, gate, expired) {
     if (!StarBank.earns(screen) || settings || gate || expired) return@LaunchedEffect
     lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -186,8 +202,8 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     // the iris hides the swap, so the content itself just changes (a short fade only for any direct jump without an iris)
     if (!expired) AnimatedContent(screen, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) }, label = "screens") { scr ->
       when (scr) {
-        null -> if (homeMap) WorldScreen(enabled, area, onFocus = { area = it }) { Prefs.recordPlay(it); go(it); onLock(true) }
-                else MenuScreen(PlayOptions.pinnedFirst(menuOrder.order.filter { it in enabled })) { Prefs.recordPlay(it); go(it); onLock(true) }
+        null -> if (homeMap) WorldScreen(shown, area, onFocus = { area = it }) { Prefs.recordPlay(it); go(it); onLock(true) }
+                else MenuScreen(PlayOptions.pinnedFirst(menuOrder.order.filter { it in shown })) { Prefs.recordPlay(it); go(it); onLock(true) }
         Mode.BALLOONS -> BalloonsScreen()
         Mode.AQUARIUM -> AquariumScreen()
         Mode.DRUMS -> DrumsScreen()
@@ -213,13 +229,14 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.COUNT -> CountScreen()
         Mode.DRESS -> DressScreen()
         Mode.BARN -> BarnScreen()
+        Mode.NOSE -> NoseScreen()
         Mode.BLOCKS -> BlocksScreen()
         Mode.WHERE -> WhereScreen()
         Mode.FAMILY -> FamilyScreen()
         Mode.BOOK -> BookScreen()
       }
     }
-    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.HIDE && screen != Mode.FAMILY && screen != Mode.WORDS && screen != Mode.BARN && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
+    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.HIDE && screen != Mode.FAMILY && screen != Mode.WORDS && screen != Mode.BARN && screen != Mode.NOSE && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (ending) GoodbyeOverlay(left)

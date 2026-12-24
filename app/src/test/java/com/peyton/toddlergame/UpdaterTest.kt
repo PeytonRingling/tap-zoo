@@ -24,7 +24,7 @@ class UpdaterTest {
   private val rel = GhRelease("v9", "9", 2, "tap-zoo-v9-vc2.apk", "https://example.invalid/x.apk", 1)
   private fun meta(pkg: String = "com.peyton.toddlergame", vc: Long = 2, certs: Set<String> = setOf(key)) = ApkMeta(pkg, vc, vc.toString(), certs)
 
-  @After fun reset() { Updater.inspector = null; Updater.installedProvider = null; GitHubReleases.apiBase = "https://api.github.com"; Updater.ui = UpdUi() }
+  @After fun reset() { Updater.inspector = null; Updater.installedProvider = null; GitHubReleases.apiBase = "https://api.github.com"; Updater.ui = UpdUi(); settle() }
 
   @Test fun cancelledActivityAllowsRetryDuringEachBusyStep() {
     for (phase in listOf(UpdPhase.CHECKING, UpdPhase.DOWNLOADING, UpdPhase.INSTALLING)) {

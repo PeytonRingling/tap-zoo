@@ -14,3 +14,7 @@ class FakeSink : SoundSink {
   override fun clip(name: String, gain: Float): Boolean { if (name !in clipsAvailable) return false; clips += name to gain; return true }
   fun clear() { clips.clear(); plays.clear(); animals.clear(); haptics.clear(); taps.clear() }
 }
+
+/** For the cleanup of a test that changes what screens watch (photo lists, options) without showing one: the news has to go out before
+ *  the next test in the same JVM, or that test's Compose rule waits a minute for it and fails. */
+internal fun settle() = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()

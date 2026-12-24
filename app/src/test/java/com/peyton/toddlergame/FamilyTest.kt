@@ -81,8 +81,8 @@ class FamilyTest {
     voice(original)
     Prefs.sp!!.edit().putString(nameKey(original), "Friend").apply()
     val bytes = java.io.ByteArrayOutputStream()
-    Memories.export(store, listOf(original), bytes)
-    assertEquals(Memories.Restored(1, 0), Memories.restore(store, bytes.toByteArray().inputStream()))
+    Memories.export(Memories.Places(store), mapOf("" to listOf(original)), bytes)
+    assertEquals(Memories.Restored(1, 0), Memories.restore(Memories.Places(store), bytes.toByteArray().inputStream()))
     val copy = store.photos.listFiles()!!.single { it != original }
     assertEquals("Friend", faceName(copy))
     assertTrue(store.hasVoice(original) && store.hasVoice(copy))
@@ -94,9 +94,9 @@ class FamilyTest {
     voice(broken).writeBytes(ByteArray(4000) { 42 })
     Prefs.sp!!.edit().putString(nameKey(broken), "Friend").apply()
     val bytes = java.io.ByteArrayOutputStream()
-    Memories.export(store, listOf(good, broken), bytes)
+    Memories.export(Memories.Places(store), mapOf("" to listOf(good, broken)), bytes)
     store.removePhoto(good); store.removePhoto(broken)
-    val result = Memories.restore(store, bytes.toByteArray().inputStream())
+    val result = Memories.restore(Memories.Places(store), bytes.toByteArray().inputStream())
     assertEquals(Memories.Restored(2, 1), result)
     assertTrue(result.summary().contains("placeholder"))
     Photos.load(c)
@@ -111,7 +111,7 @@ class FamilyTest {
     java.util.zip.ZipOutputStream(bytes).use { zip ->
       zip.putNextEntry(java.util.zip.ZipEntry("../not-a-face.jpg")); zip.write(1); zip.closeEntry()
     }
-    assertThrows(IllegalArgumentException::class.java) { Memories.restore(store, bytes.toByteArray().inputStream()) }
+    assertThrows(IllegalArgumentException::class.java) { Memories.restore(Memories.Places(store), bytes.toByteArray().inputStream()) }
     assertTrue(store.photos.listFiles()!!.isEmpty())
   }
 

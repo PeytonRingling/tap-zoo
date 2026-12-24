@@ -1,7 +1,7 @@
 # AGENTS.md: Tap Zoo (com.peyton.toddlergame)
 
 Kotlin + Jetpack Compose toddler game (ages ~1–3). Targets a Pixel Fold (inner and outer screens). Current
-release: **v14.7** (versionCode 24); the source is at **v14.8** (25, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
+release: **v14.8** (versionCode 25); the source is at **v14.9** (26, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
 
 ## Checkout: the sounds submodule
 Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `PeytonRingling/tap-zoo-sounds`, mounted as a git
@@ -22,7 +22,7 @@ Load sounds by name (`getIdentifier`), never `R.raw.animal_*`, so the build work
 ./gradlew test             # GameTest, MixerTest, AudioOutputTest, GameModelsTest, MusicDirectorTest, BgMusicTest, SamplesTest, BalloonsTest (logic) + ScreensTest (Robolectric renders -> screens/, git-ignored)
 ./gradlew assembleDebug    # the shipped APK -> app/build/outputs/apk/debug/app-debug.apk
 ```
-Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=…` or `ANDROID_HOME`).
+Needs JDK 17+ and an Android SDK with platform 35 (`local.properties` `sdk.dir=…` or `ANDROID_HOME`).
 
 ## Hard rules
 * **Game models make sound only through `SoundSink`** (`GameSound` in the app, `FakeSink` in tests) and take an injectable
@@ -48,7 +48,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
 * Where's the cow? (`WhereModel` in Where.kt, WhereTest): asks for one of 3 (later 4) big animals; right = soft chime + "Yay, you
   found it!" + its clip, then a new round; wrong = that animal's clip and a soft re-ask after it; a quiet stretch brings at most 3
   soft re-asks with a glow. No score, no fail state. Targets come from a shuffle bag (all 18 before repeats, never twice in a row).
-  The animal parade is off here and in Bedtime. Menu layout must fit every tile (`Mode.TILES`, now 28) ≥ 90 dp on every screen (MenuLayoutTest).
+  The animal parade is off here and in Bedtime. Menu layout must fit every tile (`Mode.TILES`, now 29: it is full, the next new tile needs a new layout or takes another's place) ≥ 90 dp on every screen (MenuLayoutTest).
 * Family (Family.kt, FamilyTest): family photos (system photo picker, no storage permission; at most `Photos.MAX` = 20) each get
   one voice recorded by a parent in Parent settings (`RECORD_AUDIO`, asked only on Record; `Mic.state` covers never asked / ask
   again / denied for good → app settings). Photos and voices live only in filesDir (`photos/`, `voices/<photo>.m4a`, `FamilyStore`);
@@ -122,7 +122,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   note climbs); taps during a fall queue (max 2). Full tower (`height()`, max 8, fewer on short screens) or a tap or sideways swipe
   on a 2+ tower tumbles it (giggle + the top friend's call). Blocks stay on the floor to drag, fling and restack; at `MAX_BLOCKS`
   (12) the oldest loose block fades. No music slot. No fail state.
-* Menu layout (`MenuModel.rects`, MenuLayoutTest): all 28 tiles must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
+* Menu layout (`MenuModel.rects`, MenuLayoutTest): all 29 tiles must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
   clear of the parent gear corner.
 * Audio: one output thread at a time (generation counter in `Audio`); the `Mixer` fades a stolen voice over 5 ms instead of cutting it.
   A lost output (`checkWrite`: AudioTrack reports it as a negative code) is reopened up to `REOPEN_TRIES` times (AudioOutputTest).
@@ -157,6 +157,20 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
 * Seasons in games (`pondSeason`, `blocksSeason`, `feedSeason` in Season.kt): drawing only, behind the play, never a target. Models don't know about them.
 * Daily limit (`DayUse`, DayUseTest/DailyLimitTest): `PlayOptions.daily`; used seconds in Prefs `dayuse` as `day:secs`. A new day resets it, also on resume; going back to play from settings after the end gives another full turn.
 * Libraries: the newest that build against platform 34 (Compose 1.7.8). Compose 1.8+ needs compileSdk 35. Kotlin 2's strong skipping stays off (app/build.gradle.kts): models change in place, and skipped canvases would not redraw.
+* A few games at a time (`Rotation`, RotationTest, v14.9): `PlayOptions.shown(enabled, day)` is what the home screens get; everything else (settings, shortcuts, Favorites) still works on
+  `enabled`. 8 games, a window of 3 moves on every Monday, pins and Bedtime always stay. On by default (`few`). Tests that expect every tile set `PlayOptions.few = false`.
+* Evening mode (`Evening`, EveningTest): `PlayOptions.dusk` is only ever set by `Evening.check`/`load`, on the home screen, never mid-game. `calm` = the parent's `calmChosen` or dusk; save only `calmChosen`.
+* Shortcuts (Shortcuts.kt): dynamic, at most 4, Bedtime + pins. An intent only names a game that is on; it never opens settings and waits while they or the parent code are open.
+* Problem report (Problems.kt, V149AppTest): one file, filesDir/problem.txt, shown in Parent settings, never sent. The handler always passes the crash on to Android.
+* Where's my nose? (`NoseModel` in Nose.kt, NoseTest): the spots of every friend are drawn and tested together (`spots`); another part says its own name, never a "wrong" sound.
+* Family storybook: `StoryPhotos` (max 4) comes after the two built-in stories in `ZooModel` (`own`, `inOwn`, `leaf`) but opens first. The order is the files' times (`PhotoShelf.earlier`).
+* Two languages: the second word is the same photo's voice in `FamilyStore.second`; `WordVoices` takes the turns. `Message.WHERE2` asks before second words.
+* Lullaby (`Lullaby` in Messages.kt, LullabyTest): plays in Bedtime instead of the music, at the music volume, with `musicFade()`. Music volume 0 = silent.
+* Paintings (Paintings.kt, PaintingsTest): `PaintModel.ink` keeps the un-faded strokes (90 s, 3000 points); `Paintings` holds 12, the oldest makes room. The line in the art corner (`WorldModel.wall`) lies beside the back button.
+* Snow globe (`GlobeModel`, GlobeTest): inside the sticker book, not a tile; everything is in globe sizes. No flashing, chimes at least `CHIME_GAP` apart.
+* Backup (`Memories` + `Progress`, ProgressTest): every key the app saves must be in `Progress.KEYS` or in the test's list of what stays out, with a reason. Never the parent code, play log, play counts or names of files.
+  Restoring never lowers stars or finds, never replaces a message or story already on the phone. After "Everything", `Prefs.reload()` bumps `Prefs.loaded`, which is what screens with remembered settings watch.
+* Tests that change what screens watch (photo lists, `PlayOptions`, `Updater.ui`) without a Compose rule must call `settle()` in their `@After`, or the next UI test in the same JVM hangs for a minute.
 * The sticker scene (Book › Play scene) is saved as text in Prefs `scene` (`Scene` in Discoveries.kt).
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.
 * **Signing:** must stay `~/.android/debug.keystore`, cert SHA-256 `65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f`.

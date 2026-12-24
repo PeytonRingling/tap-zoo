@@ -44,7 +44,7 @@ import kotlin.math.*
 /** Family voices (v13.9, FamilyTest): each family photo can have one short recording made by a parent with the mic. Everything is
  *  app-private (filesDir/photos, filesDir/voices) and nothing leaves the phone. A voice is named after its photo, so deleting the
  *  photo deletes the voice and a voice without a photo is cleaned up. */
-internal class FamilyStore(root: File, private val replaceVoice: (File, File) -> Unit = { from, to ->
+internal class FamilyStore(private val root: File, private val replaceVoice: (File, File) -> Unit = { from, to ->
   // Both files live in voices/. If atomic replacement isn't supported, keep the original.
   java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
     java.nio.file.StandardCopyOption.REPLACE_EXISTING)
@@ -55,6 +55,8 @@ internal class FamilyStore(root: File, private val replaceVoice: (File, File) ->
     const val MIN_BYTES = 1500L
   }
   val photos = File(root, "photos"); val voices = File(root, "voices")
+  /** The same photos' second voice: the word in her other language (My words). Goes with the photo, like the first. */
+  val second: FamilyStore by lazy { FamilyStore(File(root, "second"), replaceVoice) }
   fun voiceFor(photo: File) = File(voices, photo.nameWithoutExtension + ".m4a")
   fun tmpFor(photo: File) = File(voices, photo.nameWithoutExtension + ".tmp")
   fun hasVoice(photo: File) = voiceFor(photo).let { it.isFile && it.length() >= MIN_BYTES }
@@ -75,14 +77,14 @@ internal class FamilyStore(root: File, private val replaceVoice: (File, File) ->
   fun deleteVoice(photo: File) { voiceFor(photo).delete(); tmpFor(photo).delete() }
   fun removePhoto(photo: File): Boolean {
     if (!photo.delete()) return false
-    deleteVoice(photo)
+    deleteVoice(photo); second.deleteVoice(photo)
     return true
   }
   /** Deletes leftover recordings (a crash mid-recording) and voices whose photo is gone. Returns how many files went. */
   fun cleanOrphans(): Int {
     val entries = photos.listFiles() ?: return 0
     val names = entries.map { it.nameWithoutExtension }.toSet()
-    return voices.listFiles()?.count { f -> (f.extension == "tmp" || f.nameWithoutExtension !in names) && f.delete() } ?: 0
+    return listOf(voices, second.voices).sumOf { d -> d.listFiles()?.count { f -> (f.extension == "tmp" || f.nameWithoutExtension !in names) && f.delete() } ?: 0 }
   }
 }
 
@@ -168,13 +170,13 @@ internal fun <T : Any> finishIfCurrent(source: T, active: T?, finish: () -> Unit
   if (source === active) finish()
 }
 
-/** Records one voice (AAC in .m4a, mono, at most [FamilyStore.MAX_MS]) to the photo's temp file; [stop] keeps it only if it's real. */
+/** Records one voice (AAC in .m4a, mono, at most [FamilyStore.MAX_MS] unless it is a story line or a lullaby) to the photo's temp file; [stop] keeps it only if it's real. */
 internal class VoiceRecorder(private val c: Context, private val store: FamilyStore) {
   private var rec: MediaRecorder? = null; private var photo: File? = null
   val recording get() = rec != null
   var storageError = false; private set
   /** False if the mic couldn't start (busy, no mic); nothing is left behind. [onAutoStop] runs when the time limit stops it. */
-  fun start(p: File, onAutoStop: (TakeResult) -> Unit): Boolean {
+  fun start(p: File, maxMs: Int = FamilyStore.MAX_MS, onAutoStop: (TakeResult) -> Unit): Boolean {
     stopQuietly()
     val tmp = store.tmpFor(p)
     storageError = try {
@@ -188,7 +190,7 @@ internal class VoiceRecorder(private val c: Context, private val store: FamilySt
       rec = r; photo = p
       r.setAudioSource(MediaRecorder.AudioSource.MIC); r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
       r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); r.setAudioChannels(1); r.setAudioSamplingRate(44100); r.setAudioEncodingBitRate(64000)
-      r.setMaxDuration(FamilyStore.MAX_MS); r.setOutputFile(tmp.path)
+      r.setMaxDuration(maxMs); r.setOutputFile(tmp.path)
       r.setOnInfoListener { _, what, _ ->
         if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
           Handler(Looper.getMainLooper()).post { finishIfCurrent(r, rec) { onAutoStop(stop()) } }
@@ -318,7 +320,7 @@ internal fun DrawScope.drawPlaceholderFace(c: Offset, s: Float) {
 /** One recording at a time for all of Parent settings (family voices, "My words", goodnight and goodbye): asks for the mic only when Record
  *  is tapped, holds the music, and lets the parent listen before saving. A take belongs to a [FamilyStore] and the file it is named after. */
 internal class Recording(private val ctx: Context, private val ask: () -> Unit) {
-  data class Take(val store: FamilyStore, val file: File)
+  data class Take(val store: FamilyStore, val file: File, val maxMs: Int = FamilyStore.MAX_MS)
   /** Being recorded now / waiting to be kept or dropped. */
   var now by mutableStateOf<Take?>(null); private set
   var review by mutableStateOf<Take?>(null); private set
@@ -336,11 +338,11 @@ internal class Recording(private val ctx: Context, private val ask: () -> Unit) 
   private fun granted() = androidx.core.content.ContextCompat.checkSelfPermission(ctx, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
   private fun rationale() = (ctx as? android.app.Activity)?.shouldShowRequestPermissionRationale(permission) ?: false
 
-  fun toggle(store: FamilyStore, f: File) {
+  fun toggle(store: FamilyStore, f: File, maxMs: Int = FamilyStore.MAX_MS) {
     if (review != null) return
     if (isNow(store, f)) { recorder?.let { finished(it.stop()) }; return }
     if (now != null) { recorder?.stopQuietly(); end() }
-    val take = Take(store, f); about = store
+    val take = Take(store, f, maxMs); about = store
     when (val m = Mic.state(granted(), Prefs.micAsked, rationale())) {
       Mic.GRANTED -> start(take)
       Mic.ASK, Mic.ASK_AGAIN -> { Prefs.micAsked = true; pending = take; ask() }
@@ -354,7 +356,7 @@ internal class Recording(private val ctx: Context, private val ask: () -> Unit) 
   private fun start(take: Take) {
     VoicePlayer.stop(); BgMusic.hold(true)   // or the menu music is in the recording for good
     val r = VoiceRecorder(ctx, take.store); recorder = r
-    if (r.start(take.file) { finished(it) }) { now = take; note = null; blocked = false }
+    if (r.start(take.file, take.maxMs) { finished(it) }) { now = take; note = null; blocked = false }
     else { BgMusic.hold(false); note = if (r.storageError) TakeResult.STORAGE.message else "Couldn't start the microphone (another app may be using it). Try again in a moment." }
   }
   private fun end() { if (now != null) BgMusic.hold(false); now = null }
@@ -384,13 +386,13 @@ internal fun rememberRecording(): Recording {
   return rec
 }
 
-private val SMALL = TextStyle(fontSize = 14.sp, color = Color(0xFF666677))
+internal val SMALL = TextStyle(fontSize = 14.sp, color = Color(0xFF666677))
 
 /** Record / Redo / Stop, and Play once there is a voice. */
 @Composable
-internal fun RecordButtons(rec: Recording, store: FamilyStore, f: File, tag: String, enabled: Boolean = true) {
+internal fun RecordButtons(rec: Recording, store: FamilyStore, f: File, tag: String, enabled: Boolean = true, maxMs: Int = FamilyStore.MAX_MS, mark: String = "") {
   val has = remember(f, rec.version) { store.hasVoice(f) }; val on = rec.isNow(store, f)
-  Pill(if (on) "■ Stop" else if (has) "● Redo" else "● Record", if (on) Color(0xFFFF5D5D) else Color(0xFFFFE3E3), if (on) Color.White else Color(0xFFD03030), Modifier.testTag(tag)) { if (enabled) rec.toggle(store, f) }
+  Pill(if (on) "■ Stop" else (if (has) "● Redo" else "● Record") + mark, if (on) Color(0xFFFF5D5D) else Color(0xFFFFE3E3), if (on) Color.White else Color(0xFFD03030), Modifier.testTag(tag)) { if (enabled) rec.toggle(store, f, maxMs) }
   if (has && !on) Pill("▶ Play", Color(0xFFE3F6E8), Color(0xFF2E8B57)) { if (rec.idle) VoicePlayer.play(store.voiceFor(f)) }
 }
 
@@ -405,7 +407,7 @@ internal fun Pill(text: String, back: Color, ink: Color, modifier: Modifier = Mo
 @Composable
 internal fun RecordingNote(rec: Recording, store: FamilyStore, say: String) {
   val ctx = LocalContext.current
-  if (rec.now?.store === store) BasicText("Recording… $say (up to 4 seconds), then tap Stop.", style = SMALL)
+  if (rec.now?.store === store) rec.now?.let { BasicText("Recording… $say (up to ${if (it.maxMs < 60_000) "${it.maxMs / 1000} seconds" else "${it.maxMs / 60_000} minutes"}), then tap Stop.", style = SMALL) }
   if (rec.about !== store) return
   rec.note?.let { BasicText(it, style = SMALL.copy(color = Color(0xFFB04040)), modifier = Modifier.testTag("family_note")) }
   if (rec.blocked) Box(Modifier.background(Color(0xFFE4E2F2), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
@@ -418,12 +420,13 @@ internal fun RecordingNote(rec: Recording, store: FamilyStore, say: String) {
 @Composable
 internal fun FamilySettings(label: TextStyle, rec: Recording, onAdd: () -> Unit) {
   BasicText("Family photos and voices stay on this phone unless you export a backup. Tap a face in Family to hear its voice; photos also float out of balloons.", style = label)
-  ShelfSettings(Photos, Photos.MAX, "family", "Name", "say the name", label, rec, onAdd)
+  ShelfSettings(Photos, Photos.MAX, "family", "Name", "say the name", label, rec, onAdd = onAdd)
 }
 
 /** Photos with a name and a voice each: the family, or her own things ([WordPhotos]). */
 @Composable
-internal fun ShelfSettings(shelf: PhotoShelf, max: Int, tag: String, hint: String, say: String, label: TextStyle, rec: Recording, onAdd: () -> Unit) {
+internal fun ShelfSettings(shelf: PhotoShelf, max: Int, tag: String, hint: String, say: String, label: TextStyle, rec: Recording,
+                           second: Boolean = false, ordered: Boolean = false, maxMs: Int = FamilyStore.MAX_MS, nameMax: Int = 24, onAdd: () -> Unit) {
   val ctx = LocalContext.current
   val store = remember(shelf) { FamilyStore(shelf.root(ctx)) }
   var confirm by remember { mutableStateOf<File?>(null) }
@@ -441,8 +444,10 @@ internal fun ShelfSettings(shelf: PhotoShelf, max: Int, tag: String, hint: Strin
             .clickable { if (rec.idle && undo == null) confirm = f }, contentAlignment = Alignment.Center) {
             BasicText("✕", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)) }
         }
-        FamilyName(f, hint)
-        RecordButtons(rec, store, f, tag + "_record", enabled = undo == null)
+        FamilyName(f, hint, nameMax)
+        RecordButtons(rec, store, f, tag + "_record", enabled = undo == null, maxMs = maxMs)
+        if (second) RecordButtons(rec, store.second, f, tag + "_second", enabled = undo == null, mark = " 2nd")
+        if (ordered && f != shelf.images.firstOrNull()?.first && img != null) Pill("◀ Earlier", Color(0xFFE4E2F2), Color(0xFF333344), Modifier.testTag(tag + "_earlier")) { if (rec.idle && undo == null) shelf.earlier(f) }
       }
     }
   }
@@ -467,4 +472,5 @@ internal fun ShelfSettings(shelf: PhotoShelf, max: Int, tag: String, hint: Strin
   }
   if (trouble) BasicText("Couldn’t delete this photo. Please try again.", style = SMALL.copy(color = Color(0xFFB04040)))
   RecordingNote(rec, store, say)
+  if (second) RecordingNote(rec, store.second, "$say in the other language")
 }

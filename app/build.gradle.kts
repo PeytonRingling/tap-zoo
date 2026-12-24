@@ -2,11 +2,11 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
   namespace = "com.peyton.toddlergame"
   compileSdk = 34
-  // Release label = versionName ("14.8" = Tap Zoo v14.8). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
+  // Release label = versionName ("14.9" = Tap Zoo v14.9). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
   // same commit. versionCode history: 1 = every build up to v8, 2 = v9 (first build with the GitHub updater), 3 = the local
-  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4, 22 = v14.5, 23 = v14.6, 24 = v14.7, 25 = v14.8.
+  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4, 22 = v14.5, 23 = v14.6, 24 = v14.7, 25 = v14.8, 26 = v14.9.
   defaultConfig { applicationId = "com.peyton.toddlergame"; minSdk = 26; targetSdk = 34
-    versionCode = (findProperty("vc") as String?)?.toInt() ?: 25; versionName = (findProperty("vn") as String?) ?: "14.8" }
+    versionCode = (findProperty("vc") as String?)?.toInt() ?: 26; versionName = (findProperty("vn") as String?) ?: "14.9" }
   // Android's default debug directory can differ from the restored keystore on hosted runners.
   System.getenv("TAP_ZOO_SIGNING_FILE")?.let { restored ->
     val verified = signingConfigs.create("verified") {

@@ -36,7 +36,7 @@ val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9,
 enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
   BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME, TRAIN, ZOO, HIDE, SHADOW, SORT,
-  WORDS, TOGETHER, COUNT, DRESS, BARN,
+  WORDS, TOGETHER, COUNT, DRESS, BARN, NOSE,
   /** v14 sticker book: not a tile; opened from the world's book or the tile menu's book button. */
   BOOK(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
@@ -45,6 +45,11 @@ enum class Mode(val tile: Boolean = true) {
 object Prefs {
   internal var sp: android.content.SharedPreferences? = null
     private set
+  /** Counts restored backups: screens that remember a setting read it again when this changes. */
+  internal var loaded by androidx.compose.runtime.mutableIntStateOf(0)
+    private set
+  /** After [Progress.restore]: everything saved applies at once. */
+  internal fun reload() { PlayOptions.load(); Fx.haptics = haptics; PlayOptions.applyVolume(); loaded++ }
   fun init(c: Context) {
     sp = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
     PlayOptions.load()

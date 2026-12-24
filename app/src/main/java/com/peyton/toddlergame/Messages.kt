@@ -15,10 +15,14 @@ import java.io.File
 
 /** Short things a parent can say in their own voice (v14.8, WordsTest). Kept like the family voices, only on this phone, but in their own
  *  folder: they belong to no photo, so the family's clean-up of leftover voices must never see them. */
-internal enum class Message(val title: String, val tip: String, val say: String) {
+internal enum class Message(val title: String, val tip: String, val say: String, val maxMs: Int = FamilyStore.MAX_MS) {
   GOODNIGHT("Goodnight", "Plays softly once, just before the end of Bedtime.", "say \"Sleep tight\" or a little goodnight"),
   GOODBYE("Goodbye", "Plays when the owl waves at the end of playtime.", "say \"All done for now\""),
-  WHERE("Where's your…?", "Asks before each word in My words: \"Where's your…\" + \"cup!\"", "say \"Where's your\"");
+  WHERE("Where's your…?", "Asks before each word in My words: \"Where's your…\" + \"cup!\"", "say \"Where's your\""),
+  /** Asked before the word in the other language ([PlayOptions.twoWords]). */
+  WHERE2("Where's your…? (other language)", "The same question for the second word.", "say \"Where's your\" in the other language"),
+  /** Bedtime plays it over and over instead of the music ([Lullaby]). */
+  LULLABY("Your lullaby", "Sing or hum for up to 3 minutes. Bedtime plays it over and over instead of the music, softer and softer.", "sing or hum your lullaby", 180_000);
   val key = name.lowercase()
   /** Not a real photo: only the name its voice is kept under. */
   val file = File("$key.jpg")
@@ -34,15 +38,42 @@ internal fun MessageSettings(label: TextStyle, rec: Recording) {
   val small = TextStyle(fontSize = 13.sp, color = Color(0xFF666677))
   Column(Modifier.testTag("messages"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     BasicText("In your voice", style = label)
-    for (m in Message.entries) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    for (m in Message.entries) if (m != Message.WHERE2 || PlayOptions.twoWords) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
       BasicText(m.title, style = label.copy(fontSize = 15.sp))
       BasicText(m.tip, style = small)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RecordButtons(rec, store, m.file, "message_${m.key}")
+        RecordButtons(rec, store, m.file, "message_${m.key}", maxMs = m.maxMs)
         val has = remember(rec.version) { store.hasVoice(m.file) }
         if (has && !rec.isNow(store, m.file)) Pill("✕ Remove", Color(0xFFE4E2F2), Color(0xFF333344), Modifier.testTag("message_clear_${m.key}")) { rec.delete(store, m.file) }
       }
     }
     RecordingNote(rec, store, rec.now?.takeIf { it.store === store }?.let { t -> Message.entries.first { it.file == t.file }.say } ?: "")
   }
+}
+
+/** A parent's own lullaby in Bedtime (v14.9, LullabyTest), over and over, at the music volume. It fades with the night exactly like the
+ *  music does, stops in the background, and a recording that can't be played leaves Bedtime with its usual music. */
+internal object Lullaby {
+  const val GAIN = 0.9f
+  private var mp: android.media.MediaPlayer? = null
+  private var fade = 1f; private var front = true
+  val playing get() = mp != null
+  fun has(c: Context) = Message.store(c).hasVoice(Message.LULLABY.file)
+  /** True when it plays (or waits for the app to come back to the front). */
+  fun start(c: Context): Boolean {
+    if (mp != null) return true
+    if (!has(c)) return false
+    fade = 1f
+    return try {
+      val p = android.media.MediaPlayer(); mp = p
+      p.setDataSource(Message.store(c).voiceFor(Message.LULLABY.file).path); p.prepare(); p.isLooping = true; volume()
+      if (front) p.start(); true
+    } catch (_: Exception) { stop(); false }
+  }
+  fun level() = (fade * GAIN * BgMusic.musicGain).coerceIn(0f, 1f)
+  private fun volume() { val v = level(); try { mp?.setVolume(v, v) } catch (_: Exception) {} }
+  fun setFade(f: Float) { if (f != fade) { fade = f; volume() } }
+  fun pause() { front = false; try { mp?.pause() } catch (_: Exception) {} }
+  fun resume() { front = true; try { mp?.start() } catch (_: Exception) {} }
+  fun stop() { try { mp?.release() } catch (_: Exception) {}; mp = null }
 }

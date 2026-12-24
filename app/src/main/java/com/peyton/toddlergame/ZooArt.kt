@@ -92,7 +92,7 @@ private fun DrawScope.dino(c: Offset, r: Float, n: Int, t: Float) {
 
 private fun DrawScope.scene(m: ZooModel, t: Float) {
   val w = size.width; val h = size.height; val r = m.r
-  val dark = m.place == ZooPlace.TALE && m.page >= 3
+  val dark = m.place == ZooPlace.TALE && m.page in 3..5
   val dig = m.place == ZooPlace.DIG
   drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF303164),Color(0xFFA887CB))
     else listOf(Color(0xFF88DAFA), Color(0xFFFFF4CC)),endY=h*.62f))
@@ -128,7 +128,7 @@ private fun DrawScope.ornament(i: Int, c: Offset, r: Float) {
   }
 }
 
-internal fun DrawScope.drawZoo(m: ZooModel, t: Float) {
+internal fun DrawScope.drawZoo(m: ZooModel, t: Float, photo: ImageBitmap? = null) {
   if (size.minDimension < 2f) return
   m.w=size.width; m.h=size.height
   val r=m.r; val c=m.middle; val age=t-m.last
@@ -204,7 +204,14 @@ internal fun DrawScope.drawZoo(m: ZooModel, t: Float) {
         care(m.tool(i),pt+(c+Offset(0f,r*.88f)-pt)*k,r*.74f)
       }
     }
-    ZooPlace.TALE -> {
+    ZooPlace.TALE -> if (m.inOwn) {
+      // the family's own page: the photo in its frame, and a round arrow to turn it
+      val s=m.photoSize; val at=m.photoSpot; val b=1f+hop*.15f
+      if(photo!=null) drawFramedPhoto(photo,at,s*b,1.5f*sin(t*.8f)) else drawPlaceholderFace(at,s*b)
+      val n=m.nextSpot+Offset(r*.07f*sin(t*3),0f); clayCircle(n,r*.78f,gold)
+      for(d in listOf(-1f,1f)) drawLine(Color.White,n+Offset(-.16f,.34f*d)*r,n+Offset(.24f,0f)*r,r*.15f,StrokeCap.Round)
+      for(i in 0 until m.leaves) drawCircle(if(i==m.leaf) gold else cream,.107f*r,Offset(c.x+(i-(m.leaves-1)/2f)*r*.4f,m.h*.69f))
+    } else {
       val page=pages[m.page]
       val a=Offset(m.w*.31f,m.h*.41f)
       drawCritter(page.friend,a-Offset(0f,r*hop),r*1.08f,Offset.Zero,blink,.4f+.2f*sin(t*4))
@@ -226,7 +233,8 @@ internal fun DrawScope.drawZoo(m: ZooModel, t: Float) {
   }
   if(m.finished) for(i in 0..9) {
     val a=i*.628f+t*.45f
-    drawStar(c+Offset(cos(a),sin(a))*r*(1.72f+.21f*sin(t*7+i)),.17f*r,gold,t*40)
+    val o=if(m.place==ZooPlace.TALE && m.inOwn) m.photoSpot else c; val far=if(o==c) 1.72f*r else m.photoSize*.62f
+    drawStar(o+Offset(cos(a),sin(a))*(far+.21f*r*sin(t*7+i)),.17f*r,gold,t*40)
   } else if(m.place==ZooPlace.DIG || m.place==ZooPlace.CLINIC) {
     val pt=m.slot(m.target)
     if (t-m.hint<2 || !PlayOptions.adaptive || m.guide.level==0 || age>3)

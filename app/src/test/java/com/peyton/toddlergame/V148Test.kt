@@ -193,7 +193,7 @@ class MixTest {
 class MessagesTest {
   private val c = ApplicationProvider.getApplicationContext<Context>()
   private val family = FamilyStore(c.filesDir); private val words = FamilyStore(WordPhotos.root(c)); private val messages = Message.store(c)
-  @After fun clean() { c.filesDir.deleteRecursively(); Photos.reset(); WordPhotos.reset() }
+  @After fun clean() { c.filesDir.deleteRecursively(); Photos.reset(); WordPhotos.reset(); settle() }
   private fun put(f: File, n: Int, b: Byte = 7) { f.parentFile!!.mkdirs(); f.writeBytes(ByteArray(n) { b }) }
 
   @Test fun theFamilysCleanUpLeavesThemAlone() {
@@ -209,19 +209,19 @@ class MessagesTest {
   @Test fun aBackupHoldsWordsAndMessagesToo() {
     val a = File(family.photos, "a.jpg"); val w = File(words.photos, "w.jpg"); put(a, 10); put(w, 10); put(words.voiceFor(w), 4000, 9); put(messages.voiceFor(Message.GOODNIGHT.file), 5000, 3)
     Prefs.init(c); Prefs.sp!!.edit().putString(nameKey(w), "Cup").commit()
-    val out = java.io.ByteArrayOutputStream(); Memories.export(family, listOf(a), out, words, listOf(w), messages)
+    val out = java.io.ByteArrayOutputStream(); Memories.export(Memories.Places(family, words, messages), mapOf("" to listOf(a), "w" to listOf(w)), out)
     c.filesDir.deleteRecursively()
-    assertEquals(2, Memories.restore(family, out.toByteArray().inputStream(), words, messages).count)
+    assertEquals(2, Memories.restore(Memories.Places(family, words, messages), out.toByteArray().inputStream()).count)
     val back = words.photos.listFiles()!!.single(); assertEquals("Cup", faceName(back)); assertArrayEquals(ByteArray(4000) { 9 }, words.voiceFor(back).readBytes())
     assertEquals(1, family.photos.listFiles()!!.size); assertEquals(5000L, messages.voiceFor(Message.GOODNIGHT.file).length()); assertTrue(c.filesDir.listFiles()!!.none { it.extension == "part" })
   }
   @Test fun aRestoreNeverReplacesAMessageOnThisPhone() {
-    put(messages.voiceFor(Message.GOODBYE.file), 5000, 3); val out = java.io.ByteArrayOutputStream(); Memories.export(family, emptyList(), out, words, emptyList(), messages)
-    put(messages.voiceFor(Message.GOODBYE.file), 6000, 4); Memories.restore(family, out.toByteArray().inputStream(), words, messages); assertEquals(6000L, messages.voiceFor(Message.GOODBYE.file).length())
+    put(messages.voiceFor(Message.GOODBYE.file), 5000, 3); val out = java.io.ByteArrayOutputStream(); Memories.export(Memories.Places(family, words, messages), emptyMap(), out)
+    put(messages.voiceFor(Message.GOODBYE.file), 6000, 4); Memories.restore(Memories.Places(family, words, messages), out.toByteArray().inputStream()); assertEquals(6000L, messages.voiceFor(Message.GOODBYE.file).length())
   }
   @Test fun tooManyWordsRestoreNothing() {
-    val ps = (0..12).map { File(words.photos, "p$it.jpg").also { f -> put(f, 10) } }; val out = java.io.ByteArrayOutputStream(); Memories.export(family, emptyList(), out, words, ps, messages); words.photos.deleteRecursively()
-    assertThrows(IllegalArgumentException::class.java) { Memories.restore(family, out.toByteArray().inputStream(), words, messages) }; assertTrue(words.photos.listFiles()!!.isEmpty()); assertTrue(c.filesDir.listFiles()!!.none { it.extension == "part" })
+    val ps = (0..12).map { File(words.photos, "p$it.jpg").also { f -> put(f, 10) } }; val out = java.io.ByteArrayOutputStream(); Memories.export(Memories.Places(family, words, messages), mapOf("w" to ps), out); words.photos.deleteRecursively()
+    assertThrows(IllegalArgumentException::class.java) { Memories.restore(Memories.Places(family, words, messages), out.toByteArray().inputStream()) }; assertTrue(words.photos.listFiles()!!.isEmpty()); assertTrue(c.filesDir.listFiles()!!.none { it.extension == "part" })
   }
 }
 
