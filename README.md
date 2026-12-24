@@ -5,6 +5,21 @@ Children play offline with no ads or external links. Parents can check GitHub fo
 
 ## Coming next (not released yet)
 
+Three new games:
+
+- **Who's hiding?** (at home on the map) An animal calls from behind a bush. Tap the bush it called from. Any other bush lets out a butterfly, then the animal calls again and peeks out a bit further.
+- **Shadow match** (art corner) Drag each animal onto its shadow. It starts with two animals and grows to four, or three on a tall screen. Tap an animal to hear its name and see where it goes.
+- **Color sorting** (fair) Drop the balls into the matching buckets. The wrong bucket laughs and hands the ball back. Every color also has its own shape.
+
+And around them:
+
+- **Peekaboo** hides a family photo now and then, with the voice you recorded, if you've added any.
+- **Playtime** ends gently: the last minute dims, the music softens and an owl waves goodbye.
+- **Seasons** on the world map follow the phone's date: snow, blossoms, sunflowers or leaves. Turn them off in Parent settings.
+- **Playtime this week** in Parent settings shows the minutes in each game. It stays on the phone, and you can clear it.
+
+Fixes:
+
 - **Folding and unfolding** mid-game works in Blocks, Ball pit, Aquarium, Balloons and Splash pond: everything moves to the new screen at the right size. A tall tower no longer gets stuck when the phone opens.
 - **Family photos** taken in portrait stay upright. Remove and re-add any that are already sideways. Menu music pauses while you record a voice.
 - **Sound** comes back by itself if Android drops the audio output.

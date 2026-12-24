@@ -48,7 +48,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
 * Where's the cow? (`WhereModel` in Where.kt, WhereTest): asks for one of 3 (later 4) big animals; right = soft chime + "Yay, you
   found it!" + its clip, then a new round; wrong = that animal's clip and a soft re-ask after it; a quiet stretch brings at most 3
   soft re-asks with a glow. No score, no fail state. Targets come from a shuffle bag (all 18 before repeats, never twice in a row).
-  The animal parade is off here and in Bedtime. Menu layout must fit 18 tiles ≥ 90 dp on every screen (MenuLayoutTest).
+  The animal parade is off here and in Bedtime. Menu layout must fit every tile (`Mode.TILES`, now 23) ≥ 90 dp on every screen (MenuLayoutTest).
 * Family (Family.kt, FamilyTest): family photos (system photo picker, no storage permission; at most `Photos.MAX` = 20) each get
   one voice recorded by a parent in Parent settings (`RECORD_AUDIO`, asked only on Record; `Mic.state` covers never asked / ask
   again / denied for good → app settings). Photos and voices live only in filesDir (`photos/`, `voices/<photo>.m4a`, `FamilyStore`);
@@ -122,7 +122,7 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
   note climbs); taps during a fall queue (max 2). Full tower (`height()`, max 8, fewer on short screens) or a tap or sideways swipe
   on a 2+ tower tumbles it (giggle + the top friend's call). Blocks stay on the floor to drag, fling and restack; at `MAX_BLOCKS`
   (12) the oldest loose block fades. No music slot. No fail state.
-* Menu layout (`MenuModel.rects`, MenuLayoutTest): 15 tiles (v13.6) must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
+* Menu layout (`MenuModel.rects`, MenuLayoutTest): all 23 tiles must fit phone, phone landscape and both Fold screens, ≥ 90 dp each and
   clear of the parent gear corner.
 * Audio: one output thread at a time (generation counter in `Audio`); the `Mixer` fades a stolen voice over 5 ms instead of cutting it.
   A lost output (`checkWrite`: AudioTrack reports it as a negative code) is reopened up to `REOPEN_TRIES` times (AudioOutputTest).
@@ -131,6 +131,19 @@ Needs JDK 17+ and an Android SDK with platform 34 (`local.properties` `sdk.dir=�
 * Nothing tappable under the home button: grids that can reach the corner go through `Layout.clearOfHome` (Animals, Family).
 * The screen stays on while she plays; after `Awake.IDLE_MINUTES` without a touch, or when playtime is over, the phone may sleep.
   Bedtime handles its own. `BgMusic.hold` silences the music while a family voice is recorded.
+* Who's hiding? (`HideModel` in Hide.kt, HideTest): 3 bushes (4 after `EASY_ROUNDS`), one animal from a shuffle bag. It calls, its bush rustles, and each call
+  lets it peek out further. A different bush = a butterfly and another call, never a "wrong" sound. At most `MAX_IDLE_CALLS` calls without a touch. No parade,
+  no slow motion here (the sound is the question).
+* Shadow match (`ShadowModel` in ShadowMatch.kt, ShadowTest): 2, 3, then 4 animals (3 at most on a tall screen). `GROUPS` keeps look-alike outlines out of the
+  same round; a new critter must be added to it (tested). A miss floats home and its shadow glows.
+* Color sorting (`SortModel` in SortBalls.kt, SortTest): 2 then 3 buckets, `EACH` balls per color; every color has its own shape for color-blind players. A tap
+  hops a ball into its own bucket.
+* Family faces in Peekaboo (PeekFamilyTest): `PeekModel(faces, faceVoice, hush)`; one face at a time, after `FACE_EVERY` animals. With no photos it behaves
+  exactly as before (tested), so face picks use their own `Random`.
+* End of playtime (Goodbye.kt, GoodbyeTest): the last 60 s dim and quiet the music, an owl waves for the last 12 s. The overlay never takes touches.
+* Seasons (Season.kt, SeasonTest): month + time-zone id decide the season on the device, no lookups. Nothing falls in Calm mode. `PlayOptions.seasons` switches it.
+* Play log (PlayLog.kt, PlayLogTest): seconds per game per day in Prefs `playlog`, 7 days, only while touched in the last minute; not Bedtime or the menu. It must
+  never leave the phone.
 * The sticker scene (Book › Play scene) is saved as text in Prefs `scene` (`Scene` in Discoveries.kt).
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.
 * **Signing:** must stay `~/.android/debug.keystore`, cert SHA-256 `65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f`.

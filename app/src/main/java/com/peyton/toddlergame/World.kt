@@ -25,10 +25,10 @@ import kotlin.math.*
 enum class Area(val modes: List<Mode>) {
   FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH, Mode.ZOO)),
   POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES)),
-  FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO)),
+  FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO, Mode.SORT)),
   STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN)),
-  ART(listOf(Mode.PAINT, Mode.FIREWORKS)),
-  HOME(listOf(Mode.FAMILY, Mode.WHERE, Mode.BEDTIME)),
+  ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW)),
+  HOME(listOf(Mode.FAMILY, Mode.WHERE, Mode.HIDE, Mode.BEDTIME)),
   /** v14 sticker book: always there (it isn't a game a parent switches off). */
   BOOK(listOf(Mode.BOOK));
   companion object { fun of(m: Mode): Area? = entries.firstOrNull { m in it.modes } }
@@ -142,7 +142,7 @@ fun WorldScreen(enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPi
 
 @Composable
 internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPick: (Mode) -> Unit, sink: SoundSink = GameSound) {
-  val garden = remember { Garden() }
+  val garden = remember { Garden() }; val season = remember { Season.now() }
   val pick by rememberUpdatedState(onPick); val setFocus by rememberUpdatedState(onFocus)
   var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
   val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.15f) { opening = null; pick(mo) } } }   // a quick pop, then the iris (App) takes her in
@@ -157,22 +157,23 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
       WorldTap.Back -> { sink.play(Sfx.whoosh, 0.3f); setFocus(null) }
       WorldTap.Nothing -> sink.play(Sfx.bells[(p.x / max(1f, m.w) * 9).toInt().coerceIn(0, 9)], 0.25f)
     }
-  }, onMove = { _, p -> garden.follow(p, m.t) })) { drawWorld(m, time.value); if (m.focus == null && m.zoom < 0.1f) garden.draw(this, m) }
+  }, onMove = { _, p -> garden.follow(p, m.t) })) { drawWorld(m, time.value, season); if (m.focus == null && m.zoom < 0.1f) garden.draw(this, m) }
   if (focus == null) PinRow(enabled, onPick)
 }
 
 /** The world as drawn: the whole scene zooming toward the place she walked into, then that place's cards. */
-internal fun DrawScope.drawWorld(m: WorldModel, t: Float) {
+internal fun DrawScope.drawWorld(m: WorldModel, t: Float, season: Season? = null) {
   m.fit(size.width, size.height)   // the size being drawn, not one remembered from composition (a phone's first frame draws before that catches up)
   val z = m.zoom
   val fr = m.lastFocus?.let { f -> m.places.firstOrNull { it.first == f }?.second }
   val pivot = fr?.center ?: center; val k = 1f + z * 1.6f
   // the whole world, zooming toward the place she walked into
-  scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f)
+  scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f); season?.let { seasonGround(it, t) }
     drawTrail(m.places)
     m.places.forEachIndexed { i, (a, r) -> val since = t - (m.pressAt[a] ?: -10f)
       val s = 1f + (if (since < 0.6f) 0.1f * exp(-since * 7f) * sin(since * 24f) else 0f) + (if (m.focus == null) 0.015f * sin(t * 1.4f + i) else 0f)
       scale(s, s, r.center) { drawLandmark(a, r, t, if (m.lastFocus == null || m.lastFocus == a) 1f else 1f - z) } } }
+  if (season != null && z < 0.5f) seasonAir(season, t)
   if (z > 0.01f) {
     drawRect(Color.White.copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
     m.cards.forEachIndexed { i, (mo, r) -> val since = t - (m.pressAt[mo] ?: -10f)

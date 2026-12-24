@@ -35,7 +35,7 @@ val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9,
  *  parent can still start it from Parent settings. */
 enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
-  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME, TRAIN, ZOO,
+  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME, TRAIN, ZOO, HIDE, SHADOW, SORT,
   /** v14 sticker book: not a tile; opened from the world's book or the tile menu's book button. */
   BOOK(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
@@ -85,6 +85,8 @@ object Prefs {
   /** Ball pit: gravity follows the phone's tilt (default) vs always straight down. */
   var ballTilt: Boolean get() = sp?.getBoolean("btilt", true) ?: true; set(v) { sp?.edit()?.putBoolean("btilt", v)?.apply() }
   var balloonStream: Boolean get() = sp?.getBoolean("bstream", true) ?: true; set(v) { sp?.edit()?.putBoolean("bstream", v)?.apply() }
+  /** Seconds played per game and day, for the parent summary ([PlayLog]). */
+  internal var playLog: PlayLog get() = try { PlayLog.parse(sp?.getString("playlog", null)) } catch (_: Exception) { PlayLog() }; set(v) { sp?.edit()?.putString("playlog", v.format())?.apply() }
   /** Times each mode was opened from the menu ("BALLOONS=12,..."), see [Favorites]. Local only; bad or missing data reads as empty. */
   var playCounts: Map<Mode, Int>
     get() = try { Favorites.parse(sp?.getString("plays", null)) } catch (_: Exception) { emptyMap() }

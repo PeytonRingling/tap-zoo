@@ -44,6 +44,7 @@ val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), M
   Mode.AQUARIUM to (Color(0xFF8FE3FF) to Color(0xFF4E8DF0)), Mode.BUBBLES to (Color(0xFFC8F3FF) to Color(0xFF7FD3F5)),
   Mode.DRUMS to (Color(0xFFFFE1D2) to Color(0xFFFFB9A0)), Mode.PEEKABOO to (Color(0xFFFFF3CF) to Color(0xFFFFD9A8)),
   Mode.ZOO to (Color(0xFFFFF1BB) to Color(0xFF83DEAC)),
+  Mode.HIDE to (Color(0xFFCDEEFF) to Color(0xFFA8DB8C)), Mode.SHADOW to (Color(0xFFFFF4DC) to Color(0xFFC9BCF7)), Mode.SORT to (Color(0xFFEAF6FF) to Color(0xFFFFD2A8)),
   Mode.TRAIN to (Color(0xFFA0E4FF) to Color(0xFFFFEAB3)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)),
   Mode.BOOK to (Color(0xFFFFF4E0) to Color(0xFFFFD9C7)))
@@ -110,6 +111,18 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         val pw = d.width * (1 - o * 0.88f); drawRect(Color(0xFFE25A4C), d.topLeft, Size(pw, d.height)); drawRect(Color(0xFFFFF7EC), d.topLeft, Size(pw, d.height), style = Stroke(s * 0.015f))
         drawLine(Color(0xFFFFF7EC), d.topLeft, Offset(d.left + pw, d.bottom), s * 0.012f); drawLine(Color(0xFFFFF7EC), Offset(d.left, d.bottom), Offset(d.left + pw, d.top), s * 0.012f) }
       Mode.ZOO -> zooBadge(c, s * .34f, t)
+      Mode.HIDE -> { val y = (sin(t * 1.8f) * 0.5f + 0.5f); val b = Rect(rc.left + s * 0.12f, rc.top + s * 0.34f, rc.right - s * 0.12f, rc.bottom - s * 0.06f)
+        drawCritter(Critter.MONKEY, Offset(c.x, b.top + s * 0.2f - y * s * 0.16f), s * 0.17f, Offset(0f, 0.3f), 0f, y * 0.5f)
+        drawBush(b, Color(0xFF4DB35A), if (y < 0.3f) sin(t * 30f) * 3f else 0f) }
+      Mode.SHADOW -> { val k = (t * 0.45f) % 1f; val e = ((k - 0.15f) / 0.4f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+        val to = c + Offset(s * 0.17f, -s * 0.1f); val from = c + Offset(-s * 0.2f, s * 0.2f)
+        drawShadowOf(Critter.ELEPHANT, to, s * 0.17f, Color(0xFF6A5F9C))
+        drawCritter(Critter.ELEPHANT, from + (to - from) * e, s * 0.17f, Offset.Zero, 0f, if (e >= 1f) 0.7f else 0f) }
+      Mode.SORT -> { val k = (t * 0.6f) % 1f; val bw = s * 0.36f
+        for (i in 0 until 2) { val bx = rc.left + s * (0.28f + i * 0.44f); val b = Rect(bx - bw / 2, rc.bottom - s * 0.42f, bx + bw / 2, rc.bottom - s * 0.1f)
+          val mine = (t * 0.6f).toInt() % 2 == i
+          if (mine) drawSortBall(i, Offset(bx, rc.top + s * 0.16f + (b.top - rc.top - s * 0.12f) * k * k), s * 0.09f)
+          drawSortBucket(b, i, if (mine && k > 0.8f) 1f else 0f) } }
       Mode.TRAIN -> locomotive(c, s * 0.39f, t * 2f)
       Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
         for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.93f - bs * (i + 0.5f))
@@ -174,8 +187,13 @@ internal class MenuModel {
         return listOf(hero) + grid
       }
       val options = listOf(0.36f, 0.32f, 0.28f, 0.24f, 0.2f, 0.16f).flatMap { f -> listOf(layout(f, 0f, 0f), layout(f, gear, 0f), layout(f, 0f, gear), layout(f, 0f, 0f, skipGear = true)) }
+      // 23 tiles (v14.7) on a phone held sideways: no big hero, all tiles alike in even rows, the cell under the gear left empty
+      fun even(): List<Rect> { val y0 = pad * 0.5f
+        val cells = Layout.grid(n + 1, w, h - y0, pad * 0.4f, square = true).map { it.translate(Offset(0f, y0)) }
+        val g = cells.indexOfFirst { it.overlaps(gearRect) }; return cells.filterIndexed { i, _ -> i != (if (g >= 0) g else cells.lastIndex) } }
       val clear = options.filter { o -> o.none { it.overlaps(gearRect) } }.ifEmpty { options }
-      if (clear[0].drop(1).all { it.width >= clear[0][0].width * 0.3f }) clear[0] else clear.maxBy { it[1].width }
+      val best = if (clear[0].drop(1).all { it.width >= clear[0][0].width * 0.3f }) clear[0] else clear.maxBy { it[1].width }
+      if (gear > 0f && best[1].width < gear * 91f / 80f) listOf(best, even()).filter { o -> o.none { it.overlaps(gearRect) } }.maxByOrNull { o -> o.minOf { it.width } } ?: best else best
     } else {
       // 13+ tiles (v13.5 has 14): a smaller hero leaves the grid room for 90 dp tiles on the folded Fold. v13.9 (17+ tiles): the
       // hero shrinks step by step until the grid tiles are at least 91 dp (the gear is 80 dp, so it gives the density; without a
@@ -288,6 +306,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       Box(Modifier.testTag("favorites_reset").background(if (favReset) Color(0xFFE4E2F2) else Color(0xFF4D96FF), RoundedCornerShape(14.dp))
         .clickable { Prefs.resetFavorites(); favReset = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         BasicText(if (favReset) "Favorites reset" else "Reset favorites", style = label.copy(color = if (favReset) Color(0xFF666677) else Color.White, fontSize = 15.sp)) }
+      PlaySummary(label)
       ParentOptions(enabled)
       // Wraps onto a second line instead of scrolling sideways, so every switch (Pond is the 5th) is always visible.
       @OptIn(ExperimentalLayoutApi::class)

@@ -77,6 +77,7 @@ object BgMusic {
   /** Whether the player is actually playing (tests). */
   internal fun isPlaying() = try { mp?.isPlaying == true } catch (_: Exception) { false }
   fun setFade(f: Float) { fadeK = f; apply() }
+  internal fun fade() = fadeK
   /** Called from any thread whenever a sound effect starts. */
   fun duck() { h.post { ducker.duck(SystemClock.uptimeMillis()); if (!ticking) { ticking = true; lastTick = SystemClock.uptimeMillis(); h.post(tick) } } }
   fun refresh() = apply()

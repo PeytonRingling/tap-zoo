@@ -47,6 +47,28 @@ class FoldResizeTest {
     m.loose.forEach { assertEquals("on the new floor", m.floor() - m.size() / 2, it.y, m.size() * 0.1f); assertTrue(it.x in 0f..W) }
   }
 
+  @Test fun shadowMatchPiecesStayOnScreenAndPlayable() {
+    val m = ShadowModel(FakeSink(), Random(4)); m.resize(W, H); loop(0.2f) { m.step(1 / 60f) }
+    val q = m.pieces[0]; m.down(1, Offset(q.x, q.y)); m.move(1, Offset(W * 0.9f, H * 0.6f))
+    m.resize(FW, FH); assertTrue(q.x in 0f..FW && q.y in 0f..FH)
+    val c = m.shadow(q.spot); m.move(1, c); m.up(1); assertTrue("still drops home after the fold", q.placed)
+    loop(1f) { m.step(1 / 60f) }; m.pieces.forEach { val to = if (it.placed) m.shadow(it.spot) else m.home(it.slot); assertEquals(to.x, it.x, 2f); assertEquals(to.y, it.y, 2f) }
+  }
+
+  @Test fun sortBallsLandInTheMovedBuckets() {
+    val m = SortModel(FakeSink(), Random(4)); m.resize(FW, FH); loop(0.2f) { m.step(1 / 60f) }
+    val b = m.balls[0]; m.down(1, Offset(b.x, b.y)); m.up(1); loop(0.2f) { m.step(1 / 60f) }   // mid-hop
+    m.resize(W, H); loop(0.6f) { m.step(1 / 60f) }; assertTrue(b.inside)
+    m.balls.filter { !it.inside }.forEach { assertTrue(it.x in 0f..W && it.y in 0f..H); m.down(2, m.home(it.slot)); m.up(2); loop(0.6f) { m.step(1 / 60f) } }
+    assertNotNull(m.doneAt)
+  }
+
+  @Test fun bushesFollowTheScreenMidRound() {
+    val m = HideModel(FakeSink(), Random(4)); m.resize(W, H); loop(1f) { m.step(1 / 60f) }; val n = m.rects.size; val at = m.where
+    m.resize(FW, FH); assertEquals(n, m.rects.size); assertEquals(at, m.where)
+    m.touch(m.rects[at].center); assertNotNull(m.foundAt)
+  }
+
   @Test fun ballsKeepTheirSizeRelativeToTheScreen() {
     for ((a, b) in listOf((W to H) to (FW to FH), (FW to FH) to (W to H))) {
       val m = BallPitModel(FakeSink(), Random(3)); m.w = a.first; m.h = a.second

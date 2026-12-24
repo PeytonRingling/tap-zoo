@@ -1,0 +1,82 @@
+package com.peyton.toddlergame
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.max
+
+/** How long each game was played on each of the last [DAYS] days (PlayLogTest), for the parent summary. Kept on the phone only, as
+ *  `day:MODE=secs,MODE=secs;day:...` in Prefs `playlog`; bad pieces are skipped, older days are dropped. */
+internal data class PlayLog(val days: Map<Long, Map<Mode, Int>> = emptyMap()) {
+  fun add(day: Long, mode: Mode, secs: Int): PlayLog {
+    if (secs <= 0) return this
+    val today = days[day].orEmpty()
+    return PlayLog((days + (day to (today + (mode to ((today[mode] ?: 0) + secs).coerceAtMost(DAY_MAX))))).filterKeys { it in day - DAYS + 1..day + 1 })   // + 1: flying west can turn the date back a day
+  }
+  /** Seconds per game over the week ending [today], most played first. */
+  fun week(today: Long): List<Pair<Mode, Int>> = days.filterKeys { it in today - DAYS + 1..today }.values.flatMap { it.entries }
+    .groupBy({ it.key }, { it.value }).map { (m, s) -> m to s.sum() }.sortedByDescending { it.second }
+  fun day(d: Long) = days[d].orEmpty().values.sum()
+  fun format() = days.entries.sortedBy { it.key }.joinToString(";") { (d, m) -> "$d:" + m.entries.joinToString(",") { "${it.key.name}=${it.value}" } }
+  companion object {
+    const val DAYS = 7; const val DAY_MAX = 86_400
+    fun parse(raw: String?): PlayLog = PlayLog(raw.orEmpty().split(';').mapNotNull { part ->
+      val day = part.substringBefore(':', "").toLongOrNull() ?: return@mapNotNull null
+      val games = part.substringAfter(':').split(',').mapNotNull { g ->
+        val m = Mode.entries.firstOrNull { it.name == g.substringBefore('=') }; val s = g.substringAfter('=', "").toIntOrNull()
+        if (m == null || s == null || s !in 1..DAY_MAX) null else m to s }.toMap()
+      if (games.isEmpty()) null else day to games }.toMap())
+    fun text(secs: Int): String { val m = (secs + 30) / 60; return when { secs <= 0 -> "0 min"; m < 1 -> "under a minute"; m < 60 -> "$m min"; m % 60 == 0 -> "${m / 60} h"; else -> "${m / 60} h ${m % 60} min" } }
+  }
+}
+
+/** Collects play seconds and saves them every [EVERY] seconds, or when the game changes. Only time with a touch in the last minute counts
+ *  ([idle] = seconds since the last one), so a phone left on the sofa isn't "played". */
+internal class PlayCounter(private val today: () -> Long = { java.time.LocalDate.now().toEpochDay() }, private val load: () -> PlayLog = { Prefs.playLog }, private val save: (PlayLog) -> Unit = { Prefs.playLog = it }) {
+  companion object { const val EVERY = 10f; const val IDLE = 60f }
+  private var mode: Mode? = null; private var secs = 0f
+  fun tick(m: Mode?, dt: Float, idle: Float) {
+    if (m != mode) { flush(); mode = m }
+    if (m == null || m == Mode.BEDTIME || idle > IDLE || !dt.isFinite() || dt <= 0f) return
+    secs += dt.coerceAtMost(5f)
+    if (secs >= EVERY) flush()
+  }
+  fun flush() { val m = mode; val s = secs.toInt(); if (m != null && s > 0) { save(load().add(today(), m, s)); secs -= s } else if (m == null) secs = 0f }
+}
+
+/** Plain names for the parent settings. */
+internal val Mode.label: String get() = when (this) {
+  Mode.BALLPIT -> "Ball pit"; Mode.FLAP -> "Lift the flap"; Mode.WHERE -> "Where's the cow?"; Mode.HIDE -> "Who's hiding?"; Mode.SHADOW -> "Shadow match"
+  Mode.SORT -> "Color sorting"; Mode.POND -> "Splash pond"; Mode.BLOCKS -> "Block tower"; Mode.FEED -> "Feed the monster"; Mode.WASH -> "Wash the animals"; Mode.BOOK -> "Sticker book"
+  else -> name.lowercase().replaceFirstChar { it.uppercase() }
+}
+
+@Composable
+internal fun PlaySummary(label: TextStyle) {
+  var log by remember { mutableStateOf(Prefs.playLog) }
+  val today = remember { java.time.LocalDate.now().toEpochDay() }
+  val week = log.week(today); val small = TextStyle(fontSize = 14.sp, color = Color(0xFF666677))
+  Column(Modifier.testTag("play_summary"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    BasicText("Playtime this week", style = label)
+    if (week.isEmpty()) BasicText("Nothing yet. Minutes in each game show up here, kept only on this phone.", style = small)
+    else {
+      BasicText("${PlayLog.text(week.sumOf { it.second })} in the last 7 days, ${PlayLog.text(log.day(today))} today. Kept only on this phone.", style = small)
+      val most = max(1, week[0].second)
+      for ((m, s) in week.take(5)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText(m.label, style = small.copy(color = Color(0xFF333344)), modifier = Modifier.width(130.dp))
+        Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((s / most.toFloat()).coerceIn(0.03f, 1f)).height(12.dp).background(Color(0xFF6BCB77), RoundedCornerShape(6.dp))) }
+        BasicText(PlayLog.text(s), style = small)
+      }
+      Chip("Clear playtimes") { Prefs.playLog = PlayLog(); log = PlayLog() }
+    }
+  }
+}
