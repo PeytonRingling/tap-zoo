@@ -94,10 +94,16 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var screen by remember { mutableStateOf(start?.let { runCatching { Mode.valueOf(it) }.getOrNull() }) }
   var settings by remember { mutableStateOf(start == "SETTINGS" && !PlayOptions.hasPin) }
   var gate by remember { mutableStateOf(false) }
-  var expired by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-  var elapsed by androidx.compose.runtime.saveable.rememberSaveable(PlayOptions.minutes) { mutableStateOf(0f) }
+  // playtime: per session it lives in this activity; per day it carries on from what was used today (DayUse)
+  var expired by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlayOptions.daily && PlayOptions.minutes > 0 && DayUse.read() >= PlayOptions.minutes * 60) }
+  var elapsed by androidx.compose.runtime.saveable.rememberSaveable(PlayOptions.minutes, PlayOptions.daily) { mutableStateOf(if (PlayOptions.daily) DayUse.read() else 0f) }
+  var playDay by androidx.compose.runtime.saveable.rememberSaveable { mutableLongStateOf(DayUse.today()) }
+  fun newDay() { val d = DayUse.today(); if (d != playDay) { playDay = d; if (PlayOptions.daily) { elapsed = 0f; expired = false } } }
   fun parents() { if (PlayOptions.hasPin) gate = true else settings = true }
-  fun resumePlay() { if (expired) elapsed = 0f; expired = false; settings = false; onLock(true) }
+  fun resumePlay() {
+    elapsed = DayUse.afterSettings(elapsed, PlayOptions.minutes, expired); if (PlayOptions.daily) DayUse.write(elapsed)
+    expired = false; settings = false; onLock(true)
+  }
   // v14: home is the play world unless a parent picked the tile menu; "MENU"/"WORLD" force one (screenshots, tests).
   var homeMap by remember { mutableStateOf(when (start) { "MENU" -> false; "WORLD" -> true; else -> Prefs.homeMap }) }
   var area by remember { mutableStateOf<Area?>(null) }
@@ -128,13 +134,13 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
   var musicVol by remember { mutableIntStateOf(Prefs.musicVolume) }
   val ctx = androidx.compose.ui.platform.LocalContext.current
-  LaunchedEffect(Unit) { Photos.loadAsync(ctx.applicationContext) }
+  LaunchedEffect(Unit) { Photos.loadAsync(ctx.applicationContext); WordPhotos.loadAsync(ctx.applicationContext) }
   val archive = rememberFamilyArchive()
   // Bedtime looks after the screen itself (it lets the phone sleep once everyone is asleep)
   LaunchedEffect(awake.value, expired, screen) { if (screen != Mode.BEDTIME) Awake.apply((ctx as? android.app.Activity)?.window, awake.value && !expired) }
-  SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.HIDE, Mode.FAMILY, Mode.PIANO) }
+  SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.HIDE, Mode.FAMILY, Mode.WORDS, Mode.PIANO) }
   SessionClock(!settings && !gate && !expired && screen != Mode.BEDTIME && PlayOptions.minutes > 0) { seconds ->
-    elapsed += seconds
+    newDay(); elapsed += seconds; if (PlayOptions.daily) DayUse.write(elapsed)
     if (elapsed >= PlayOptions.minutes * 60) {
       expired = true; iris = null; screen = null; area = null
     }
@@ -152,6 +158,8 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     if (!expired && pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
   }
   val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+  // opened again on another day: the rest is over
+  LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { newDay() } }
   LaunchedEffect(lifecycle, screen, settings, gate, expired) {
     if (!StarBank.earns(screen) || settings || gate || expired) return@LaunchedEffect
     lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -200,20 +208,25 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.HIDE -> HideScreen()
         Mode.SHADOW -> ShadowScreen()
         Mode.SORT -> SortScreen()
+        Mode.WORDS -> WordsScreen()
+        Mode.TOGETHER -> TogetherScreen()
+        Mode.COUNT -> CountScreen()
+        Mode.DRESS -> DressScreen()
+        Mode.BARN -> BarnScreen()
         Mode.BLOCKS -> BlocksScreen()
         Mode.WHERE -> WhereScreen()
         Mode.FAMILY -> FamilyScreen()
         Mode.BOOK -> BookScreen()
       }
     }
-    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.HIDE && screen != Mode.FAMILY && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
+    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.HIDE && screen != Mode.FAMILY && screen != Mode.WORDS && screen != Mode.BARN && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (ending) GoodbyeOverlay(left)
     if (!expired) StarToast(earned, bank.stars)   // home too: the hidden tree and the clouds there give stars
     celebration?.let { s -> key(s) { StickerCelebration(s) { celebration = null } } }
     if (!expired && screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }
-    if (expired) RestScreen()
+    if (expired) RestScreen(PlayOptions.daily)
     if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { parents() }
     else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); go(null) }
     iris?.let { ir -> IrisOverlay(ir, onSwap = { AnimalSounds.dropPending(); screen = it }, onDone = { iris = null }) }

@@ -222,7 +222,7 @@ internal fun DrawScope.drawMonster(c: Offset, r: Float, open: Float, look: Offse
 fun FeedScreen() { FeedScreenFor(remember { FeedModel() }) }
 
 @Composable
-internal fun FeedScreenFor(m: FeedModel) {
+internal fun FeedScreenFor(m: FeedModel, season: Season? = Season.now()) {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }
     .multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
@@ -243,6 +243,7 @@ internal fun FeedScreenFor(m: FeedModel) {
         bloom + Offset(cos(j * 1.257f), sin(j * 1.257f)) * (mm * .016f))
       drawCircle(Pal.sun, mm * .012f, bloom)
     }
+    season?.let { feedSeason(it, t) }
     val target = m.foods.firstOrNull { it.state == FoodState.FLYING || it.state == FoodState.HELD }
     val look = target?.let { val d = Offset(it.x - m.monster.x, it.y - m.monster.y); d / max(1f, d.getDistance()) } ?: Offset(sin(t * 0.7f) * 0.6f, -0.3f)
     val g = t - m.giggleAt; val ch = t - m.chompAt

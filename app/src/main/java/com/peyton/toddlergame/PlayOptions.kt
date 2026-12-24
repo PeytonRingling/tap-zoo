@@ -32,9 +32,11 @@ internal object PlayOptions {
   var calm by mutableStateOf(false)
   var adaptive by mutableStateOf(false)
   var minutes by mutableIntStateOf(0)
+  /** [minutes] is for the whole day ([DayUse]) instead of for one session. */
+  var daily by mutableStateOf(false)
   var pins by mutableStateOf(emptyList<Mode>())
   var slowMotion = true
-  /** Snow, leaves or flowers on the world map, by the phone's date ([Season]). */
+  /** Snow, leaves or flowers on the world map and in three games, by the phone's date ([Season]). */
   var seasons by mutableStateOf(true)
   var hasPin by mutableStateOf(false)
   fun load() {
@@ -42,13 +44,14 @@ internal object PlayOptions {
     calm = p.getBoolean("calm", false)
     adaptive = p.getBoolean("adaptive", false)
     minutes = p.getInt("limit", 0)
+    daily = p.getBoolean("limitdaily", false)
     seasons = p.getBoolean("seasons", true)
     pins = p.getString("pinned", "")!!.split(",").mapNotNull { n -> Mode.TILES.find { it.name == n } }
     hasPin = p.contains("parentCode")
   }
   fun pinnedFirst(list: List<Mode>) = pins.filter { it in list } + list.filterNot { it in pins }
   fun save() {
-    Prefs.sp?.edit()?.putBoolean("calm", calm)?.putBoolean("adaptive", adaptive)?.putInt("limit", minutes)?.putBoolean("seasons", seasons)
+    Prefs.sp?.edit()?.putBoolean("calm", calm)?.putBoolean("adaptive", adaptive)?.putInt("limit", minutes)?.putBoolean("limitdaily", daily)?.putBoolean("seasons", seasons)
       ?.putString("pinned", pins.joinToString(",") { it.name })?.apply()
     Audio.volume = Prefs.volumeGain(Prefs.volume)
     BgMusic.musicGain = Prefs.volumeGain(Prefs.musicVolume)
@@ -92,16 +95,24 @@ internal object PlayOptions {
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Chip("Calm mode " + if (o.calm) "on" else "off", o.calm) { o.calm = !o.calm; o.save() }
     Chip("Adaptive play " + if (o.adaptive) "on" else "off", o.adaptive) { o.adaptive = !o.adaptive; o.save() }
-    Chip("Seasons on the map " + if (o.seasons) "on" else "off", o.seasons) { o.seasons = !o.seasons; o.save() }
+    Chip("Seasons " + if (o.seasons) "on" else "off", o.seasons) { o.seasons = !o.seasons; o.save() }
     Chip(if (o.hasPin) "Remove parent PIN" else "Set parent PIN", o.hasPin) {
       if (o.hasPin) scope.launch { o.setCode(null) } else pin = true
     }
   }
-  BasicText("Adaptive play adds optional challenges in Where, Feed, Piano, Blocks, Balloons and Family. Turn it off for free play.")
-  BasicText("Playtime per session • Bedtime and parent settings pause the timer. The last minute dims gently and an owl waves goodbye.")
+  BasicText("Adaptive play adds optional challenges in Where, Feed, Piano, Blocks, Balloons and Family, and fits the number of choices in Who's hiding?, Shadow match and Color sorting to how play is going. Turn it off for free play.")
+  BasicText("Seasons follow the phone's date on the map and in Splash pond, Block tower and Feed the monster.")
+  BasicText("Playtime • Bedtime and parent settings pause the timer. The last minute dims gently and an owl waves goodbye.")
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (m in listOf(0, 10, 15, 20, 30)) Chip(if (m == 0) "Off" else "$m min", o.minutes == m) { o.minutes = m; o.save() }
+    for (m in if (o.daily) listOf(0, 15, 30, 45, 60) else listOf(0, 10, 15, 20, 30)) Chip(if (m == 0) "Off" else "$m min", o.minutes == m) { o.minutes = m; o.save() }
   }
+  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    for (d in listOf(false, true)) Chip(if (d) "Each day" else "Each session", o.daily == d) {
+      if (o.daily != d) { o.daily = d; if (o.minutes > 0) o.minutes = if (d) 30 else 20; o.save() }
+    }
+  }
+  BasicText(if (o.daily) "Counts all play today and starts fresh tomorrow. When it's used up, opening these settings and going back to play gives another full turn."
+    else "Starts again when the app is opened again.")
   Chip("Pin favorite games (" + o.pins.size + "/3)", fav) { fav = !fav }
   if (fav) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     for (m in Mode.TILES.filter { it in enabled }) Chip(m.label, m in o.pins) {
@@ -175,14 +186,14 @@ internal object PlayOptions {
   }
 }
 
-@Composable internal fun RestScreen() {
+@Composable internal fun RestScreen(daily: Boolean = false) {
   Box(Modifier.fillMaxSize().background(Color(0xFF203257)), contentAlignment = Alignment.Center) {
     // the owl from the goodbye has fallen asleep; a still picture, so the phone can rest too
     Canvas(Modifier.fillMaxSize()) { val mm = size.minDimension
       for (i in 0 until 9) drawStar(Offset(size.width * ((i * 0.37f + 0.11f) % 1f), size.height * ((i * 0.23f + 0.07f) % 0.35f)), mm * 0.009f, Color.White.copy(alpha = 0.6f))
       drawCircle(Color(0xFFFFF1B8), mm * 0.07f, Offset(size.width * 0.82f, mm * 0.17f))
       drawCritter(Critter.OWL, Offset(size.width / 2, size.height - mm * 0.18f), mm * 0.13f, Offset.Zero, 1f, 0f) }
-    BasicText("Time for a little rest\n\nHold the gear to start again", style = TextStyle(color = Color.White, fontSize = 21.sp))
+    BasicText(if (daily) "All done for today\n\nHold the gear for another turn" else "Time for a little rest\n\nHold the gear to start again", style = TextStyle(color = Color.White, fontSize = 21.sp))
   }
 }
 

@@ -70,10 +70,17 @@ internal class PaintModel(private val sink: SoundSink = GameSound, private val r
 
 @Composable
 fun PaintScreen() {
-  val m = remember { PaintModel() }
-  val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
-  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = m::down, onMove = m::move, onUp = m::up)) {
-    val t = time.value; m.w = size.width; m.h = size.height
+  val m = remember { PaintModel() }; val mix = remember { MixModel() }; var mixing by remember { mutableStateOf(false) }
+  // the round button (top right) turns the canvas into a mixing palette and back
+  val side = 92f * androidx.compose.ui.platform.LocalDensity.current.density
+  fun button() = androidx.compose.ui.geometry.Rect(m.w - side * 1.08f, side * 0.08f, m.w - side * 0.08f, side * 1.08f)
+  val time = rememberTicker { dt, t -> m.t = t; m.step(dt); if (mixing) mix.step(dt) }
+  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { id, p ->
+    if (button().contains(p)) { m.active.keys.toList().forEach(m::up); mix.drop(); mixing = !mixing; m.lastTouch = m.t; GameSound.play(Sfx.chime, 0.4f); GameSound.haptic() }
+    else if (mixing) mix.down(id, p) else m.down(id, p)
+  }, onMove = { id, p -> if (mixing) mix.move(id, p) else if (id in m.active) m.move(id, p) }, onUp = { m.up(it); mix.up(it) })) {
+    val t = time.value; m.w = size.width; m.h = size.height; mix.resize(size.width, size.height, side * 1.1f)
+    if (mixing) { drawMixing(mix); drawMixButton(button(), true, t); return@Canvas }
     modeBackdrop(Color(0xFF0B0B2E), Color(0xFF3A0F4F), t, night = true, calm = true)   // nothing moving behind her drawing
     m.stars.forEachIndexed { i, s -> drawCircle(Color.White.copy(alpha = 0.25f + 0.25f * sin(t * 2f + i)), 2.5f + (i % 3), Offset(s.x * size.width, s.y * size.height)) }
     val base = min(size.width, size.height) * 0.035f
@@ -94,5 +101,6 @@ fun PaintScreen() {
     m.parts.draw(this)
     if (t - m.lastTouch > 6f) { val c = Offset(size.width / 2 + cos(t * 1.5f) * base * 6, size.height / 2 + sin(t * 3f) * base * 3)
       drawCircle(Color.hsv((t * 60f) % 360f, 0.7f, 1f).copy(alpha = 0.5f), base, c); drawHand(c, base * 1.6f, 1f) }
+    drawMixButton(button(), false, t)
   }
 }

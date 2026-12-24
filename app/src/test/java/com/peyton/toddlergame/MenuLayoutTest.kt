@@ -11,7 +11,7 @@ class MenuLayoutTest {
   private val gearPx = 80f * 3   // 80 dp at xxhdpi
 
   @Test fun everyTileFitsEveryScreen() {
-    assertEquals(11 + V13_5_NEW.size + V13_9_NEW.size + 2 + V14_7_NEW.size, Mode.TILES.size)
+    assertEquals(11 + V13_5_NEW.size + V13_9_NEW.size + 2 + V14_7_NEW.size + V14_8_NEW.size, Mode.TILES.size)
     for (n in 2..Mode.TILES.size) for ((screen, wh) in screens) {
       val name = "$screen ($n tiles)"
       val (w, h) = wh; val m = MenuModel().apply { this.w = w; this.h = h; this.gear = gearPx }

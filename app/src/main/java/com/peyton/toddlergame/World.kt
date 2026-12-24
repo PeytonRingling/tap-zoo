@@ -23,12 +23,12 @@ import kotlin.math.*
 /** The play world's places (v14, WorldTest). Every menu tile lives in exactly one place; a place shows only the games a parent left on
  *  (non-tile screens like the sticker book are always shown). */
 enum class Area(val modes: List<Mode>) {
-  FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH, Mode.ZOO)),
-  POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES)),
-  FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO, Mode.SORT)),
+  FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH, Mode.ZOO, Mode.BARN)),
+  POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES, Mode.COUNT)),
+  FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO, Mode.SORT, Mode.TOGETHER)),
   STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN)),
-  ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW)),
-  HOME(listOf(Mode.FAMILY, Mode.WHERE, Mode.HIDE, Mode.BEDTIME)),
+  ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW, Mode.DRESS)),
+  HOME(listOf(Mode.FAMILY, Mode.WORDS, Mode.WHERE, Mode.HIDE, Mode.BEDTIME)),
   /** v14 sticker book: always there (it isn't a game a parent switches off). */
   BOOK(listOf(Mode.BOOK));
   companion object { fun of(m: Mode): Area? = entries.firstOrNull { m in it.modes } }

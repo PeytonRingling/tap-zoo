@@ -284,14 +284,17 @@ private fun DrawScope.drawBlock(b: Block, s: Float, t: Float, alpha: Float = 1f)
 }
 
 @Composable
-fun BlocksScreen() {
-  val m = remember { BlocksModel() }
+fun BlocksScreen() = BlocksScreenFor(remember { BlocksModel() })
+
+@Composable
+internal fun BlocksScreenFor(m: BlocksModel, season: Season? = Season.now()) {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
     val t = time.value; m.w = size.width; m.h = size.height; val s = m.size(); val fl = m.floor()
     modeBackdrop(Color(0xFFFFF3D6), Color(0xFFFFE2EC), t)   // v14 house backdrop; the wooden floor still goes on top
     drawRect(Brush.verticalGradient(listOf(Color(0xFFE9B98A), Color(0xFFD69E6E)), fl, size.height), Offset(0f, fl), Size(size.width, size.height - fl))
     for (i in 0..8) drawLine(Color(0xFFC98E5E), Offset(size.width * i / 8f, fl), Offset(size.width * i / 8f, size.height), s * 0.02f)
+    season?.let { blocksSeason(it, t, fl) }
     // a soft rug under the tower
     drawOval(Color(0xFF9FD8F5).copy(alpha = 0.55f), Offset(m.towerX() - s * 1.5f, fl - s * 0.12f), Size(s * 3f, s * 0.4f))
     if (PlayOptions.adaptive) for (i in m.choices.indices) {

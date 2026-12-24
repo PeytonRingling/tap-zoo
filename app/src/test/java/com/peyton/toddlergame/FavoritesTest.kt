@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 class FavoritesTest {
   @get:Rule val rule = createComposeRule()
   private val c = ApplicationProvider.getApplicationContext<Context>()
-  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN + Mode.ZOO + V14_7_NEW
+  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN + Mode.ZOO + V14_7_NEW + V14_8_NEW
   private fun rawPrefs() = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
 
   @Before fun fresh() { rawPrefs().edit().clear().commit(); Prefs.init(c) }

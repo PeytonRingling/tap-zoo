@@ -118,6 +118,7 @@ internal class FamilyBoard(private val sink: SoundSink = GameSound, private val 
   /** [corner]: the home button's size in px and [least] the smallest a face may get to make room for it. */
   fun setup(n: Int, width: Float, height: Float, corner: Float = 0f, least: Float = 0f) {
     if (n == count && width == w && height == h && corner == this.corner) return
+    if (n != count) { bounceAt.clear(); talkUntil.clear() }
     count = n.coerceIn(0, MAX_FACES); w = width; h = height; this.corner = corner
     // tidy rows look calmer for a few faces; with many, the biggest faces win
     rects = if (count == 0 || !(w > 0f && h > 0f)) emptyList() else Layout.clearOfHome(w, h, corner, least) { aw, ah ->
@@ -141,12 +142,13 @@ internal class FamilyBoard(private val sink: SoundSink = GameSound, private val 
  *  or can't be played (the board then chimes). */
 internal object VoicePlayer {
   private var mp: MediaPlayer? = null
-  fun play(f: File): Float? {
+  /** [gain] softens it further (bedtime). */
+  fun play(f: File, gain: Float = 1f): Float? {
     stop()
     if (!f.isFile) return null
     return try {
       val p = MediaPlayer(); mp = p; p.setDataSource(f.path); p.prepare()
-      val v = Audio.volume.coerceIn(0f, 1f); p.setVolume(v, v)
+      val v = (Audio.volume * gain).coerceIn(0f, 1f); p.setVolume(v, v)
       p.setOnCompletionListener { it.release(); if (mp === it) mp = null }
       p.start()
       (p.duration / 1000f).takeIf { it > 0f } ?: 1f
@@ -210,7 +212,7 @@ internal class VoiceRecorder(private val c: Context, private val store: FamilySt
 
 /** Faces for the board and settings: every decodable photo, plus photos that exist but can't be decoded (shown as a friendly
  *  placeholder face so their voice still plays and a parent can delete them). */
-internal fun familyFaces(): List<Pair<File, ImageBitmap?>> = Photos.images.map { it.first to it.second } + Photos.broken.map { it to null }
+internal fun familyFaces(): List<Pair<File, ImageBitmap?>> = Photos.faces()
 
 @Composable
 fun FamilyScreen() {
@@ -313,84 +315,140 @@ internal fun DrawScope.drawPlaceholderFace(c: Offset, s: Float) {
   drawHeart(Offset(c.x + s * 0.4f, c.y + s * 0.4f), s * 0.07f, Pal.pink)
 }
 
-/** Parent settings › Family: add photos (system photo picker, no storage permission), record one short voice per photo, play it
- *  back, delete. The mic is asked for only when Record is tapped; a denial leaves photos working and explains how to allow it. */
-@Composable
-internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
-  val ctx = LocalContext.current; val act = ctx as? android.app.Activity
-  val store = remember { FamilyStore(ctx.filesDir) }
-  val recorder = remember { VoiceRecorder(ctx, store) }
-  var review by remember { mutableStateOf<File?>(null) }
-  var confirm by remember { mutableStateOf<File?>(null) }
-  var undo by remember { mutableStateOf<File?>(null) }
-  var recordingFor by remember { mutableStateOf<File?>(null) }
-  var pending by remember { mutableStateOf<File?>(null) }
-  var note by remember { mutableStateOf<String?>(null) }
-  var blocked by remember { mutableStateOf(false) }
-  var version by remember { mutableIntStateOf(0) }
-  DisposableEffect(Unit) { onDispose { recorder.stopQuietly(); VoicePlayer.stop(); review?.let { store.discard(it) } } }
-  fun finished(result: TakeResult) { if (result == TakeResult.REVIEW) review = recordingFor; recordingFor = null; version++; note = result.message }
-  val taping = recordingFor != null
-  DisposableEffect(taping) { onDispose { if (taping) BgMusic.hold(false) } }
-  fun startRecording(f: File) {
-    VoicePlayer.stop(); BgMusic.hold(true)   // or the menu music is in the recording for good
-    if (recorder.start(f) { ok -> finished(ok) }) { recordingFor = f; note = null; blocked = false }
-    else { BgMusic.hold(false); note = if (recorder.storageError) TakeResult.STORAGE.message
-      else "Couldn't start the microphone (another app may be using it). Try again in a moment." }
-  }
-  val granted = { androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED }
-  val askMic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
-    val f = pending; pending = null
-    if (ok && f != null) startRecording(f)
-    else { val m = Mic.state(false, true, act?.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO) ?: false); note = m.hint; blocked = m == Mic.BLOCKED }
-  }
-  fun record(f: File) {
-    if (review != null || undo != null) return
-    if (recordingFor == f) { finished(recorder.stop()); return }
-    if (recordingFor != null) { recorder.stopQuietly(); recordingFor = null }
-    val m = Mic.state(granted(), Prefs.micAsked, act?.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO) ?: false)
-    when (m) {
-      Mic.GRANTED -> startRecording(f)
-      Mic.ASK, Mic.ASK_AGAIN -> { Prefs.micAsked = true; pending = f; askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
+/** One recording at a time for all of Parent settings (family voices, "My words", goodnight and goodbye): asks for the mic only when Record
+ *  is tapped, holds the music, and lets the parent listen before saving. A take belongs to a [FamilyStore] and the file it is named after. */
+internal class Recording(private val ctx: Context, private val ask: () -> Unit) {
+  data class Take(val store: FamilyStore, val file: File)
+  /** Being recorded now / waiting to be kept or dropped. */
+  var now by mutableStateOf<Take?>(null); private set
+  var review by mutableStateOf<Take?>(null); private set
+  var note by mutableStateOf<String?>(null); private set
+  /** The store the last note is about, so it shows in the right section. */
+  var about by mutableStateOf<FamilyStore?>(null); private set
+  var blocked by mutableStateOf(false); private set
+  /** Goes up whenever a voice may have changed. */
+  var version by mutableIntStateOf(0); private set
+  private var pending: Take? = null; private var recorder: VoiceRecorder? = null
+  val idle get() = now == null && review == null
+  fun isNow(store: FamilyStore, f: File) = now?.let { it.store === store && it.file == f } == true
+
+  private val permission = android.Manifest.permission.RECORD_AUDIO
+  private fun granted() = androidx.core.content.ContextCompat.checkSelfPermission(ctx, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+  private fun rationale() = (ctx as? android.app.Activity)?.shouldShowRequestPermissionRationale(permission) ?: false
+
+  fun toggle(store: FamilyStore, f: File) {
+    if (review != null) return
+    if (isNow(store, f)) { recorder?.let { finished(it.stop()) }; return }
+    if (now != null) { recorder?.stopQuietly(); end() }
+    val take = Take(store, f); about = store
+    when (val m = Mic.state(granted(), Prefs.micAsked, rationale())) {
+      Mic.GRANTED -> start(take)
+      Mic.ASK, Mic.ASK_AGAIN -> { Prefs.micAsked = true; pending = take; ask() }
       Mic.BLOCKED -> { note = m.hint; blocked = true }
     }
   }
-  val small = TextStyle(fontSize = 14.sp, color = Color(0xFF666677))
+  fun answered(ok: Boolean) {
+    val take = pending; pending = null
+    if (ok && take != null) start(take) else { val m = Mic.state(false, true, rationale()); note = m.hint; blocked = m == Mic.BLOCKED }
+  }
+  private fun start(take: Take) {
+    VoicePlayer.stop(); BgMusic.hold(true)   // or the menu music is in the recording for good
+    val r = VoiceRecorder(ctx, take.store); recorder = r
+    if (r.start(take.file) { finished(it) }) { now = take; note = null; blocked = false }
+    else { BgMusic.hold(false); note = if (r.storageError) TakeResult.STORAGE.message else "Couldn't start the microphone (another app may be using it). Try again in a moment." }
+  }
+  private fun end() { if (now != null) BgMusic.hold(false); now = null }
+  private fun finished(result: TakeResult) { if (result == TakeResult.REVIEW) review = now; end(); version++; note = result.message }
+  fun listen() { review?.let { VoicePlayer.play(it.store.tmpFor(it.file)) } }
+  fun keep() { val t = review ?: return; VoicePlayer.stop(); review = null; version++; note = t.store.commit(t.file).message }
+  fun drop() { val t = review ?: return; VoicePlayer.stop(); t.store.discard(t.file); review = null }
+  fun delete(store: FamilyStore, f: File) { if (!idle) return; VoicePlayer.stop(); store.deleteVoice(f); version++ }
+  /** Leaving settings: nothing half-recorded stays behind. */
+  fun close() { recorder?.stopQuietly(); end(); VoicePlayer.stop(); drop() }
+}
+
+@Composable
+internal fun rememberRecording(): Recording {
+  val ctx = LocalContext.current
+  var answer by remember { mutableStateOf<(Boolean) -> Unit>({}) }
+  val askMic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { answer(it) }
+  val rec = remember { Recording(ctx) { askMic.launch(android.Manifest.permission.RECORD_AUDIO) } }
+  SideEffect { answer = rec::answered }
+  DisposableEffect(rec) { onDispose { rec.close() } }
+  rec.review?.let {
+    FamilyDialog("Listen before saving", { rec.drop() }, "Discard") {
+      Chip("Preview") { rec.listen() }
+      Chip("Save recording", true) { rec.keep() }
+    }
+  }
+  return rec
+}
+
+private val SMALL = TextStyle(fontSize = 14.sp, color = Color(0xFF666677))
+
+/** Record / Redo / Stop, and Play once there is a voice. */
+@Composable
+internal fun RecordButtons(rec: Recording, store: FamilyStore, f: File, tag: String, enabled: Boolean = true) {
+  val has = remember(f, rec.version) { store.hasVoice(f) }; val on = rec.isNow(store, f)
+  Pill(if (on) "■ Stop" else if (has) "● Redo" else "● Record", if (on) Color(0xFFFF5D5D) else Color(0xFFFFE3E3), if (on) Color.White else Color(0xFFD03030), Modifier.testTag(tag)) { if (enabled) rec.toggle(store, f) }
+  if (has && !on) Pill("▶ Play", Color(0xFFE3F6E8), Color(0xFF2E8B57)) { if (rec.idle) VoicePlayer.play(store.voiceFor(f)) }
+}
+
+/** A small round button in Parent settings. */
+@Composable
+internal fun Pill(text: String, back: Color, ink: Color, modifier: Modifier = Modifier, click: () -> Unit) {
+  Box(modifier.background(back, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = click).padding(horizontal = 10.dp, vertical = 6.dp)) {
+    BasicText(text, style = SMALL.copy(color = ink, fontWeight = FontWeight.Bold)) }
+}
+
+/** What the mic or the storage has to say, in the section it belongs to. */
+@Composable
+internal fun RecordingNote(rec: Recording, store: FamilyStore, say: String) {
+  val ctx = LocalContext.current
+  if (rec.now?.store === store) BasicText("Recording… $say (up to 4 seconds), then tap Stop.", style = SMALL)
+  if (rec.about !== store) return
+  rec.note?.let { BasicText(it, style = SMALL.copy(color = Color(0xFFB04040)), modifier = Modifier.testTag("family_note")) }
+  if (rec.blocked) Box(Modifier.background(Color(0xFFE4E2F2), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
+      runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }
+    .padding(horizontal = 14.dp, vertical = 8.dp)) { BasicText("Open app settings", style = SMALL.copy(color = Color(0xFF333344), fontWeight = FontWeight.Bold)) }
+}
+
+/** Parent settings › Family: add photos (system photo picker, no storage permission), record one short voice per photo, play it
+ *  back, delete. The mic is asked for only when Record is tapped; a denial leaves photos working and explains how to allow it. */
+@Composable
+internal fun FamilySettings(label: TextStyle, rec: Recording, onAdd: () -> Unit) {
   BasicText("Family photos and voices stay on this phone unless you export a backup. Tap a face in Family to hear its voice; photos also float out of balloons.", style = label)
+  ShelfSettings(Photos, Photos.MAX, "family", "Name", "say the name", label, rec, onAdd)
+}
+
+/** Photos with a name and a voice each: the family, or her own things ([WordPhotos]). */
+@Composable
+internal fun ShelfSettings(shelf: PhotoShelf, max: Int, tag: String, hint: String, say: String, label: TextStyle, rec: Recording, onAdd: () -> Unit) {
+  val ctx = LocalContext.current
+  val store = remember(shelf) { FamilyStore(shelf.root(ctx)) }
+  var confirm by remember { mutableStateOf<File?>(null) }
+  var undo by remember { mutableStateOf<File?>(null) }
+  var trouble by remember { mutableStateOf(false) }
   androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top,
     modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
-    if (familyFaces().size < Photos.MAX) Box(Modifier.size(72.dp).background(Color(0xFFE4F1FF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable { onAdd() }.testTag("family_add"), contentAlignment = Alignment.Center) {
+    if (shelf.faces().size < max) Box(Modifier.size(72.dp).background(Color(0xFFE4F1FF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable { onAdd() }.testTag("${tag}_add"), contentAlignment = Alignment.Center) {
       BasicText("+ Add", style = label.copy(color = Color(0xFF4D7CFE))) }
-    familyFaces().filter { it.first != undo }.take(Photos.MAX).forEach { (f, img) ->
-      val has = remember(f, version) { store.hasVoice(f) }; val rec = recordingFor == f
+    shelf.faces().filter { it.first != undo }.take(max).forEach { (f, img) ->
       androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(72.dp)) {
           Canvas(Modifier.fillMaxSize()) { if (img != null) drawFramedPhoto(img, center, size.minDimension * 0.95f, 0f) else drawPlaceholderFace(center, size.minDimension * 0.95f) }
           Box(Modifier.align(Alignment.TopEnd).size(26.dp).background(Color(0xFFFF5D5D), androidx.compose.foundation.shape.RoundedCornerShape(13.dp))
-            .clickable { if (recordingFor == null && review == null && undo == null) confirm = f }, contentAlignment = Alignment.Center) {
+            .clickable { if (rec.idle && undo == null) confirm = f }, contentAlignment = Alignment.Center) {
             BasicText("✕", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)) }
         }
-        FamilyName(f)
-        Box(Modifier.background(if (rec) Color(0xFFFF5D5D) else Color(0xFFFFE3E3), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable { record(f) }
-          .padding(horizontal = 10.dp, vertical = 6.dp).testTag("family_record")) {
-          BasicText(if (rec) "■ Stop" else if (has) "● Redo" else "● Record", style = small.copy(color = if (rec) Color.White else Color(0xFFD03030), fontWeight = FontWeight.Bold)) }
-        if (has && !rec) Box(Modifier.background(Color(0xFFE3F6E8), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable { VoicePlayer.play(store.voiceFor(f)) }
-          .padding(horizontal = 10.dp, vertical = 6.dp)) { BasicText("▶ Play", style = small.copy(color = Color(0xFF2E8B57), fontWeight = FontWeight.Bold)) }
+        FamilyName(f, hint)
+        RecordButtons(rec, store, f, tag + "_record", enabled = undo == null)
       }
     }
   }
   confirm?.let { file ->
     FamilyDialog("Remove this photo and its voice?", { confirm = null }) {
-      Chip("Remove") { VoicePlayer.stop(); confirm = null; undo = file }
-    }
-  }
-  review?.let { file ->
-    fun discard() { VoicePlayer.stop(); store.discard(file); review = null }
-    FamilyDialog("Listen before saving", { discard() }, "Discard") {
-      Chip("Preview") { VoicePlayer.play(store.tmpFor(file)) }
-      Chip("Save recording", true) {
-        VoicePlayer.stop(); review = null; finished(store.commit(file))
-      }
+      Chip("Remove") { VoicePlayer.stop(); confirm = null; trouble = false; undo = file }
     }
   }
   undo?.let { file ->
@@ -401,17 +459,12 @@ internal fun FamilySettings(label: TextStyle, onAdd: () -> Unit) {
     LaunchedEffect(file, lifecycle) {
       lifecycle.undoCountdown({ remaining = it }) {
         if (undo == file) {
-          if (Photos.remove(file)) { Prefs.sp?.edit()?.remove(nameKey(file))?.apply(); version++ }
-          else note = "Couldn’t delete this photo. Please try again."
+          if (shelf.remove(file)) Prefs.sp?.edit()?.remove(nameKey(file))?.apply() else trouble = true
           undo = null
         }
       }
     }
   }
-  if (recordingFor == null && review == null && undo == null) FamilyArchiveControls()
-  note?.let { BasicText(it, style = small.copy(color = Color(0xFFB04040)), modifier = Modifier.testTag("family_note")) }
-  if (blocked) Box(Modifier.background(Color(0xFFE4E2F2), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable {
-      runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }
-    .padding(horizontal = 14.dp, vertical = 8.dp)) { BasicText("Open app settings", style = small.copy(color = Color(0xFF333344), fontWeight = FontWeight.Bold)) }
-  if (recordingFor != null) BasicText("Recording… say the name (up to 4 seconds), then tap Stop.", style = small)
+  if (trouble) BasicText("Couldn’t delete this photo. Please try again.", style = SMALL.copy(color = Color(0xFFB04040)))
+  RecordingNote(rec, store, say)
 }

@@ -104,4 +104,12 @@ class FoldResizeTest {
     m.w = W; m.h = H; m.step(1 / 60f)
     assertTrue("duck at ${duck.y}", duck.y <= H - m.friendR && abs(duck.x) <= W)
   }
+
+  /** v14.8's games: the fold tests with their own rules live in V148Test; here each one is folded mid-play and still answers a tap. */
+  @Test fun theV148GamesCarryOnOverAFold() {
+    val ducks = CountModel(FakeSink()); ducks.resize(W, H); ducks.touch(Offset(9f, 9f)); loop(0.2f) { ducks.step(1 / 60f) }; ducks.resize(FW, FH); loop(1f) { ducks.step(1 / 60f) }; ducks.touch(Offset(9f, 9f)); loop(1f) { ducks.step(1 / 60f) }; assertEquals(2, ducks.inWater)
+    val barn = BarnModel(FakeSink(), Random(1)); barn.resize(W, H, 200f); barn.down(1, barn.at(barn.animals[0])); loop(0.1f) { barn.step(1 / 60f) }; barn.resize(FW, FH, 200f); loop(0.5f) { barn.step(1 / 60f) }; assertNotNull(barn.animals[0].awakeAt)
+    val dress = DressModel(FakeSink(), Random(1)); dress.resize(W, H, 200f); val q = dress.pieces[0]; dress.down(1, Offset(q.x, q.y)); dress.resize(FW, FH, 200f); assertTrue(q.x in 0f..FW && q.y in 0f..FH); dress.move(1, dress.head); dress.up(1); loop(0.8f) { dress.step(1 / 60f) }; assertTrue(q.worn)
+    val ball = TogetherModel(FakeSink(), Random(1)); ball.resize(W, H, 200f); ball.touch(ball.ball()); loop(0.2f) { ball.step(1 / 60f) }; ball.resize(FW, FH, 200f); loop(1.2f) { ball.step(1 / 60f) }; assertEquals(1, ball.side); assertTrue(ball.ball().x in 0f..FW && ball.ball().y in 0f..FH)
+  }
 }

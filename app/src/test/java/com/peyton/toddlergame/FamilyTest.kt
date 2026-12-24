@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -231,7 +233,7 @@ class FamilyTest {
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)
     rule.onNodeWithTag("family_record").performScrollTo(); rule.mainClock.advanceTimeBy(500)
-    rule.onNodeWithText("● Record").assertExists()
+    rule.onNodeWithTag("family_record").assert(hasText("● Record"))
   }
 
   /** Mic denied for good (asked before, and the system won't show the dialog again): explain, offer the app's settings, photos stay. */
@@ -242,7 +244,7 @@ class FamilyTest {
     rule.onNodeWithTag("family_record").performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(500)
     rule.onNodeWithText(Mic.BLOCKED.hint!!).assertExists()
     rule.onNodeWithText("Open app settings").assertExists()
-    rule.onNodeWithText("● Record").assertExists(); assertEquals("photos keep working", 1, Photos.images.size)
+    rule.onNodeWithTag("family_record").assert(hasText("● Record")); assertEquals("photos keep working", 1, Photos.images.size)
     assertFalse("nothing recorded", store.voices.listFiles()?.isNotEmpty() == true)
   }
 
@@ -253,12 +255,12 @@ class FamilyTest {
     rule.onNodeWithTag("family_record").performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(300)
     val started = rule.onAllNodesWithTag("family_note").fetchSemanticsNodes().isEmpty()
     if (started) {
-      rule.onNodeWithText("■ Stop").assertExists()
+      rule.onNodeWithTag("family_record").assert(hasText("■ Stop"))
       rule.onNodeWithTag("family_record").performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(300)
     }
     // either the take was too short, or (no mic in the test JVM) the mic couldn't start: both say so and keep nothing
     assertTrue(rule.onAllNodesWithTag("family_note").fetchSemanticsNodes().isNotEmpty())
-    rule.onNodeWithText("● Record").assertExists()
+    rule.onNodeWithTag("family_record").assert(hasText("● Record"))
     assertFalse(store.hasVoice(File(store.photos, "a.jpg"))); assertFalse(store.tmpFor(File(store.photos, "a.jpg")).exists())
   }
 }

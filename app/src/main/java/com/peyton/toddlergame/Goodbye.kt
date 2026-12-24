@@ -32,7 +32,9 @@ internal fun GoodbyeOverlay(left: Float) {
   val dim by animateFloatAsState(Goodbye.dim(left), tween(1000, easing = LinearEasing), label = "goodbye")
   Canvas(Modifier.fillMaxSize()) { drawRect(Color(0xFF16204A).copy(alpha = dim)) }
   if (Goodbye.waving(left)) {
-    LaunchedEffect(Unit) { GameSound.play(Sfx.twinkle, 0.25f) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // the twinkle first, then the parent's own goodbye if there is one
+    LaunchedEffect(Unit) { GameSound.play(Sfx.twinkle, 0.25f); kotlinx.coroutines.delay(1200); Message.GOODBYE.play(ctx, 0.9f) }
     val time = rememberTicker()
     Canvas(Modifier.fillMaxSize()) { val t = time.value; drawGoodbye(min(1f, t / 1.2f), t) }
   }

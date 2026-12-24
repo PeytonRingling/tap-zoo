@@ -42,6 +42,8 @@ internal class SortModel(private val sink: SoundSink = GameSound, private val rn
   /** When each bucket last bounced, laughed (a ball that lives elsewhere) or glowed as a hint. */
   val bounceAt = FloatArray(COLORS.size) { -10f }; val laughAt = FloatArray(COLORS.size) { -10f }; val glowAt = FloatArray(COLORS.size) { -10f }
   val parts = Particles(200)
+  /** Each finished round plays the next line of a song. */
+  internal val tune = TuneBits(sink)
   private val guide = Guide(); private val fold = FoldWatch(); private var lastTouch = 0f; private var lastHint = 0f
 
   fun count() = if (PlayOptions.adaptive) (2 + guide.level / 2).coerceAtMost(COLORS.size) else if (round < EASY_ROUNDS) 2 else 3
@@ -75,6 +77,7 @@ internal class SortModel(private val sink: SoundSink = GameSound, private val rn
   fun step(dtIn: Float) {
     val dt = if (dtIn.isFinite()) dtIn.coerceIn(0f, 0.1f) else 0f
     t += dt; parts.step(dt)
+    if (tune.step(dt)) parts.burst(w * 0.5f, h * 0.45f, 3, Pal.vivid, kind = 3, speed = min(w, h) * 0.6f, size = min(w, h) * 0.03f, up = min(w, h) * 0.5f, decay = 0.7f)
     for (b in balls) if (b.hopAt >= 0f) {
       val i = buckets.indexOf(b.color); val to = if (b.into) bucket(i).let { Offset(it.center.x, it.top + r * 0.4f) } else home(b.slot)
       val k = ((t - b.hopAt) / HOP).coerceIn(0f, 1f)
@@ -88,7 +91,7 @@ internal class SortModel(private val sink: SoundSink = GameSound, private val rn
     b.inside = true; bounceAt[i] = t; val n = balls.count { it.inside }; val rc = bucket(i)
     sink.play(Sfx.comboNotes[(n - 1).coerceIn(0, Sfx.comboNotes.size - 1)], 0.5f); sink.play(Sfx.plops[i % Sfx.plops.size], 0.35f); sink.haptic(true)
     parts.burst(rc.center.x, rc.top, 14, listOf(COLORS[b.color], Color.White, Pal.sun), kind = 1, speed = m * 0.7f, size = m * 0.02f, up = m * 0.4f, decay = 1f)
-    if (n == balls.size) { doneAt = t; sink.play(Sfx.twinkle, 0.45f); sink.play(Sfx.giggle, 0.3f)
+    if (n == balls.size) { doneAt = t; sink.play(Sfx.twinkle, 0.3f); sink.play(Sfx.giggle, 0.25f); tune.next()
       if (sink === GameSound) Finds.award?.invoke("sort") }
   }
 

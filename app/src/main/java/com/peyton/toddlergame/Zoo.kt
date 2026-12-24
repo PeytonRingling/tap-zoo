@@ -195,10 +195,20 @@ internal class ZooModel(
 }
 
 // Only use an installed offline English voice. A missing engine leaves the illustrated text playable.
-@Composable private fun ReadPage(page: Int) {
+internal class Speaker(private val tts: TextToSpeech, private val owner: androidx.lifecycle.LifecycleOwner) {
+  /** Says [text] at the sound effects volume, cutting off what it was saying. Silent while the app is behind something else. */
+  fun say(text: String) {
+    if (Audio.volume <= 0 || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+    val args = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Audio.volume.coerceIn(0f, 1f)) }
+    runCatching { tts.speak(text, TextToSpeech.QUEUE_FLUSH, args, text) }
+  }
+}
+
+/** The phone's own offline English voice, or null while it starts and on phones without one. */
+@Composable internal fun rememberSpeaker(): State<Speaker?> {
   val context = LocalContext.current.applicationContext
   val owner = LocalLifecycleOwner.current
-  var speaker by remember { mutableStateOf<TextToSpeech?>(null) }
+  val speaker = remember { mutableStateOf<Speaker?>(null) }
   DisposableEffect(owner) {
     var alive = true
     var engine: TextToSpeech? = null
@@ -212,7 +222,7 @@ internal class ZooModel(
               "notInstalled" !in it.features } ?: return@configure
             if (tts.setVoice(voice) == TextToSpeech.SUCCESS) {
               tts.setSpeechRate(.82f)
-              speaker = tts
+              speaker.value = Speaker(tts, owner)
             }
           }
         }
@@ -222,12 +232,12 @@ internal class ZooModel(
     owner.lifecycle.addObserver(observer)
     onDispose { alive = false; owner.lifecycle.removeObserver(observer); engine?.stop(); engine?.shutdown() }
   }
-  LaunchedEffect(speaker, page) {
-    if (Audio.volume > 0 && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-      val args = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Audio.volume) }
-      speaker?.speak(pages[page].line, TextToSpeech.QUEUE_FLUSH, args, "page$page")
-    }
-  }
+  return speaker
+}
+
+@Composable private fun ReadPage(page: Int) {
+  val speaker by rememberSpeaker()
+  LaunchedEffect(speaker, page) { speaker?.say(pages[page].line) }
 }
 
 @Composable internal fun ZooScreen(stars: Int) {
