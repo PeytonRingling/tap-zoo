@@ -72,7 +72,7 @@ class V15ShotsTest {
   @Test fun teaUnfolded() = tea("unfolded")
   @Config(qualifiers = FOLDED) @Test fun teaFolded() = tea("folded")
 
-  private fun cake(n: String, k: Int) { val m = CakeModel(k, FakeSink()); val f = face(1).asImageBitmap(); shot("cake_$n") { CakeScreenFor(m, f) }; tap(m.flame(0), 200); save("cake_one_$n"); for (i in 1 until k) tap(m.flame(i), 60); rule.mainClock.advanceTimeBy(900); save("cake_party_$n") }
+  private fun cake(n: String, k: Int) { val m = CakeModel(k, FakeSink()); val f = face(1).asImageBitmap(); shot("cake_$n") { CakeScreenFor(m) { f } }; tap(m.flame(0), 200); save("cake_one_$n"); for (i in 1 until k) tap(m.flame(i), 60); rule.mainClock.advanceTimeBy(900); save("cake_party_$n") }
   @Test fun cakeUnfolded() = cake("unfolded", 3)
   @Config(qualifiers = FOLDED) @Test fun cakeFolded() = cake("folded", 5)
   @Config(qualifiers = PHONE_LAND) @Test fun cakePhoneLand() = cake("phone_land", 2)

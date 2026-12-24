@@ -123,26 +123,37 @@ internal class ParrotModel(private val sink: SoundSink = GameSound) {
 }
 
 /** The microphone, only while the parrot's screen is in front. Samples go to [Echo] and nowhere else. */
-internal class Ear(private val deaf: () -> Boolean, private val heard: (FloatArray) -> Unit) {
-  val echo = Echo(); @Volatile private var run = false; private var thread: Thread? = null
-  @android.annotation.SuppressLint("MissingPermission")   // the screen checks it first; a refusal ends quietly below
-  fun start() {
-    if (run) return
-    run = true
-    thread = Thread {
-      var rec: AudioRecord? = null
+internal class Ear(private val deaf: () -> Boolean, private val open: () -> Mic? = ::microphone, private val heard: (FloatArray) -> Unit) {
+  /** What is being read; closing ends a waiting [read]'s loop by its next answer. */
+  interface Mic { fun read(into: ShortArray): Int; fun close() }
+  /** One listening. Each has its own flag and its own [Echo]: one that is still closing can neither stop nor disturb the next (the app
+   *  left and opened again within a moment used to leave the parrot deaf). */
+  private inner class Turn : Thread("parrot-ear") {
+    val echo = Echo(); @Volatile var on = true
+    override fun run() {
+      var mic: Mic? = null
       try {
-        val least = AudioRecord.getMinBufferSize(Sfx.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT); val n = Sfx.RATE / 40
-        rec = AudioRecord(MediaRecorder.AudioSource.MIC, Sfx.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(least, n * 8))
-        if (rec.state == AudioRecord.STATE_INITIALIZED) { rec.startRecording(); val s = ShortArray(n); val f = FloatArray(n); val main = android.os.Handler(android.os.Looper.getMainLooper())
-          while (run) { val got = rec.read(s, 0, n); if (got <= 0) break
-            if (deaf()) { echo.reset(); continue }
-            for (i in 0 until got) f[i] = s[i] / 32768f
-            echo.feed(f, got)?.let { said -> main.post { if (run) heard(said) } } } }
-      } catch (_: Exception) {} finally { try { rec?.stop() } catch (_: Exception) {}; rec?.release(); run = false }
-    }.apply { name = "parrot-ear"; isDaemon = true; start() }
+        mic = open() ?: return
+        val s = ShortArray(Sfx.RATE / 40); val f = FloatArray(s.size); val main = android.os.Handler(android.os.Looper.getMainLooper())
+        while (on) { val got = mic.read(s); if (got <= 0) break
+          if (deaf()) { echo.reset(); continue }
+          for (i in 0 until got) f[i] = s[i] / 32768f
+          echo.feed(f, got)?.let { said -> main.post { if (on) heard(said) } } }
+      } catch (_: Exception) {} finally { try { mic?.close() } catch (_: Exception) {} }
+    }
   }
-  fun stop() { run = false; thread = null; echo.reset() }
+  @Volatile private var turn: Turn? = null
+  val level get() = turn?.echo?.level ?: 0f
+  fun start() { if (turn?.isAlive == true) return; turn = Turn().apply { isDaemon = true; start() } }
+  fun stop() { turn?.on = false; turn = null }
+}
+@android.annotation.SuppressLint("MissingPermission")   // the screen checks it first; a refusal ends quietly in [Ear]
+private fun microphone(): Ear.Mic? {
+  val n = Sfx.RATE / 40; val least = AudioRecord.getMinBufferSize(Sfx.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+  val rec = AudioRecord(MediaRecorder.AudioSource.MIC, Sfx.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, max(least, n * 8))
+  if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return null }
+  try { rec.startRecording() } catch (e: IllegalStateException) { rec.release(); return null }
+  return object : Ear.Mic { override fun read(into: ShortArray) = rec.read(into, 0, into.size); override fun close() { try { rec.stop() } catch (_: IllegalStateException) {}; rec.release() } }
 }
 
 /** The bird: [flap] and [crest] 0..1, [beak] 0..1 open, [lean] in degrees (it tilts its head to listen). */
@@ -178,7 +189,7 @@ fun ParrotScreen() {
   val life = LocalLifecycleOwner.current.lifecycle
   val on = PlayOptions.parrot && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
   if (on) LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.RESUMED) { try { ear.start(); kotlinx.coroutines.awaitCancellation() } finally { ear.stop() } } }
-  ParrotScreenFor(m, on) { ear.echo.level }
+  ParrotScreenFor(m, on) { ear.level }
 }
 
 @Composable

@@ -3,6 +3,14 @@
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
 Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
 
+## New in 15.1
+
+- **Twins** Two birthdays on the same day both get their cake, one after the other.
+- **Playtime this week** shows each child's own when two children are playing.
+- **Copycat parrot** keeps listening after leaving the app and coming straight back.
+- **Half-folded play** The friends on the upper half no longer talk over a recorded voice.
+- **Smoother first start** The phone prepares the games ahead of time after an update.
+
 ## New in 15.0
 
 Five new games:
