@@ -22,6 +22,7 @@ Load sounds by name (`getIdentifier`), never `R.raw.animal_*`, so the build work
 ./gradlew test             # GameTest, MixerTest, AudioOutputTest, GameModelsTest, MusicDirectorTest, BgMusicTest, SamplesTest, BalloonsTest (logic) + ScreensTest (Robolectric renders -> screens/, git-ignored)
 ./gradlew assembleDebug    # the shipped APK -> app/build/outputs/apk/debug/app-debug.apk
 ```
+`./gradlew lintDebug` succeeds even with lint errors (`abortOnError = false`); CI fails on them, so look for severity Error or Fatal in `app/build/reports/lint-results-debug.xml`.
 Needs JDK 17+ and an Android SDK with platform 35 (`local.properties` `sdk.dir=…` or `ANDROID_HOME`).
 
 ## Hard rules

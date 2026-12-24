@@ -438,7 +438,7 @@ private fun VolumeBars(value: Int, label: TextStyle, onPick: (Int) -> Unit) {
 /** Parent-only "App updates" row (this panel is behind the 3-second gear hold). Nothing here runs on its own. */
 @Composable
 fun UpdatesRow(label: TextStyle) {
-  val act = androidx.compose.ui.platform.LocalContext.current as? MainActivity
+  val act = androidx.activity.compose.LocalActivity.current as? MainActivity
   val u = Updater.ui
   val rel = u.release
   val (button, onClick) = when (u.phase) {

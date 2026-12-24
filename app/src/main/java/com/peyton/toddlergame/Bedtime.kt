@@ -1,6 +1,5 @@
 package com.peyton.toddlergame
 
-import android.app.Activity
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
@@ -100,7 +99,7 @@ fun BedtimeScreen() = BedtimeScreenFor(remember { BedtimeModel(Prefs.bedtimeMinu
 
 @Composable
 internal fun BedtimeScreenFor(m: BedtimeModel) {
-  val ctx = LocalContext.current; val act = ctx as? Activity
+  val ctx = LocalContext.current; val act = androidx.activity.compose.LocalActivity.current
   val startBright = remember { runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, -1) }.getOrDefault(-1).let { if (it > 0) it / 255f else null } }
   var applied by remember { mutableFloatStateOf(-1f) }; var slept by remember { mutableStateOf(false) }
   val time = rememberTicker { dt, _ ->
