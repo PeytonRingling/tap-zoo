@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 
 internal object Finds { var award: ((String) -> Unit)? = null }
 
@@ -49,11 +50,11 @@ internal fun hasNewStickers() = Sticker.unlocked(Prefs.starBank().stars) > Prefs
 }
 
 @Composable internal fun PinRow(enabled: Set<Mode>, open: (Mode) -> Unit) {
-  val pins = PlayOptions.pins.filter { it in enabled }
+  val pins = PlayOptions.front().filter { it in enabled }
   if (pins.isEmpty()) return
   Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 78.dp, start = 12.dp), horizontalArrangement = Arrangement.Center) {
     pins.forEach { mode ->
-      Canvas(Modifier.size(56.dp).clickable { open(mode) }.padding(3.dp)) {
+      Canvas(Modifier.size(if (mode == Mode.BEDTIME && PlayOptions.dusk) 66.dp else 56.dp).clickable { open(mode) }.padding(3.dp)) {
         drawCircle(Color.White)
         drawModeIcon(mode, Rect(Offset.Zero, size), 0f)
       }
@@ -67,7 +68,8 @@ internal class Garden {
   private var reveal = -10f
   private var rain = -10f
   private var cloud = Offset.Zero
-  private val night = java.time.LocalTime.now().hour !in 7..18
+  private val late = java.time.LocalTime.now().hour !in 7..18
+  private val night get() = late || PlayOptions.dusk
   private var count = Sticker.unlocked(Prefs.starBank().stars)
   private val seen = Prefs.stickersSeen
   fun follow(p: Offset, t: Float) { target = p; touched = t }
@@ -139,11 +141,13 @@ internal object Scene {
   val saved = remember { Scene.decode(Prefs.sp?.getString("scene", null).orEmpty()) }
   var dusk by remember { mutableStateOf(saved.first) }
   var scene by remember { mutableStateOf(false) }
+  var globe by remember { mutableStateOf(false) }
   val tray = remember { mutableStateListOf<Placed>().apply { addAll(saved.second) } }
   fun save() { Prefs.sp?.edit()?.putString("scene", Scene.encode(dusk, tray))?.apply() }
   var chosen by remember { mutableStateOf(Sticker.DOG) }
   Box(Modifier.fillMaxSize()) {
-    if (!scene) BookScreenFor(model)
+    if (globe) GlobeScreen(model.unlocked)
+    else if (!scene) BookScreenFor(model)
     else {
       val clock = rememberTicker()
       var drag by remember { mutableIntStateOf(-1) }
@@ -177,7 +181,11 @@ internal object Scene {
         }
       }
     }
-    if (model.unlocked > 0) Row(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+    if (model.unlocked > 0) Row(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      if (!scene) { val clock = rememberTicker()
+        if (globe) Chip("Book", true) { globe = false }
+        else Canvas(Modifier.size(64.dp).testTag("globe").clickable { globe = true; GameSound.play(Sfx.twinkle, 0.3f) }) { drawGlobeButton(clock.value) } }
+      if (globe) return@Row
       if (scene) Chip("Undo") { if (tray.isNotEmpty()) { tray.removeAt(tray.lastIndex); save() } }
       Chip(if (scene) "Book" else "Play scene", true) { scene = !scene }
     }

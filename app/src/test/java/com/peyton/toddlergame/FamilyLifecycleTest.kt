@@ -63,8 +63,8 @@ class FamilyLifecycleTest {
         actions = rememberFamilyArchive()
       }
     }
-    for (save in listOf(true, false)) {
-      rule.runOnIdle { actions.choose(save) }
+    for (what in Archive.entries) { val save = what == Archive.SAVE
+      rule.runOnIdle { actions.choose(what) }
       assertNotEquals(-1, request)
       restore.emulateSavedInstanceStateRestore()
       // An unavailable provider must produce the error for the original action after recreation.

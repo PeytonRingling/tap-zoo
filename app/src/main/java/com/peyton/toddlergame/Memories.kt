@@ -31,9 +31,9 @@ import kotlinx.coroutines.*
 internal fun nameKey(f: File) = "name." + f.name
 internal fun faceName(f: File) = Prefs.sp?.getString(nameKey(f), "").orEmpty()
 
-@Composable internal fun FamilyName(file: File, hint: String = "Name") {
+@Composable internal fun FamilyName(file: File, hint: String = "Name", max: Int = 24) {
   var name by remember(file) { mutableStateOf(faceName(file)) }
-  BasicTextField(name, { name = it.take(24); Prefs.sp?.edit()?.putString(nameKey(file), name)?.apply() },
+  BasicTextField(name, { name = it.take(max); Prefs.sp?.edit()?.putString(nameKey(file), name)?.apply() },
     singleLine = true, modifier = Modifier.width(100.dp).background(Color(0xFFF1F5FA), RoundedCornerShape(10.dp)).padding(10.dp),
     decorationBox = { field -> Box { if (name.isEmpty()) BasicText(hint, style = TextStyle(color = Color.Gray)); field() } })
 }
@@ -59,28 +59,42 @@ internal fun faceName(f: File) = Prefs.sp?.getString(nameKey(f), "").orEmpty()
 }
 
 internal object Memories {
-  /** A backup: the family's photos as `0.jpg`, their names and voices beside them; her own [things] (My words) as `w0.jpg`; and the
-   *  parent's goodnight and goodbye ([messages]) by name. */
-  fun export(store: FamilyStore, faces: List<File>, stream: OutputStream, words: FamilyStore? = null, things: List<File> = emptyList(), messages: FamilyStore? = null) {
+  /** Everything a backup can hold, and where it lives on this phone. Tests leave out what they don't need. */
+  class Places(val family: FamilyStore, val words: FamilyStore? = null, val messages: FamilyStore? = null, val story: FamilyStore? = null,
+               val paintings: FamilyStore? = null, val prefs: android.content.SharedPreferences? = null) {
+    constructor(c: android.content.Context) : this(FamilyStore(c.filesDir), FamilyStore(WordPhotos.root(c)), Message.store(c),
+      FamilyStore(StoryPhotos.root(c)), FamilyStore(Paintings.root(c)), Prefs.sp)
+    /** The photo sets with the letter their entries start with and how many fit. */
+    val shelves = listOfNotNull(Shelf("", family, Photos.MAX), words?.let { Shelf("w", it, WordPhotos.LIMIT) },
+      story?.let { Shelf("s", it, StoryPhotos.LIMIT, StoryPhotos.WORDS) }, paintings?.let { Shelf("p", it, Paintings.LIMIT) })
+  }
+  class Shelf(val mark: String, val store: FamilyStore, val max: Int, val words: Int = 24)
+  private const val PROGRESS = "progress.txt"
+
+  /** A backup: the family's photos as `0.jpg`, their names and voices beside them; her own things (My words) as `w0.jpg`, their
+   *  second language as `v0.m4a`; the family story `s0`; her paintings `p0`; the parent's messages by name; and [Progress]. */
+  fun export(from: Places, lists: Map<String, List<File>>, stream: OutputStream) {
     ZipOutputStream(stream.buffered()).use { zip ->
       fun entry(name: String, write: () -> Unit) {
         zip.putNextEntry(ZipEntry(name)); write(); zip.closeEntry()
       }
-      fun shelf(from: FamilyStore, list: List<File>, mark: String) = list.forEachIndexed { i, f ->
-        entry("$mark$i.jpg") { f.inputStream().use { it.copyTo(zip) } }
-        entry("$mark$i.txt") { zip.write(faceName(f).toByteArray()) }
-        if (from.hasVoice(f)) entry("$mark$i.m4a") { from.voiceFor(f).inputStream().use { it.copyTo(zip) } }
+      fun file(name: String, f: File) = entry(name) { f.inputStream().use { it.copyTo(zip) } }
+      for (s in from.shelves) lists[s.mark].orEmpty().forEachIndexed { i, f ->
+        file("${s.mark}$i.jpg", f)
+        entry("${s.mark}$i.txt") { zip.write(faceName(f).toByteArray()) }
+        if (s.store.hasVoice(f)) file("${s.mark}$i.m4a", s.store.voiceFor(f))
+        if (s.mark == "w" && s.store.second.hasVoice(f)) file("v$i.m4a", s.store.second.voiceFor(f))
       }
-      shelf(store, faces, "")
-      if (words != null) shelf(words, things, "w")
-      if (messages != null) for (m in Message.entries) if (messages.hasVoice(m.file)) entry("${m.key}.m4a") { messages.voiceFor(m.file).inputStream().use { it.copyTo(zip) } }
+      from.messages?.let { for (m in Message.entries) if (it.hasVoice(m.file)) file("${m.key}.m4a", it.voiceFor(m.file)) }
+      from.prefs?.let { entry(PROGRESS) { zip.write(Progress.write(it).toByteArray()) } }
     }
   }
 
-  // Never use archive paths on disk. Stage bounded entries before adding any new faces.
-  data class Restored(val count: Int, val placeholders: Int) {
-    fun summary() = "Added $count photos." + if (placeholders == 0) "" else
-      " $placeholders unreadable photos use placeholders. Their names and available voices were kept."
+  /** [progress] = the backup's stars, stickers, decorations and settings were put on this phone too. */
+  data class Restored(val count: Int, val placeholders: Int, val progress: Boolean = false) {
+    fun summary() = "Added $count photos." + (if (placeholders == 0) "" else
+      " $placeholders unreadable photos use placeholders. Their names and available voices were kept.") +
+      if (progress) " Stars, stickers, decorations and settings are back." else ""
   }
 
   private fun readablePhoto(photo: File): Boolean {
@@ -94,31 +108,38 @@ internal object Memories {
     } catch (_: RuntimeException) { false }
   }
 
-  fun restore(store: FamilyStore, stream: InputStream, words: FamilyStore? = null, messages: FamilyStore? = null): Restored {
+  /** Adds what is in the backup. Archive paths are never used on disk, and everything is staged and checked before anything is added.
+   *  Photos of family and words that don't fit stop the restore; paintings fill the room there is; a story or a message already on
+   *  this phone stays. [everything] also brings back [Progress]. */
+  fun restore(to: Places, stream: InputStream, everything: Boolean = false): Restored {
     var placeholders = 0
-    val stores = listOfNotNull(store, words)
-    stores.forEach { it.photos.mkdirs(); it.voices.mkdirs() }
-    // whose photo, which one, what kind; her own things are marked w, messages go by name
-    val staged = mutableMapOf<Triple<FamilyStore, Int, String>, File>()
+    to.shelves.forEach { it.store.photos.mkdirs(); it.store.voices.mkdirs(); it.store.second.voices.mkdirs() }
+    // the photo's mark and number, and what kind; "second" is the word in the other language
+    val staged = mutableMapOf<Triple<Shelf, Int, String>, File>()
     val spoken = mutableMapOf<Message, File>()
+    var progress: File? = null
     val added = mutableListOf<Pair<FamilyStore, File>>()
     try {
       ZipInputStream(stream.buffered()).use { zip ->
         while (true) {
           val entry = zip.nextEntry ?: break
-          val message = if (messages == null) null else Message.entries.firstOrNull { entry.name == "${it.key}.m4a" }
-          require(message != null || entry.name.matches(Regex((if (words == null) "" else "w?") + "[0-9]{1,2}[.](jpg|m4a|txt)")))
-          val kind = entry.name.substringAfter('.')
-          val tmp = File.createTempFile("import", ".part", store.photos.parentFile)
-          if (message != null) { require(message !in spoken) { tmp.delete() }; spoken[message] = tmp }
-          else {
-            val owner = if (entry.name.startsWith('w')) words!! else store
-            val index = entry.name.substringBefore('.').removePrefix("w").toInt()
-            val key = Triple(owner, index, kind)
-            require(index < (if (owner === store) Photos.MAX else WordPhotos.LIMIT) && key !in staged) { tmp.delete() }
-            staged[key] = tmp
+          val message = if (to.messages == null) null else Message.entries.firstOrNull { entry.name == "${it.key}.m4a" }
+          val own = entry.name == PROGRESS && to.prefs != null
+          val parts = Regex("([wvsp]?)([0-9]{1,2})[.](jpg|m4a|txt)").matchEntire(entry.name)
+          require(message != null || own || parts != null)
+          val tmp = File.createTempFile("import", ".part", to.family.photos.parentFile)
+          val limit = when {
+            own -> { require(progress == null) { tmp.delete() }; progress = tmp; Progress.MAX_CHARS }
+            message != null -> { require(message !in spoken) { tmp.delete() }; spoken[message] = tmp; if (message.maxMs > 60_000) 3_000_000 else 500_000 }
+            else -> {
+              val (mark, number, kind) = parts!!.destructured; val second = mark == "v"
+              val shelf = to.shelves.firstOrNull { it.mark == if (second) "w" else mark }
+              val key = shelf?.let { Triple(it, number.toInt(), if (second) "second" else kind) }
+              require(key != null && key.second < key.first.max && key !in staged && (!second || kind == "m4a")) { tmp.delete() }
+              staged[key!!] = tmp
+              when (kind) { "txt" -> 512; "jpg" -> 4_000_000; else -> 500_000 }
+            }
           }
-          val limit = when (kind) { "txt" -> 128; "jpg" -> 4_000_000; else -> 500_000 }
           tmp.outputStream().use { out ->
             val buf = ByteArray(8192); var total = 0
             while (true) {
@@ -129,74 +150,84 @@ internal object Memories {
           }
         }
       }
-      require(staged.isNotEmpty() || spoken.isNotEmpty())
-      val ids = staged.keys.map { it.first to it.second }.distinct()
-      for (s in stores) { val existing = s.photos.listFiles() ?: error("Can't read photos")
-        require(ids.count { it.first === s } + existing.size <= if (s === store) Photos.MAX else WordPhotos.LIMIT) }
+      require(staged.isNotEmpty() || spoken.isNotEmpty() || progress != null)
       val names = mutableMapOf<File, String>()
-      for ((owner, i) in ids) {
-        val photo = staged.getValue(Triple(owner, i, "jpg"))
+      val plan = to.shelves.associateWith { s ->
+        val ids = staged.keys.filter { it.first === s }.map { it.second }.distinct().sorted()
+        val room = s.max - (s.store.photos.listFiles() ?: error("Can't read photos")).size
+        when (s.mark) {
+          "s" -> if (room == s.max) ids else emptyList()
+          "p" -> ids.takeLast(max(0, room))
+          else -> ids.also { require(it.size <= room) }
+        }
+      }
+      val now = System.currentTimeMillis()
+      for ((s, ids) in plan) ids.forEachIndexed { n, i ->
+        val photo = staged.getValue(Triple(s, i, "jpg"))
         // Photos.load treats an empty image as a placeholder and still looks up the matching voice.
         if (!readablePhoto(photo)) {
           photo.writeBytes(byteArrayOf())
           placeholders++
         }
-        val target = File(owner.photos, UUID.randomUUID().toString() + ".jpg")
-        check(photo.renameTo(target)); added += owner to target
-        staged[Triple(owner, i, "m4a")]?.let { check(it.renameTo(owner.voiceFor(target))) }
-        names[target] = staged[Triple(owner, i, "txt")]?.readText()?.take(24).orEmpty()
+        val target = File(s.store.photos, UUID.randomUUID().toString() + ".jpg")
+        check(photo.renameTo(target)); added += s.store to target
+        target.setLastModified(now - (ids.size - n) * 1000L)   // the order they are shown in
+        staged[Triple(s, i, "m4a")]?.let { check(it.renameTo(s.store.voiceFor(target))) }
+        staged[Triple(s, i, "second")]?.let { check(it.renameTo(s.store.second.voiceFor(target))) }
+        names[target] = staged[Triple(s, i, "txt")]?.readText()?.take(s.words).orEmpty()
       }
       // a message recorded on this phone wins over the backup's
-      if (messages != null) { messages.voices.mkdirs(); for ((m, f) in spoken) if (!messages.hasVoice(m.file)) f.renameTo(messages.voiceFor(m.file)) }
+      to.messages?.let { o -> o.voices.mkdirs(); for ((m, f) in spoken) if (!o.hasVoice(m.file)) f.renameTo(o.voiceFor(m.file)) }
       Prefs.sp?.edit()?.apply { names.forEach { (file, name) -> putString(nameKey(file), name) } }?.apply()
-      return Restored(added.size, placeholders)
+      val back = everything && progress != null && Progress.restore(to.prefs!!, progress!!.readText())
+      return Restored(added.size, placeholders, back)
     } catch (e: Exception) {
       added.forEach { (owner, f) -> owner.removePhoto(f) }
       throw e
-    } finally { (staged.values + spoken.values).forEach { it.delete() } }
+    } finally { (staged.values + spoken.values + listOfNotNull(progress)).forEach { it.delete() } }
   }
 }
 
-internal class ArchiveActions(val message: String, val choose: (Boolean) -> Unit)
+/** The parent's three choices; [EVERYTHING] is a restore for a new phone. */
+internal enum class Archive { SAVE, PHOTOS, EVERYTHING }
+internal class ArchiveActions(val message: String, val choose: (Archive) -> Unit)
 internal val LocalFamilyArchive = staticCompositionLocalOf<ArchiveActions?> { null }
 
-// Register both launchers for the lifetime of App, even if the parent panel was closed on recreation.
+// Register the launchers for the lifetime of App, even if the parent panel was closed on recreation.
 @Composable internal fun rememberFamilyArchive(): ArchiveActions {
   val ctx = LocalContext.current
-  val store = remember(ctx) { FamilyStore(ctx.filesDir) }
-  val words = remember(ctx) { FamilyStore(WordPhotos.root(ctx)) }; val messages = remember(ctx) { Message.store(ctx) }
+  val places = remember(ctx) { Memories.Places(ctx) }
+  val shelves = listOf("" to Photos, "w" to WordPhotos, "s" to StoryPhotos, "p" to Paintings)
   val scope = rememberCoroutineScope()
   var busy by remember { mutableStateOf(false) }
   var message by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-  fun receive(save: Boolean, result: androidx.activity.result.ActivityResult) {
+  fun receive(what: Archive, result: androidx.activity.result.ActivityResult) {
     if (result.resultCode != android.app.Activity.RESULT_OK || busy) return
     val uri = result.data?.data ?: return
-    busy = true
+    busy = true; val save = what == Archive.SAVE
     scope.launch {
       try {
-        if (save) { Photos.load(ctx); WordPhotos.load(ctx) }
-        val files = familyFaces().map { it.first }; val things = WordPhotos.faces().map { it.first }
-        message = withContext(Dispatchers.IO) {
-          if (save) {
-            require(files.isNotEmpty() || things.isNotEmpty() || Message.entries.any { messages.hasVoice(it.file) })
-            requireNotNull(ctx.contentResolver.openOutputStream(uri, "wt")).use { Memories.export(store, files, it, words, things, messages) }
-            "Saved ${files.size + things.size} photos and their voices."
-          } else requireNotNull(ctx.contentResolver.openInputStream(uri)).use { Memories.restore(store, it, words, messages).summary() }
+        if (save) shelves.forEach { it.second.load(ctx) }
+        val files = shelves.associate { (mark, shelf) -> mark to (if (mark == "") familyFaces() else shelf.faces()).map { it.first }.filter { it.isFile } }
+        val restored = withContext(Dispatchers.IO) {
+          if (save) { requireNotNull(ctx.contentResolver.openOutputStream(uri, "wt")).use { Memories.export(places, files, it) }; null }
+          else requireNotNull(ctx.contentResolver.openInputStream(uri)).use { Memories.restore(places, it, what == Archive.EVERYTHING) }
         }
-        if (!save) { Photos.reset(); Photos.load(ctx); WordPhotos.reset(); WordPhotos.load(ctx) }
+        message = restored?.summary() ?: "Saved ${files.values.sumOf { it.size }} photos with their voices, and her stars, stickers, decorations and settings."
+        if (!save) shelves.forEach { it.second.reset(); it.second.load(ctx) }
+        if (restored?.progress == true) Prefs.reload()
       } catch (e: CancellationException) { throw e }
       catch (_: Exception) { message = if (save) "Backup failed. Check storage." else "Restore failed. Check the backup and the photo limits (20 family, 12 words)." }
       finally { busy = false }
     }
   }
-  val backup = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { receive(true, it) }
-  val restore = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { receive(false, it) }
-  fun choose(save: Boolean) {
+  val pickers = Archive.entries.associateWith { what -> rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { receive(what, it) } }
+  fun choose(what: Archive) {
+    val save = what == Archive.SAVE
     val action = if (save) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT
     try {
-      val picker = if (save) backup else restore
-      picker.launch(Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
-        .putExtra(Intent.EXTRA_LOCAL_ONLY, true).apply { if (save) putExtra(Intent.EXTRA_TITLE, "Tap-Zoo-Family.zip") })
+      pickers.getValue(what).launch(Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+        .putExtra(Intent.EXTRA_LOCAL_ONLY, true).apply { if (save) putExtra(Intent.EXTRA_TITLE, "Tap-Zoo-Backup.zip") })
     } catch (_: Exception) { message = "No local file picker available." }
   }
   if (busy) androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
@@ -207,11 +238,17 @@ internal val LocalFamilyArchive = staticCompositionLocalOf<ArchiveActions?> { nu
 
 @Composable internal fun FamilyArchiveControls() {
   val actions = LocalFamilyArchive.current ?: return
-  val ctx = LocalContext.current; val messages = remember { Message.store(ctx) }
-  BasicText("Local backup includes private photos, names and voices in an unencrypted ZIP. It covers family, My words and your goodnight and goodbye. Restore adds copies, up to 20 family photos and 12 words.")
+  var ask by remember { mutableStateOf(false) }
+  BasicText("A backup is one unlocked ZIP file on this phone: photos, names, voices, words, story, paintings, messages, stars, stickers, decorations and settings. The parent code and the play log stay out of it.")
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    if (familyFaces().isNotEmpty() || WordPhotos.faces().isNotEmpty() || Message.entries.any { messages.hasVoice(it.file) }) Chip("Back up") { actions.choose(true) }
-    Chip("Restore") { actions.choose(false) }
+    Chip("Back up") { actions.choose(Archive.SAVE) }
+    Chip("Restore") { ask = true }
   }
   if (actions.message.isNotEmpty()) BasicText(actions.message)
+  if (ask) FamilyDialog("What should come back?", { ask = false }) {
+    Chip("Everything") { ask = false; actions.choose(Archive.EVERYTHING) }
+    BasicText("For a new phone. Settings, the aquarium and the sticker scene become the backup's. The higher star count stays.", style = SMALL)
+    Chip("Photos and voices") { ask = false; actions.choose(Archive.PHOTOS) }
+    BasicText("Adds copies: up to 20 family photos, 12 words and 12 paintings. A story or a message already on this phone stays.", style = SMALL)
+  }
 }

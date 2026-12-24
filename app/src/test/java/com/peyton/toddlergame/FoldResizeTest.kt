@@ -112,4 +112,12 @@ class FoldResizeTest {
     val dress = DressModel(FakeSink(), Random(1)); dress.resize(W, H, 200f); val q = dress.pieces[0]; dress.down(1, Offset(q.x, q.y)); dress.resize(FW, FH, 200f); assertTrue(q.x in 0f..FW && q.y in 0f..FH); dress.move(1, dress.head); dress.up(1); loop(0.8f) { dress.step(1 / 60f) }; assertTrue(q.worn)
     val ball = TogetherModel(FakeSink(), Random(1)); ball.resize(W, H, 200f); ball.touch(ball.ball()); loop(0.2f) { ball.step(1 / 60f) }; ball.resize(FW, FH, 200f); loop(1.2f) { ball.step(1 / 60f) }; assertEquals(1, ball.side); assertTrue(ball.ball().x in 0f..FW && ball.ball().y in 0f..FH)
   }
+
+  /** v14.9: the nose game, the snow globe, the family story and a painting being made. */
+  @Test fun theNewestScreensCarryOnAfterAFold() {
+    val n = NoseModel(FakeSink(), Random(3)); n.resize(W, H, 3f); loop(4f) { n.step(1 / 60f) }; val asked = n.asked!!; n.resize(FW, FH, 3f); assertEquals("the same question", asked, n.asked)
+    n.at(asked).forEach { (o, _) -> assertTrue(o.x in 0f..FW && o.y in 0f..FH) }; n.touch(n.at(asked)[0].first); assertNotNull(n.foundAt)
+    val g = GlobeModel(listOf(Critter.CAT), null, FakeSink(), Random(3)); g.resize(W, H); loop(2f) { g.step(1 / 60f) }; val f = g.flakes[0].x to g.flakes[0].y; g.resize(FW, FH); assertEquals("nothing jumps inside the glass", f, g.flakes[0].x to g.flakes[0].y); assertTrue(g.c.x - g.r >= 0f && g.foot.bottom <= FH)
+    val z = ZooModel(FakeSink(), Random(3)).apply { w = W; h = H; own = 3 }; z.tap(z.tab(3)); z.tick(0.3f); z.w = FW; z.h = FH; assertEquals(0, z.leaf); z.tap(z.nextSpot); assertTrue(z.finished)
+  }
 }

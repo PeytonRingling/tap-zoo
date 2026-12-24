@@ -46,7 +46,7 @@ val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), M
   Mode.ZOO to (Color(0xFFFFF1BB) to Color(0xFF83DEAC)),
   Mode.HIDE to (Color(0xFFCDEEFF) to Color(0xFFA8DB8C)), Mode.SHADOW to (Color(0xFFFFF4DC) to Color(0xFFC9BCF7)), Mode.SORT to (Color(0xFFEAF6FF) to Color(0xFFFFD2A8)),
   Mode.WORDS to (Color(0xFFFFF6DF) to Color(0xFFA9DDF5)), Mode.TOGETHER to (Color(0xFFFFD2C8) to Color(0xFFBFE0FA)), Mode.COUNT to (Color(0xFFD5F1FF) to Color(0xFF4FB3DB)),
-  Mode.DRESS to (Color(0xFFFFDCEB) to Color(0xFFD3C6FA)), Mode.BARN to (Color(0xFF2B3470) to Color(0xFF5A3A33)),
+  Mode.DRESS to (Color(0xFFFFDCEB) to Color(0xFFD3C6FA)), Mode.BARN to (Color(0xFF2B3470) to Color(0xFF5A3A33)), Mode.NOSE to (Color(0xFFFFE9C9) to Color(0xFFFFAE9C)),
   Mode.TRAIN to (Color(0xFFA0E4FF) to Color(0xFFFFEAB3)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)),
   Mode.BOOK to (Color(0xFFFFF4E0) to Color(0xFFFFD9C7)))
@@ -140,6 +140,10 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
       Mode.BARN -> { val x = c.x + sin(t * 1.3f) * s * 0.24f; val lit = abs(x - c.x) < s * 0.13f; val p = Offset(x, c.y + s * 0.04f)
         drawCircle(softRadial(listOf(Color(0xFFFFF3B0), Color(0x88FFE680), Color.Transparent), p, s * 0.36f), s * 0.36f, p)
         drawCritter(Critter.OWL, c + Offset(0f, s * 0.06f), s * 0.2f, Offset(sin(t * 1.3f), 0f), if (lit) 0f else 1f, if (lit) 0.6f else 0f) }
+      Mode.NOSE -> { val k = (t * 0.55f) % 1f; val on = k > 0.45f && k < 0.9f; val r = s * 0.3f; val hc = c + Offset(-s * 0.03f, s * 0.03f)
+        drawCritter(Critter.DOG, hc, r, Offset(0f, 0.7f), if (on) 1f else 0f, if (on) 0.8f else 0f)
+        if (on) for (i in 0..2) drawHeart(hc + Offset((i - 1) * s * 0.17f, -s * (0.12f + 0.3f * (k - 0.45f)) - (1 - abs(i - 1)) * s * 0.06f), s * 0.035f, Pal.pink)
+        drawHand(hc + Offset(r * 0.05f + (if (on) 0f else s * 0.08f * (1 - k / 0.45f)), r * 0.24f + (if (on) 0f else s * 0.08f * (1 - k / 0.45f))), s * 0.13f, if (on) 1f else 0f) }
       Mode.TRAIN -> locomotive(c, s * 0.39f, t * 2f)
       Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
         for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.93f - bs * (i + 0.5f))
@@ -241,15 +245,17 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
   })) {
     val t = time.value; val mm = min(size.width, size.height); m.gear = 80.dp.toPx()
     val px = m.px * mm + sin(t * 0.15f) * mm * 0.02f; val py = m.py * mm * 0.5f
-    meshBg(Color(0xFFB9E2FF), Color(0xFFFFEEF5), listOf(Pal.lilac to Offset(0.9f, 0.3f), Color(0xFFFFF0C2) to Offset(0.08f, 0.05f), Pal.blush to Offset(0.2f, 0.9f)), t)
-    edgeGlow(Color(0xFFFFEEF5))   // v14 shared soft edge
-    val sunC = Offset(size.width * 0.1f - px * 0.02f, size.height * 0.1f - py * 0.02f)
-    drawCircle(softRadial(listOf(Color(0xFFFFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.32f), mm * 0.32f, sunC)
-    drawCircle(softRadial(listOf(Color(0xFFFFF6C9), Color(0xFFFFCF5A)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.13f), mm * 0.1f, sunC)
-    for (i in 0 until 3) softCloud(Offset(((t * 8f + i * size.width / 2.3f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.05f, size.height * (0.08f + 0.06f * i) - py * 0.05f), mm * 0.055f, 0.55f)
-    for (i in 0 until 2) softCloud(Offset(((t * 16f + i * size.width / 1.6f + 200f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.12f, size.height * (0.2f + 0.3f * i) - py * 0.1f), mm * 0.09f, 0.8f)
-    translate(-px * 0.08f, -py * 0.05f) { hills(Color(0xFFD5EDCC), size.height * 0.84f, size.height * 0.08f, 0f) }
-    translate(-px * 0.16f, -py * 0.08f) { hills(Color(0xFFB2E0A6), size.height * 0.92f, size.height * 0.06f, 1f) }
+    if (PlayOptions.dusk) duskBackdrop(t) else {
+      meshBg(Color(0xFFB9E2FF), Color(0xFFFFEEF5), listOf(Pal.lilac to Offset(0.9f, 0.3f), Color(0xFFFFF0C2) to Offset(0.08f, 0.05f), Pal.blush to Offset(0.2f, 0.9f)), t)
+      edgeGlow(Color(0xFFFFEEF5))   // v14 shared soft edge
+      val sunC = Offset(size.width * 0.1f - px * 0.02f, size.height * 0.1f - py * 0.02f)
+      drawCircle(softRadial(listOf(Color(0xFFFFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.32f), mm * 0.32f, sunC)
+      drawCircle(softRadial(listOf(Color(0xFFFFF6C9), Color(0xFFFFCF5A)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.13f), mm * 0.1f, sunC)
+      for (i in 0 until 3) softCloud(Offset(((t * 8f + i * size.width / 2.3f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.05f, size.height * (0.08f + 0.06f * i) - py * 0.05f), mm * 0.055f, 0.55f)
+      for (i in 0 until 2) softCloud(Offset(((t * 16f + i * size.width / 1.6f + 200f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.12f, size.height * (0.2f + 0.3f * i) - py * 0.1f), mm * 0.09f, 0.8f)
+      translate(-px * 0.08f, -py * 0.05f) { hills(Color(0xFFD5EDCC), size.height * 0.84f, size.height * 0.08f, 0f) }
+      translate(-px * 0.16f, -py * 0.08f) { hills(Color(0xFFB2E0A6), size.height * 0.92f, size.height * 0.06f, 1f) }
+    }
     val rects = m.rects(modes.size); val idle = t - m.lastTouch > 5f; val attract = ((t / 2.5f).toInt()) % modes.size
     modes.forEachIndexed { i, mode ->
       val rc0 = rects[i]; val since = t - (m.hit[i] ?: -10f)
@@ -260,7 +266,7 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
       if (idle && i == attract) s += 0.05f * abs(sin(t * 5f))
       val rc = rc0.translate(Offset(0f, bob))
       scale(s, s, rc.center) {
-        if (i == 0) { drawRoundRect(softRadial(listOf(Pal.sun.copy(alpha = 0.45f), Color.Transparent), rc.center, rc.width * 0.75f), rc.topLeft - Offset(rc.width * 0.15f, rc.height * 0.15f), Size(rc.width * 1.3f, rc.height * 1.3f), CornerRadius(rc.width * 0.4f)) }
+        if (i == 0) { drawRoundRect(softRadial(listOf(Pal.sun.copy(alpha = 0.45f), Color.Transparent), rc.center, rc.width * (if (PlayOptions.dusk) 0.65f else 0.75f)), rc.topLeft - Offset(rc.width * 0.15f, rc.height * 0.15f), Size(rc.width * 1.3f, rc.height * 1.3f), CornerRadius(rc.width * 0.4f)) }
         drawModeIcon(mode, rc, t)
         if (i == 0) { val bc = Offset(rc.right - rc.width * 0.1f, rc.top + rc.width * 0.1f); clayCircle(bc, rc.width * 0.075f, Pal.sun); drawStar(bc, rc.width * 0.05f, Color.White, t * 30f) }
       }
@@ -274,19 +280,20 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
 fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> Unit, onExit: () -> Unit, onKidLock: (Boolean) -> Unit = {},
                   onMusicSlots: (Set<MusicSlot>) -> Unit = {}, onMusicVolume: (Int) -> Unit = {}, onBedtime: () -> Unit = {},
                   homeMap: Boolean = Prefs.homeMap, onHome: (Boolean) -> Unit = {}) {
-  var slots by remember { mutableStateOf(Prefs.musicSlots) }
-  var mvol by remember { mutableIntStateOf(Prefs.musicVolume) }
-  var bed by remember { mutableIntStateOf(Prefs.bedtimeMinutes) }
+  var slots by remember(Prefs.loaded) { mutableStateOf(Prefs.musicSlots) }
+  var mvol by remember(Prefs.loaded) { mutableIntStateOf(Prefs.musicVolume) }
+  var bed by remember(Prefs.loaded) { mutableIntStateOf(Prefs.bedtimeMinutes) }
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(20)) { uris -> if (uris.isNotEmpty()) Photos.add(ctx, uris) }
   val things = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(WordPhotos.LIMIT)) { uris -> if (uris.isNotEmpty()) WordPhotos.add(ctx, uris) }
+  val pages = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(StoryPhotos.LIMIT)) { uris -> if (uris.isNotEmpty()) StoryPhotos.add(ctx, uris) }
   val rec = rememberRecording()
-  var kl by remember { mutableStateOf(Prefs.kidLock) }
-  var vol by remember { mutableIntStateOf(Prefs.volume) }
-  var hap by remember { mutableStateOf(Prefs.haptics) }
-  var bstream by remember { mutableStateOf(Prefs.balloonStream) }
-  var btilt by remember { mutableStateOf(Prefs.ballTilt) }
-  var favFirst by remember { mutableStateOf(Prefs.favoritesFirst) }
+  var kl by remember(Prefs.loaded) { mutableStateOf(Prefs.kidLock) }
+  var vol by remember(Prefs.loaded) { mutableIntStateOf(Prefs.volume) }
+  var hap by remember(Prefs.loaded) { mutableStateOf(Prefs.haptics) }
+  var bstream by remember(Prefs.loaded) { mutableStateOf(Prefs.balloonStream) }
+  var btilt by remember(Prefs.loaded) { mutableStateOf(Prefs.ballTilt) }
+  var favFirst by remember(Prefs.loaded) { mutableStateOf(Prefs.favoritesFirst) }
   var favReset by remember { mutableStateOf(false) }
   val time = rememberTicker()
   val label = TextStyle(fontSize = 18.sp, color = Color(0xFF333344), fontWeight = FontWeight.SemiBold)
@@ -295,6 +302,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       verticalArrangement = Arrangement.spacedBy(14.dp)) {
       BasicText("Parent settings", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222233)))
       UpdatesRow(label)
+      ProblemReport(label)
       // v14: the play world is the home screen; the classic tile menu stays one tap away for parents.
       @OptIn(ExperimentalLayoutApi::class)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -352,7 +360,12 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
       }
       FamilySettings(label, rec) { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
       BasicText("My words: photograph things from home (cup, ball, shoes) and record the word. Tap one to hear it; with two or more, the owl asks where they are.", style = label)
-      ShelfSettings(WordPhotos, WordPhotos.LIMIT, "words", "Word", "say the word", label, rec) { things.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+      Chip("Two languages " + if (PlayOptions.twoWords) "on" else "off", PlayOptions.twoWords) { PlayOptions.twoWords = !PlayOptions.twoWords; PlayOptions.save() }
+      if (PlayOptions.twoWords) BasicText("Record a second word per picture (cup, taza). They take turns.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
+      ShelfSettings(WordPhotos, WordPhotos.LIMIT, "words", "Word", "say the word", label, rec, second = PlayOptions.twoWords) { things.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+      BasicText("Family storybook: up to four photos in order, each with a line you read aloud (10 seconds). It opens first in Tap Zoo's Storybooks.", style = label)
+      ShelfSettings(StoryPhotos, StoryPhotos.LIMIT, "story", "What happens", "read the page", label, rec, ordered = true, maxMs = StoryPhotos.LINE_MS, nameMax = StoryPhotos.WORDS) { pages.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+      PaintingSettings(label)
       MessageSettings(label, rec)
       if (rec.idle) FamilyArchiveControls()
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -371,6 +384,7 @@ fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> U
           contentAlignment = if (bstream) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
       }
       BasicText("Games shown on the menu (tap to hide/show)", style = label)
+      if (PlayOptions.few) BasicText("With “A few games at a time” on, these take turns.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
       // as many as fit in a row: four fixed columns squashed the last one on the folded screen
       @OptIn(ExperimentalLayoutApi::class)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -424,7 +438,7 @@ private fun VolumeBars(value: Int, label: TextStyle, onPick: (Int) -> Unit) {
 /** Parent-only "App updates" row (this panel is behind the 3-second gear hold). Nothing here runs on its own. */
 @Composable
 fun UpdatesRow(label: TextStyle) {
-  val act = androidx.compose.ui.platform.LocalContext.current as? MainActivity
+  val act = androidx.activity.compose.LocalActivity.current as? MainActivity
   val u = Updater.ui
   val rel = u.release
   val (button, onClick) = when (u.phase) {

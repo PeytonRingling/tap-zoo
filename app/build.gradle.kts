@@ -1,12 +1,12 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
   namespace = "com.peyton.toddlergame"
-  compileSdk = 34
-  // Release label = versionName ("14.8" = Tap Zoo v14.8). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
+  compileSdk = 35
+  // Release label = versionName ("14.9" = Tap Zoo v14.9). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
   // same commit. versionCode history: 1 = every build up to v8, 2 = v9 (first build with the GitHub updater), 3 = the local
-  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4, 22 = v14.5, 23 = v14.6, 24 = v14.7, 25 = v14.8.
-  defaultConfig { applicationId = "com.peyton.toddlergame"; minSdk = 26; targetSdk = 34
-    versionCode = (findProperty("vc") as String?)?.toInt() ?: 25; versionName = (findProperty("vn") as String?) ?: "14.8" }
+  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4, 22 = v14.5, 23 = v14.6, 24 = v14.7, 25 = v14.8, 26 = v14.9.
+  defaultConfig { applicationId = "com.peyton.toddlergame"; minSdk = 26; targetSdk = 35
+    versionCode = (findProperty("vc") as String?)?.toInt() ?: 26; versionName = (findProperty("vn") as String?) ?: "14.9" }
   // Android's default debug directory can differ from the restored keystore on hosted runners.
   System.getenv("TAP_ZOO_SIGNING_FILE")?.let { restored ->
     val verified = signingConfigs.create("verified") {
@@ -34,14 +34,14 @@ androidComponents { beforeVariants(selector().withBuildType("release")) { it.ena
 // place, so that stays off: screens redraw exactly when they did before.
 composeCompiler { featureFlags = setOf(org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag.StrongSkipping.disabled()) }
 dependencies {
-  // the newest versions that build against platform 34; Compose 1.8 and later need 35
-  implementation(platform("androidx.compose:compose-bom:2025.04.00"))
+  // the newest versions that build against platform 35; Compose 1.10, activity 1.11 and core 1.17 need 36
+  implementation(platform("androidx.compose:compose-bom:2025.11.01"))
   implementation("androidx.compose.ui:ui")
   implementation("androidx.compose.foundation:foundation")
-  implementation("androidx.activity:activity-compose:1.9.3")
-  implementation("androidx.core:core-ktx:1.13.1")
-  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-  implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+  implementation("androidx.activity:activity-compose:1.10.1")
+  implementation("androidx.core:core-ktx:1.16.0")
+  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+  implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
   testImplementation("junit:junit:4.13.2")
   testImplementation("org.robolectric:robolectric:4.13")
   testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")

@@ -24,7 +24,13 @@ class UpdaterTest {
   private val rel = GhRelease("v9", "9", 2, "tap-zoo-v9-vc2.apk", "https://example.invalid/x.apk", 1)
   private fun meta(pkg: String = "com.peyton.toddlergame", vc: Long = 2, certs: Set<String> = setOf(key)) = ApkMeta(pkg, vc, vc.toString(), certs)
 
-  @After fun reset() { Updater.inspector = null; Updater.installedProvider = null; GitHubReleases.apiBase = "https://api.github.com"; Updater.ui = UpdUi() }
+  @After fun reset() { Updater.inspector = null; Updater.installedProvider = null; GitHubReleases.apiBase = "https://api.github.com"; Updater.ui = UpdUi(); settle() }
+
+  /** Apps built for Android 15 have to allow it, or the install prompt may never open. */
+  @Test fun theInstallAnswerMayOpenTheApp() {
+    val b = Updater.mayOpen()!!; val key = b.keySet().single { "creator" in it.lowercase() }
+    assertEquals(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED, b.getInt(key))
+  }
 
   @Test fun cancelledActivityAllowsRetryDuringEachBusyStep() {
     for (phase in listOf(UpdPhase.CHECKING, UpdPhase.DOWNLOADING, UpdPhase.INSTALLING)) {

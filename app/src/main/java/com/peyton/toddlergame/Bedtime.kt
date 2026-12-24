@@ -1,6 +1,5 @@
 package com.peyton.toddlergame
 
-import android.app.Activity
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
@@ -100,15 +99,15 @@ fun BedtimeScreen() = BedtimeScreenFor(remember { BedtimeModel(Prefs.bedtimeMinu
 
 @Composable
 internal fun BedtimeScreenFor(m: BedtimeModel) {
-  val ctx = LocalContext.current; val act = ctx as? Activity
+  val ctx = LocalContext.current; val act = androidx.activity.compose.LocalActivity.current
   val startBright = remember { runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, -1) }.getOrDefault(-1).let { if (it > 0) it / 255f else null } }
   var applied by remember { mutableFloatStateOf(-1f) }; var slept by remember { mutableStateOf(false) }
   val time = rememberTicker { dt, _ ->
     m.step(dt)
-    BgMusic.setFade(m.musicFade())
+    BgMusic.setFade(m.musicFade()); Lullaby.setFade(m.musicFade())
     if (m.goodnightDue()) Message.GOODNIGHT.play(ctx, BedtimeModel.GOODNIGHT_GAIN)
     m.windowBrightness(startBright)?.let { b -> if (abs(b - applied) > 0.01f) { applied = b; act?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = b } } } }
-    if (m.asleep && !slept) { slept = true; BgMusic.stop(); act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    if (m.asleep && !slept) { slept = true; BgMusic.stop(); Lullaby.stop(); act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
   }
   DisposableEffect(Unit) { onDispose { VoicePlayer.stop(); act?.window?.let { w -> w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }; BgMusic.setFade(1f) } }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {

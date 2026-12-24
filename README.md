@@ -3,6 +3,21 @@
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
 Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
 
+## New in 14.9
+
+- **A few games at a time** The home screen shows about eight games and swaps three every Monday, so there is always something to rediscover. Pinned games and Bedtime always stay. This is on after the update; the switch and "Swap some now" are in Parent settings.
+- **Where's my nose?** (at home on the map) An animal asks for its nose, eyes, ears, tummy or toes. Tap the right place and it giggles, tap another and it tells you what that is. After three it dances and a friend takes over. The questions are spoken when the phone has an offline English voice; a picture shows the part either way.
+- **Keep the paintings** The frame button in Paint keeps the picture, faded strokes included. The newest one stands on the easel on the map, and the last twelve hang in the art corner. Tap one to see it big.
+- **Family storybook** Up to four of your own photos in order, each with a line you read aloud. It opens first in Zoo's Storybooks.
+- **Your lullaby** Record up to three minutes. Bedtime plays it instead of the music and fades it out the same way.
+- **Two languages** My words can hold a second recorded word per picture. The two take turns.
+- **Snow globe** (sticker book) Shake the phone or stir with a finger and the season swirls around one of the unlocked animals. Tap the wooden foot for the next animal.
+- **Evening mode** From a time you choose, the map turns to dusk, everything is quieter, Calm mode is on and Bedtime comes first.
+- **Start in one game** Hold the app icon for Bedtime or a pinned game.
+- **Full backup** A backup now also holds stars, stickers, the aquarium, the little world, the sticker scene, the story, the paintings and the settings. Choosing "Everything" on restore sets up a new phone; the higher star count always stays. The parent code and the play log are never in the file.
+- **Problem report** If the app closes because of an error, Parent settings shows what happened. The report stays on the phone unless you copy it.
+- **Android 15** The app now targets Android 15 and uses newer libraries.
+
 ## New in 14.8
 
 Five new games:
@@ -79,7 +94,7 @@ git clone --recurse-submodules https://github.com/PeytonRingling/tap-zoo.git
 cd tap-zoo
 ./gradlew test assembleDebug   # APK -> app/build/outputs/apk/debug/app-debug.apk
 ```
-Needs JDK 17+ and the Android SDK (platform 34).
+Needs JDK 17+ and the Android SDK (platform 35).
 
 The recorded animal voices are in a **private** submodule (`sounds/`) because their licence doesn't allow redistributing
 them as standalone files. If you can't fetch it, everything still builds and runs; the animals use synthesized voices instead.

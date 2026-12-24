@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: Version name, as in app/build.gradle.kts (14.8)
+        description: Version name, as in app/build.gradle.kts (14.9)
         required: true
       version_code:
-        description: Version code, as in app/build.gradle.kts (25)
+        description: Version code, as in app/build.gradle.kts (26)
         required: true
       publish:
         type: boolean
@@ -45,7 +45,7 @@ jobs:
       - name: Prepare SDK and unchanged voice resources
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           test "$(git rev-parse HEAD:sounds)" = f574942eff74a019d9b240fdabf2518c3eeebb47
           cd "$RUNNER_TEMP"
           curl --fail --location --retry 3 --silent --show-error https://github.com/PeytonRingling/tap-zoo/releases/download/v14.3/tap-zoo-v14.3-vc20.apk -o previous.apk

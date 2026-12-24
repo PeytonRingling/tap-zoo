@@ -94,6 +94,9 @@ object Photos : PhotoShelf("", 20) {
 /** Photos of her own things for "My words" (v14.8), in their own folder: they never float out of balloons or hide in Peekaboo. */
 internal object WordPhotos : PhotoShelf("words", 12) { const val LIMIT = 12 }
 
+/** The family's own story (v14.9): four pages at most, in the order they are shown, each with a line a parent reads aloud. */
+internal object StoryPhotos : PhotoShelf("story", 4) { const val LIMIT = 4; const val LINE_MS = 10_000; const val WORDS = 60 }
+
 /** One set of photos in the app's private files ([folder] under filesDir, "" = the family). */
 open class PhotoShelf internal constructor(private val folder: String, private val max: Int) {
   val images = mutableStateListOf<Pair<File, ImageBitmap>>()
@@ -121,6 +124,12 @@ open class PhotoShelf internal constructor(private val folder: String, private v
     FamilyStore(root(c)).cleanOrphans()
     dir(c).listFiles()?.filter { it.isFile }?.sortedBy { it.lastModified() }?.forEach { f -> val img = decode(f); if (img != null) images += f to img else broken += f }
   }
+  /** Swaps a photo with the one before it. The order is the files' times, so they all get new ones, a second apart. */
+  internal fun earlier(f: File) {
+    val i = images.indexOfFirst { it.first == f }; if (i < 1) return
+    images.add(i - 1, images.removeAt(i)); keepOrder()
+  }
+  private fun keepOrder() { val now = System.currentTimeMillis(); images.forEachIndexed { i, (f, _) -> f.setLastModified(now - (images.size - i) * 1000L) } }
   /** Every photo, the ones that can't be shown (null) last. */
   internal fun faces(): List<Pair<File, ImageBitmap?>> = images.map { it.first to it.second } + broken.map { it to null }
   /** Forget what's loaded (tests, or after files changed outside the app). */

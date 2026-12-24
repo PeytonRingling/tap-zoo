@@ -106,6 +106,15 @@ internal class WordsModel(private val sink: SoundSink = GameSound, private val r
   }
 }
 
+/** Two languages (v14.9, WordVoicesTest): a picture with two recorded words says them in turn, each picture for itself; one with a single
+ *  word always says that one. [has] = picture i has a word in language 0 or 1. */
+internal class WordVoices(private val has: (Int, Int) -> Boolean) {
+  private val turn = HashMap<Int, Int>()
+  /** The language it speaks next, or null when nothing is recorded. */
+  fun next(i: Int): Int? = (turn[i] ?: 0).let { l -> listOf(l, 1 - l).firstOrNull { has(i, it) } }
+  fun take(i: Int): Int? = next(i)?.also { turn[i] = 1 - it }
+}
+
 /** A thing from home for the picture on the tile: [kind] 0 cup, 1 ball, 2 shoe. */
 internal fun DrawScope.drawThing(kind: Int, c: Offset, s: Float) = when (kind) {
   0 -> { drawArc(Pal.sky.darken(0.15f), -80f, 160f, false, c + Offset(s * 0.02f, -s * 0.13f), androidx.compose.ui.geometry.Size(s * 0.34f, s * 0.3f), style = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.07f))
@@ -122,9 +131,17 @@ fun WordsScreen() {
   val ctx = LocalContext.current; val store = remember { FamilyStore(WordPhotos.root(ctx)) }
   val faces = WordPhotos.faces(); val now = rememberUpdatedState(faces)
   // asked for every frame by the button: remember which things have a word
-  val known = remember(faces) { faces.map { store.hasVoice(it.first) } }; val has = rememberUpdatedState(known)
-  val m = remember { WordsModel(voiced = { has.value.getOrElse(it) { false } }, lead = { Message.WHERE.play(ctx) },
-    say = { i -> now.value.getOrNull(i)?.takeIf { store.hasVoice(it.first) }?.let { VoicePlayer.play(store.voiceFor(it.first)) } }) }
+  val shelves = listOf(store, store.second)
+  val known = remember(faces) { faces.map { f -> shelves.mapIndexed { l, s -> (l == 0 || PlayOptions.twoWords) && s.hasVoice(f.first) } } }; val has = rememberUpdatedState(known)
+  val m = remember {
+    val voices = WordVoices { i, l -> has.value.getOrNull(i)?.get(l) == true }
+    lateinit var words: WordsModel
+    words = WordsModel(voiced = { voices.next(it) != null },
+      // the question comes in the language of the word that follows it
+      lead = { (if (voices.next(words.target) == 1) Message.WHERE2 else Message.WHERE).play(ctx) },
+      say = { i -> now.value.getOrNull(i)?.let { f -> voices.take(i)?.let { l -> VoicePlayer.play(shelves[l].voiceFor(f.first)) } } })
+    words
+  }
   DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
   WordsScreenFor(m, faces)
 }

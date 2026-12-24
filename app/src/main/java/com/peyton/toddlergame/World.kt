@@ -28,7 +28,7 @@ enum class Area(val modes: List<Mode>) {
   FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO, Mode.SORT, Mode.TOGETHER)),
   STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN)),
   ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW, Mode.DRESS)),
-  HOME(listOf(Mode.FAMILY, Mode.WORDS, Mode.WHERE, Mode.HIDE, Mode.BEDTIME)),
+  HOME(listOf(Mode.FAMILY, Mode.WORDS, Mode.WHERE, Mode.HIDE, Mode.NOSE, Mode.BEDTIME)),
   /** v14 sticker book: always there (it isn't a game a parent switches off). */
   BOOK(listOf(Mode.BOOK));
   companion object { fun of(m: Mode): Area? = entries.firstOrNull { m in it.modes } }
@@ -39,6 +39,9 @@ sealed interface WorldTap {
   data class Open(val mode: Mode, val at: Offset) : WorldTap
   data class Enter(val area: Area) : WorldTap
   data object Back : WorldTap
+  /** One of her paintings on the line in the art corner (0 = the newest), or putting it back. */
+  data class Look(val painting: Int) : WorldTap
+  data object Seen : WorldTap
   data object Nothing : WorldTap
 }
 
@@ -47,6 +50,7 @@ sealed interface WorldTap {
  *  games as big picture cards; a tap on a card opens it. A place with one game left on opens it straight away. The big round back
  *  button (top left, no words) walks back out. Nothing to read, no fail state, every target ≥ 90 dp. Pure layout + state. */
 internal class WorldModel {
+  companion object { const val LOOK = 6f }
   var w = 0f; private set; var h = 0f; private set
   /** Reserved corner size: the parent gear (top right) and the back button (top left). 80 dp in px. */
   var corner = 0f; private set
@@ -65,6 +69,18 @@ internal class WorldModel {
   var zoom = 0f; private set
   var t = 0f; private set
   val pressAt = HashMap<Any, Float>()
+
+  /** How many paintings she has kept ([Paintings]); as many as fit hang on a line across the top of the art corner. */
+  var paintings = 0
+  /** The painting she is looking at, or -1, and since when. */
+  var look = -1; private set
+  var lookAt = 0f; private set
+  fun wall(): List<Rect> {
+    if (focus != Area.ART || paintings <= 0 || back.width <= 0f) return emptyList()
+    val slot = corner * 1.16f; val x0 = back.right; val x1 = w - corner; val n = min(paintings, ((x1 - x0) / slot).toInt()); if (n < 1) return emptyList()
+    val from = (x0 + x1 - n * slot) / 2
+    return List(n) { Rect(from + it * slot, 0f, from + (it + 1) * slot, back.bottom) }
+  }
 
   /** Syncs size, the parent's game list and the place the app remembers (e.g. coming back from a game lands inside its place,
    *  already zoomed in). A remembered place that no longer has 2+ games is the whole world. */
@@ -107,12 +123,15 @@ internal class WorldModel {
   fun step(dtIn: Float) {
     val dt = if (dtIn.isFinite()) dtIn.coerceIn(0f, 0.1f) else 0f
     t += dt; val target = if (focus != null) 1f else 0f; zoom += (target - zoom) * min(1f, dt * 6f); if (abs(target - zoom) < 0.002f) zoom = target
+    if (look >= 0 && t - lookAt > LOOK) look = -1
   }
 
   fun tap(p: Offset): WorldTap {
     if (!p.x.isFinite() || !p.y.isFinite() || places.isEmpty()) return WorldTap.Nothing
+    if (look >= 0) { look = -1; return WorldTap.Seen }
     val f = focus
     if (f != null) {
+      wall().indexOfFirst { it.contains(p) }.let { if (it >= 0) { look = it; lookAt = t; return WorldTap.Look(it) } }
       if (back.contains(p)) { pressAt[WorldTap.Back] = t; focus = null; cards = emptyList(); return WorldTap.Back }
       val c = cards.firstOrNull { it.second.contains(p) } ?: return WorldTap.Nothing
       pressAt[c.first] = t; return WorldTap.Open(c.first, p)
@@ -147,6 +166,7 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
   var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
   val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.15f) { opening = null; pick(mo) } } }   // a quick pop, then the iris (App) takes her in
   val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
+  m.paintings = Paintings.images.size
   m.setup(m.w, m.h, cornerPx, enabled, focus)   // the parent's games and the place; the size comes from layout and draw, never composition
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.fit(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p ->
     if (opening != null) return@multiTouch
@@ -155,27 +175,29 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
       is WorldTap.Open -> { sink.play(Sfx.chime, 0.5f); sink.haptic(false); opening = r.mode to m.t }
       is WorldTap.Enter -> { enterSound(r.area, sink); sink.haptic(false); setFocus(r.area) }
       WorldTap.Back -> { sink.play(Sfx.whoosh, 0.3f); setFocus(null) }
+      is WorldTap.Look -> { sink.play(Sfx.twinkle, 0.35f); sink.haptic(false) }
+      WorldTap.Seen -> sink.play(Sfx.swish, 0.3f)
       WorldTap.Nothing -> sink.play(Sfx.bells[(p.x / max(1f, m.w) * 9).toInt().coerceIn(0, 9)], 0.25f)
     }
-  }, onMove = { _, p -> garden.follow(p, m.t) })) { drawWorld(m, time.value, season); if (m.focus == null && m.zoom < 0.1f) garden.draw(this, m) }
+  }, onMove = { _, p -> garden.follow(p, m.t) })) { drawWorld(m, time.value, season); drawPaintingLine(m, time.value); if (m.focus == null && m.zoom < 0.1f) garden.draw(this, m) }
   if (focus == null) PinRow(enabled, onPick)
 }
 
 /** The world as drawn: the whole scene zooming toward the place she walked into, then that place's cards. */
-internal fun DrawScope.drawWorld(m: WorldModel, t: Float, season: Season? = null) {
+internal fun DrawScope.drawWorld(m: WorldModel, t: Float, season: Season? = null, dusk: Boolean = PlayOptions.dusk) {
   m.fit(size.width, size.height)   // the size being drawn, not one remembered from composition (a phone's first frame draws before that catches up)
   val z = m.zoom
   val fr = m.lastFocus?.let { f -> m.places.firstOrNull { it.first == f }?.second }
   val pivot = fr?.center ?: center; val k = 1f + z * 1.6f
   // the whole world, zooming toward the place she walked into
-  scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f); season?.let { seasonGround(it, t) }
+  scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f, dusk); season?.let { seasonGround(it, t) }
     drawTrail(m.places)
     m.places.forEachIndexed { i, (a, r) -> val since = t - (m.pressAt[a] ?: -10f)
       val s = 1f + (if (since < 0.6f) 0.1f * exp(-since * 7f) * sin(since * 24f) else 0f) + (if (m.focus == null) 0.015f * sin(t * 1.4f + i) else 0f)
       scale(s, s, r.center) { drawLandmark(a, r, t, if (m.lastFocus == null || m.lastFocus == a) 1f else 1f - z) } } }
   if (season != null && z < 0.5f) seasonAir(season, t)
   if (z > 0.01f) {
-    drawRect(Color.White.copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
+    drawRect((if (dusk) Color(0xFF4B4788) else Color.White).copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
     m.cards.forEachIndexed { i, (mo, r) -> val since = t - (m.pressAt[mo] ?: -10f)
       val pop = z * (1f + (if (since < 0.6f) 0.12f * exp(-since * 7f) * sin(since * 24f) else 0f)) * (1f + 0.012f * sin(t * 1.6f + i))
       scale(pop, pop, r.center) { drawModeIcon(mo, r, t) } }
@@ -183,9 +205,26 @@ internal fun DrawScope.drawWorld(m: WorldModel, t: Float, season: Season? = null
   }
 }
 
+/** Her paintings on a line across the top of the art corner, and the one she is looking at, big. */
+private fun DrawScope.drawPaintingLine(m: WorldModel, t: Float) {
+  val all = Paintings.images; val rs = m.wall(); val z = m.zoom
+  if (rs.isNotEmpty() && z > 0.05f) {
+    val y = rs[0].height * 0.1f; val a = rs.first().left - rs[0].width * 0.12f; val b = rs.last().right + rs[0].width * 0.12f
+    drawPath(tmpPath().apply { moveTo(a, 0f); quadraticTo((a + b) / 2, y * 2.4f, b, 0f) }, Color(0xFFB98A5A).copy(alpha = z), style = Stroke(y * 0.22f, cap = StrokeCap.Round))
+    rs.forEachIndexed { i, r -> val img = all.getOrNull(all.lastIndex - i)?.second ?: return@forEachIndexed
+      rotate(sin(t * 1.1f + i * 1.7f) * 2.5f, Offset(r.center.x, 0f)) {
+        drawPainting(img, r.center + Offset(0f, y * 0.5f), r.width * 0.78f, r.height * 0.7f, 0f, z)
+        drawRoundRect(Pal.coral.copy(alpha = z), Offset(r.center.x - y * 0.25f, y * 0.4f), Size(y * 0.5f, y * 1.3f), CornerRadius(y * 0.15f))   // the peg
+      } }
+  }
+  if (m.look >= 0) all.getOrNull(all.lastIndex - m.look)?.second?.let { img -> val k = min(1f, (m.t - m.lookAt) * 5f)
+    drawRect(Color.Black.copy(alpha = 0.45f * k)); drawPainting(img, center, size.width * 0.8f * k.coerceAtLeast(0.05f), size.height * 0.76f * k.coerceAtLeast(0.05f), 0f, k) }
+}
+
 /** Shared sky + hills + path used by the world (and, from v14, the house style other screens borrow). */
-internal fun DrawScope.worldBackdrop(t: Float, alpha: Float = 1f) {
+internal fun DrawScope.worldBackdrop(t: Float, alpha: Float = 1f, dusk: Boolean = false) {
   val mm = min(size.width, size.height)
+  if (dusk) { duskBackdrop(t); return }
   meshBg(Color(0xFFB9E2FF), Color(0xFFE9F7DC), listOf(Pal.lilac to Offset(0.9f, 0.2f), Color(0xFFFFF0C2) to Offset(0.1f, 0.05f), Pal.blush to Offset(0.3f, 0.95f)), t)
   val sunC = Offset(size.width * 0.5f, mm * 0.02f)
   drawCircle(softRadial(listOf(Color(0x88FFF1B0), Color(0x00FFF1B0)), sunC, mm * 0.3f), mm * 0.3f, sunC)
@@ -195,6 +234,19 @@ internal fun DrawScope.worldBackdrop(t: Float, alpha: Float = 1f) {
   hills(Color(0xFFA2D893), size.height * 0.86f, size.height * 0.04f, 0f)
   edgeGlow(Color(0xFFA2D893))   // the same soft edge as every game
   if (alpha < 1f) drawRect(Color.White.copy(alpha = (1f - alpha) * 0.5f))
+}
+
+/** Evening mode's map: the sun just gone behind the hills, slow violet clouds, everything a little darker. */
+internal fun DrawScope.duskBackdrop(t: Float) {
+  val w = size.width; val h = size.height; val mm = min(w, h)
+  meshBg(Color(0xFF5F5AAE), Color(0xFFFFC19C), listOf(Color(0xFF8A6FC9) to Offset(0.9f, 0.15f), Color(0xFFF29AA5) to Offset(0.2f, 0.4f)), t)
+  val sun = Offset(w * 0.5f, h * 0.36f); drawCircle(softRadial(listOf(Color(0xBBFFD59A), Color.Transparent), sun, mm * 0.55f), mm * 0.55f, sun)
+  for (i in 0 until 2) { val c = Offset(((t * 5f + i * w / 1.8f) % (w * 1.4f)) - w * 0.2f, mm * (0.07f + 0.05f * i)); val s = mm * 0.05f
+    for ((dx, r) in listOf(-0.6f to 0.42f, 0f to 0.6f, 0.6f to 0.45f)) drawCircle(Color(0x55E7C6F5), s * r, c + Offset(dx * s, 0f)) }
+  hills(Color(0xFF7F9A9B), h * 0.35f, h * 0.05f, 0f)
+  hills(Color(0xFF6C8C80), h * 0.62f, h * 0.05f, 1f)
+  hills(Color(0xFF5C7E70), h * 0.86f, h * 0.04f, 0f)
+  edgeGlow(Color(0xFF46466F), night = true)
 }
 
 /** A soft sandy trail winding from place to place, so the world reads as one walkable map. */
@@ -268,7 +320,9 @@ internal fun DrawScope.drawLandmark(a: Area, r: Rect, t: Float, alpha: Float) {
       drawLine(Color(0xFF9A6A3A).copy(alpha = alpha), Offset(e.left + s * 0.03f, g.y), Offset(e.center.x, e.top - s * 0.02f), s * 0.018f)
       drawLine(Color(0xFF9A6A3A).copy(alpha = alpha), Offset(e.right - s * 0.03f, g.y), Offset(e.center.x, e.top - s * 0.02f), s * 0.018f)
       drawRoundRect(Color.White.copy(alpha = alpha), e.topLeft, e.size, CornerRadius(s * 0.02f))
-      for (i in 0 until 5) drawArc(RAINBOW[i].copy(alpha = alpha), 180f, 180f, false, Offset(e.left + s * (0.05f + i * 0.02f), e.top + s * (0.08f + i * 0.02f)), Size(e.width - s * (0.1f + i * 0.04f), e.height * 1.1f - s * i * 0.04f), style = Stroke(s * 0.018f))
+      val hers = Paintings.newest
+      if (hers != null) drawPainting(hers, e.center, e.width * 0.98f, e.height * 0.98f, 0f, alpha)   // what she kept last
+      else for (i in 0 until 5) drawArc(RAINBOW[i].copy(alpha = alpha), 180f, 180f, false, Offset(e.left + s * (0.05f + i * 0.02f), e.top + s * (0.08f + i * 0.02f)), Size(e.width - s * (0.1f + i * 0.04f), e.height * 1.1f - s * i * 0.04f), style = Stroke(s * 0.018f))
       val rk = Offset(c.x + s * 0.27f, g.y - s * 0.16f - abs(sin(t * 1.2f)) * s * 0.03f)
       drawRoundRect(Pal.blue.copy(alpha = alpha), rk - Offset(s * 0.035f, s * 0.12f), Size(s * 0.07f, s * 0.2f), CornerRadius(s * 0.035f))
       drawCircle(Pal.sun.copy(alpha = alpha), s * 0.02f, rk - Offset(0f, s * 0.05f))

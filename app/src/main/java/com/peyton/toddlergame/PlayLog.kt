@@ -61,7 +61,7 @@ internal class PlayCounter(private val today: () -> Long = { java.time.LocalDate
 internal val Mode.label: String get() = when (this) {
   Mode.BALLPIT -> "Ball pit"; Mode.FLAP -> "Lift the flap"; Mode.WHERE -> "Where's the cow?"; Mode.HIDE -> "Who's hiding?"; Mode.SHADOW -> "Shadow match"
   Mode.SORT -> "Color sorting"; Mode.POND -> "Splash pond"; Mode.BLOCKS -> "Block tower"; Mode.FEED -> "Feed the monster"; Mode.WASH -> "Wash the animals"; Mode.BOOK -> "Sticker book"
-  Mode.WORDS -> "My words"; Mode.TOGETHER -> "Play together"; Mode.COUNT -> "Counting ducks"; Mode.DRESS -> "Dress-up"; Mode.BARN -> "Flashlight"
+  Mode.WORDS -> "My words"; Mode.TOGETHER -> "Play together"; Mode.COUNT -> "Counting ducks"; Mode.DRESS -> "Dress-up"; Mode.BARN -> "Flashlight"; Mode.NOSE -> "Where's my nose?"
   else -> name.lowercase().replaceFirstChar { it.uppercase() }
 }
 
