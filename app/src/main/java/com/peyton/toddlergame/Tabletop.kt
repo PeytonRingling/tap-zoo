@@ -37,6 +37,8 @@ internal object Tabletop {
   }
   /** Games where a sound is the question (or it is night): the friends above keep still and quiet there. */
   fun still(m: Mode?) = m == Mode.BEDTIME || m == Mode.WHERE || m == Mode.HIDE || m == Mode.BARN
+  /** Games where somebody speaks: the friends above hop when touched, but don't talk over them. */
+  fun hush(m: Mode?) = still(m) || m in setOf(Mode.FAMILY, Mode.WORDS, Mode.NOSE, Mode.COUNT, Mode.PHONE, Mode.PARROT, Mode.CAKE, Mode.ZOO, Mode.CARE)
 }
 
 /** Watches the hinge while the app is in front. */
@@ -64,16 +66,16 @@ internal class TableFriends(private val sink: SoundSink = GameSound, rnd: Random
   fun follow(x: Float) { if (!x.isFinite()) return; eye = x.coerceIn(0f, 1f); if (t - hopAt[next] > 0.25f) { next = (next + 1) % 3; hopAt[next] = t } }
   fun face(i: Int, w: Float, h: Float) = Offset(w * (0.2f + 0.3f * i), h * 0.56f)
   /** She touched the upright half: the nearest friend says hello. */
-  fun touch(p: Offset, w: Float, h: Float) { if (!p.x.isFinite() || w <= 0f) return
+  fun touch(p: Offset, w: Float, h: Float, hush: Boolean = false) { if (!p.x.isFinite() || w <= 0f) return
     val i = (0..2).minBy { abs(face(it, w, h).x - p.x) }; hopAt[i] = t
-    if (t - talkAt[i] > 1f) { talkAt[i] = t; sink.animal(who[i], 0.8f); sink.haptic(); parts.burst(face(i, w, h).x, face(i, w, h).y - h * 0.2f, 6, listOf(Pal.pink, Pal.sun), kind = 2, speed = h * 0.4f, size = h * 0.025f, up = h * 0.3f, decay = 0.9f) } }
+    if (!hush && t - talkAt[i] > 1f) { talkAt[i] = t; sink.animal(who[i], 0.8f); sink.haptic(); parts.burst(face(i, w, h).x, face(i, w, h).y - h * 0.2f, 6, listOf(Pal.pink, Pal.sun), kind = 2, speed = h * 0.4f, size = h * 0.025f, up = h * 0.3f, decay = 0.9f) } }
 }
 
 /** The upright half: [mode]'s colors with three friends, a night sky in Bedtime, or [painting] (the picture she is making). */
 @Composable internal fun TopShow(modifier: Modifier, mode: Mode?, m: TableFriends, painting: GraphicsLayer?) {
-  val time = rememberTicker { dt, _ -> m.step(dt) }; val quiet by rememberUpdatedState(Tabletop.still(mode))
+  val time = rememberTicker { dt, _ -> m.step(dt) }; val quiet by rememberUpdatedState(Tabletop.still(mode)); val hush by rememberUpdatedState(Tabletop.hush(mode))
   val seen = remember { arrayOf(Size.Zero) }
-  Canvas(modifier.testTag("top_show").onSizeChanged { seen[0] = Size(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p -> if (!quiet) m.touch(p, seen[0].width, seen[0].height) })) {
+  Canvas(modifier.testTag("top_show").onSizeChanged { seen[0] = Size(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p -> if (!quiet) m.touch(p, seen[0].width, seen[0].height, hush) })) {
     val t = time.value; val w = size.width; val h = size.height; val mm = size.minDimension
     val (top, bottom) = mode?.let { MODE_BG[it] } ?: (Color(0xFFB9E2FF) to Color(0xFFE9F7DC)); val night = mode in listOf(Mode.BEDTIME, Mode.BARN, Mode.FIREWORKS, Mode.PAINT)
     modeBackdrop(top, if (night) top.darken(0.2f) else bottom, t, night = night, calm = true)

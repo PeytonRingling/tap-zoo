@@ -17,9 +17,11 @@ internal object Birthdays {
   const val MAX = 12; const val NAME = 24; val CANDLES = 1..9
   var list by mutableStateOf(emptyList<Birthday>()); private set
   /** Whose birthday it is today; the home screen looks again when it is shown ([check]). */
-  var today by mutableStateOf<Birthday?>(null); private set
+  val today: Birthday? get() = todays.firstOrNull()
+  /** Everyone whose day it is (twins): the cake is lit for one after the other. */
+  var todays by mutableStateOf(emptyList<Birthday>()); private set
   fun load() { list = parse(try { Prefs.sp?.getString("birthdays", null) } catch (_: ClassCastException) { null }); check() }
-  fun check(d: LocalDate = LocalDate.now()) { val b = list.firstOrNull { it.on(d) }; if (b != today) today = b }
+  fun check(d: LocalDate = LocalDate.now()) { val b = list.filter { it.on(d) }; if (b != todays) todays = b }
   fun save(l: List<Birthday>) { list = l.take(MAX).sortedWith(compareBy({ it.month }, { it.day })); Prefs.sp?.edit()?.putString("birthdays", format(list))?.apply(); check() }
 
   fun days(month: Int) = when (month) { 2 -> 29; 4, 6, 9, 11 -> 30; else -> 31 }

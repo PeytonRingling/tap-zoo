@@ -1,7 +1,7 @@
 # AGENTS.md: Tap Zoo (com.peyton.toddlergame)
 
 Kotlin + Jetpack Compose toddler game (ages ~1–3). Targets a Pixel Fold (inner and outer screens). Current
-release: **v14.9** (versionCode 26); the source is at **v15.0** (27, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
+release: **v15.0** (versionCode 27); the source is at **v15.1** (28, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
 
 ## Checkout: the sounds submodule
 Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `PeytonRingling/tap-zoo-sounds`, mounted as a git
@@ -179,17 +179,18 @@ Needs JDK 17+ and an Android SDK with platform 35 (`local.properties` `sdk.dir=�
 * The sticker scene (Book › Play scene) is saved as text in Prefs `scene` (`Scene` in Discoveries.kt).
 * Release build (v15): R8, `-dontobfuscate`, not debuggable, same signing key. Nothing may depend on reflection by name without a keep rule. Resources are looked up by name, so never turn on
   `isShrinkResources`, and keep `android.enableResourceOptimizations=false` (release.sh counts the sounds by path). CI runs `minifyReleaseWithR8`; assembling needs the real keystore.
+* `app/src/main/baseline-prof.txt` (v15.1) has the whole app compiled ahead of time at install. It names our package: keep `-dontobfuscate` or the rules stop matching.
 * Parent settings (Settings.kt, SettingsPagesTest): five `SettingsPage`s; a new setting goes into a `Card` on the page it belongs to, as a `SwitchRow` or `Chips`. Tests set `SettingsPage.now` first. A page can't be left while recording.
 * World places (v15): `Area.WOODS` holds the finding and listening games; `Area.PARTY` exists only while `WorldModel.party`. `Mode.CAKE` and `Mode.BOOK` are not tiles.
 * Two children (`Kids`, KidsTest): `Prefs.sp` is what the child who is playing sees; the second child's own keys (`ChildPrefs.OWN`) are saved as `kid2.<key>`. A new per-child key must be added to `OWN`.
   `Prefs.base` is only for `kids`, `kid` and `kidface*`. Always change child through `Kids.choose`. With one child nothing is different.
-* Birthdays (`Birthdays`, BirthdayTest): month, day, candles and a name; never a year. Checked on the home screen only, so nothing changes in the middle of a game.
-* Half-folded (Tabletop.kt, TabletopTest): the game is the same composable with top padding, never recreated. Models must follow `resize` as for a fold. The upper half is silent by itself and still in games where the sound is the question.
+* Birthdays (`Birthdays`, BirthdayTest): month, day, candles and a name; never a year. `todays` can be more than one (twins). Checked on the home screen only, so nothing changes in the middle of a game.
+* Half-folded (Tabletop.kt, TabletopTest): the game is the same composable with top padding, never recreated. Models must follow `resize` as for a fold. The upper half is silent by itself and still in games where the sound is the question (`Tabletop.still`), and doesn't talk over a voice (`Tabletop.hush`): add a new game with a voice there.
 * Pretend phone (`PhoneModel`, PhoneTest): only family photos with a voice can be called. At most `MAX_CALLS` incoming calls without a touch.
 * Photo puzzle (`PuzzleModel`, PuzzleTest): the knobs are drawing only; snapping and touch use the plain `cells`. Tall and wide pieces: a round always starts out of order.
 * Teeth and hands (`CareModel`, CareTest): `TEETH` = 120 s and 20 s of rubbing are the point: touches never shorten them. `SongLoop` never leaves a hole.
 * Copycat parrot (`ParrotModel`, `Echo`, `Ear`, ParrotTest): the microphone needs the parent's switch (`PlayOptions.parrot`, off by default, not in the backup) and runs only while the screen is resumed. Samples stay in memory;
-  ParrotTest fails if Parrot.kt mentions files, preferences, logs or the network. While anything sounds its ears are shut.
+  ParrotTest fails if Parrot.kt mentions files, preferences, logs or the network. While anything sounds its ears are shut. Each listening (`Ear.Turn`) has its own flag, so one that is still closing can't stop the next (EarTest).
 * Tea party (`TeaModel`, TeaTest): any order works; the nearest thing answers a touch. Birthday cake (`CakeModel`, BirthdayTest): `Sfx.birthday` has the song's own keys (B flat).
 * Own voice (Messages.kt): `Message.group` COUNT and NOSE; games try the recording first, then `rememberSpeaker()`.
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.

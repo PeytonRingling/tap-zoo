@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: Version name, as in app/build.gradle.kts (15.0)
+        description: Version name, as in app/build.gradle.kts (15.1)
         required: true
       version_code:
-        description: Version code, as in app/build.gradle.kts (27)
+        description: Version code, as in app/build.gradle.kts (28)
         required: true
       publish:
         type: boolean

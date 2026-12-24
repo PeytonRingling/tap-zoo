@@ -2,11 +2,11 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
   namespace = "com.peyton.toddlergame"
   compileSdk = 35
-  // Release label = versionName ("15.0" = Tap Zoo v15.0). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
+  // Release label = versionName ("15.1" = Tap Zoo v15.1). Bump with -Pvc/-Pvn (tools/release.sh) and update these defaults in the
   // same commit. versionCode history: 1 = every build up to v8, 2 = v9 (first build with the GitHub updater), 3 = the local
-  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4, 22 = v14.5, 23 = v14.6, 24 = v14.7, 25 = v14.8, 26 = v14.9, 27 = v15.0.
+  // "10-preview" APK, 4 = v10, 19 = v14.2, 20 = v14.3, 21 = v14.4, 22 = v14.5, 23 = v14.6, 24 = v14.7, 25 = v14.8, 26 = v14.9, 27 = v15.0, 28 = v15.1.
   defaultConfig { applicationId = "com.peyton.toddlergame"; minSdk = 26; targetSdk = 35
-    versionCode = (findProperty("vc") as String?)?.toInt() ?: 27; versionName = (findProperty("vn") as String?) ?: "15.0" }
+    versionCode = (findProperty("vc") as String?)?.toInt() ?: 28; versionName = (findProperty("vn") as String?) ?: "15.1" }
   // v15: phones get the release build. It is optimized (R8) and not debuggable, so Android can compile it ahead of time, and it is signed
   // with the same key as every version before it, so it installs over them and keeps everything. Names stay readable (proguard-rules.pro).
   buildTypes.getByName("release") {

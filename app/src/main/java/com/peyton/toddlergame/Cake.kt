@@ -18,8 +18,12 @@ import kotlin.random.Random
 
 /** The birthday cake (v15, BirthdayTest): only on a family birthday. A tap (or a finger brushing past) blows a candle out with a puff and the
  *  next note; when the last one is out there is confetti, the birthday song on the piano and the person's own voice if a parent recorded it.
- *  Then the candles light again. [voice] plays the recording. */
-internal class CakeModel(val candles: Int, private val sink: SoundSink = GameSound, private val voice: () -> Float? = { null }) {
+ *  Then the candles light again, for the next one when two share the day. [cakes] = everybody's candles; [voice] plays person i's recording. */
+internal class CakeModel(private val cakes: List<Int>, private val sink: SoundSink, private val voice: (Int) -> Float?) {
+  constructor(candles: Int, sink: SoundSink = GameSound, voice: () -> Float? = { null }) : this(listOf(candles), sink, { voice() })
+  /** Whose cake it is now. */
+  var who = 0; private set
+  val candles get() = cakes[who]
   companion object {
     const val AGAIN = 1.4f
     /** Good Morning to All / Happy Birthday (public domain): the keys of [Sfx.birthday] and beats. */
@@ -29,7 +33,7 @@ internal class CakeModel(val candles: Int, private val sink: SoundSink = GameSou
   var w = 0f; private set; var h = 0f; private set
   var t = 0f; private set
   /** When each candle went out, or -1 while it burns. */
-  val outAt = FloatArray(candles) { -1f }
+  var outAt = FloatArray(candles) { -1f }; private set
   var doneAt: Float? = null; private set
   var litAt = 0f; private set; var times = 0; private set
   private var note = 0; private var due = 0f; private var spoke = false; private var endAt = 0f
@@ -45,8 +49,8 @@ internal class CakeModel(val candles: Int, private val sink: SoundSink = GameSou
     t += dt; parts.step(dt)
     if (doneAt == null) return
     if (note < SONG.size) { due -= dt; if (due <= 0f) { val (k, b) = SONG[note++]; due += b * BEAT; sink.play(Sfx.birthday.getValue(k), 0.45f); parts.burst(w * (0.1f + 0.8f * ((note * 0.37f) % 1f)), h * 0.3f, 1, Pal.vivid, kind = 3, speed = m * 0.2f, size = m * 0.028f, up = m * 0.25f, decay = 0.6f); if (note == SONG.size) endAt = t + b * BEAT + 0.3f } }
-    else if (!spoke) { if (t >= endAt) { spoke = true; endAt = t + (voice() ?: run { sink.play(Sfx.giggle, 0.4f); 1f }) } }
-    else if (t - endAt > AGAIN) { outAt.fill(-1f); doneAt = null; litAt = t; note = 0; spoke = false; sink.play(Sfx.twinkle, 0.3f) }
+    else if (!spoke) { if (t >= endAt) { spoke = true; endAt = t + (voice(who) ?: run { sink.play(Sfx.giggle, 0.4f); 1f }) } }
+    else if (t - endAt > AGAIN) { who = (who + 1) % cakes.size; outAt = FloatArray(candles) { -1f }; doneAt = null; litAt = t; note = 0; spoke = false; sink.play(Sfx.twinkle, 0.3f) }
   }
   fun touch(p: Offset, moving: Boolean = false) {
     if (!p.x.isFinite() || !p.y.isFinite() || w == 0f) return
@@ -76,18 +80,18 @@ internal fun DrawScope.drawBirthdayCake(b: Rect, candles: Int, t: Float, flame: 
 
 @Composable
 fun CakeScreen() {
-  val ctx = LocalContext.current; val b = remember { Birthdays.today ?: Birthday("", 1, 1) }; val who = remember { Birthdays.photo(b) }
-  val m = remember { CakeModel(b.candles, voice = { who?.let { (f, _) -> VoicePlayer.play(FamilyStore(ctx.filesDir).voiceFor(f)) } }) }
+  val ctx = LocalContext.current; val all = remember { Birthdays.todays.ifEmpty { listOf(Birthday("", 1, 1)) } }; val who = remember { all.map { Birthdays.photo(it) } }
+  val m = remember { CakeModel(all.map { it.candles }, GameSound) { i -> who[i]?.let { (f, _) -> VoicePlayer.play(FamilyStore(ctx.filesDir).voiceFor(f)) } } }
   DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
-  CakeScreenFor(m, who?.second)
+  CakeScreenFor(m) { who[it]?.second }
 }
 
 @Composable
-internal fun CakeScreenFor(m: CakeModel, face: ImageBitmap?) {
+internal fun CakeScreenFor(m: CakeModel, faces: (Int) -> ImageBitmap?) {
   val time = rememberTicker { dt, _ -> m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.resize(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p -> m.touch(p) }, onMove = { _, p -> m.touch(p, true) })) {
     m.resize(size.width, size.height)
-    val t = time.value; val mm = m.m; val party = m.doneAt != null
+    val t = time.value; val mm = m.m; val party = m.doneAt != null; val face = faces(m.who)
     modeBackdrop(Color(0xFFFFE3EF), Color(0xFFFFF1C9), t)
     for (i in 0 until 6) { val x = size.width * (if (i % 2 == 0) 0.07f + 0.05f * i else 0.96f - 0.05f * i); drawBalloon(Offset(x, size.height * (0.3f + 0.07f * i) + sin(t * 1.4f + i) * mm * 0.015f), mm * 0.055f, Pal.vivid[i], t, i.toFloat()) }
     val c = m.cake

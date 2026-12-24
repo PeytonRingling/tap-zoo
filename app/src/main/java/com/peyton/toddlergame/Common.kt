@@ -103,7 +103,9 @@ object Prefs {
   var ballTilt: Boolean get() = sp?.getBoolean("btilt", true) ?: true; set(v) { sp?.edit()?.putBoolean("btilt", v)?.apply() }
   var balloonStream: Boolean get() = sp?.getBoolean("bstream", true) ?: true; set(v) { sp?.edit()?.putBoolean("bstream", v)?.apply() }
   /** Seconds played per game and day, for the parent summary ([PlayLog]). */
-  internal var playLog: PlayLog get() = try { PlayLog.parse(sp?.getString("playlog", null)) } catch (_: Exception) { PlayLog() }; set(v) { sp?.edit()?.putString("playlog", v.format())?.apply() }
+  internal var playLog: PlayLog get() = playLogOf(Kids.now); set(v) = savePlayLog(Kids.now, v)
+  internal fun playLogOf(child: Int) = try { PlayLog.parse(of(child)?.getString("playlog", null)) } catch (_: Exception) { PlayLog() }
+  internal fun savePlayLog(child: Int, v: PlayLog) { of(child)?.edit()?.putString("playlog", v.format())?.apply() }
   /** Times each mode was opened from the menu ("BALLOONS=12,..."), see [Favorites]. Local only; bad or missing data reads as empty. */
   var playCounts: Map<Mode, Int>
     get() = try { Favorites.parse(sp?.getString("plays", null)) } catch (_: Exception) { emptyMap() }

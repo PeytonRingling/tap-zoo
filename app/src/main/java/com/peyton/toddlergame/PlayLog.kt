@@ -1,6 +1,7 @@
 package com.peyton.toddlergame
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -90,11 +91,15 @@ internal fun WeekChart(log: PlayLog, today: Long) {
 
 @Composable
 internal fun PlaySummary(label: TextStyle) {
-  var log by remember { mutableStateOf(Prefs.playLog) }
+  // with two children each has their own; it opens on the one who is playing
+  var who by remember(Kids.two) { mutableIntStateOf(Kids.now) }; var log by remember(who) { mutableStateOf(Prefs.playLogOf(who)) }
   val today = remember { java.time.LocalDate.now().toEpochDay() }
   val week = log.week(today); val small = TextStyle(fontSize = 14.sp, color = Color(0xFF666677))
   Column(Modifier.testTag("play_summary"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     BasicText("Playtime this week", style = label)
+    if (Kids.two) { val time = rememberTicker()
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (i in 0..1) Box(Modifier.testTag("play_kid_$i").background(if (who == i) Color(0xFFD5E6FF) else Color(0xFFF1F5FA), RoundedCornerShape(16.dp)).clickable { who = i }.padding(6.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(52.dp)) { drawKid(i, center, size.width * 0.44f, time.value, false) } } } }
     if (week.isEmpty()) BasicText("Nothing yet. Minutes in each game show up here, kept only on this phone.", style = small)
     else {
       BasicText("${PlayLog.text(week.sumOf { it.second })} in the last 7 days, ${PlayLog.text(log.day(today))} today. Kept only on this phone.", style = small)
@@ -105,7 +110,7 @@ internal fun PlaySummary(label: TextStyle) {
         Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((s / most.toFloat()).coerceIn(0.03f, 1f)).height(12.dp).background(Color(0xFF6BCB77), RoundedCornerShape(6.dp))) }
         BasicText(PlayLog.text(s), style = small)
       }
-      Chip("Clear playtimes") { Prefs.playLog = PlayLog(); log = PlayLog() }
+      Chip("Clear playtimes") { Prefs.savePlayLog(who, PlayLog()); log = PlayLog() }
     }
   }
 }

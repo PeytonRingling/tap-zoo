@@ -1,0 +1,4 @@
+# Compiled ahead of time when the app is installed, so the first start after an update and the first round of every game are smooth.
+# The whole app is small, and every game is drawn by its own code each frame, so all of it is listed (R8 keeps the names).
+HSPLcom/peyton/toddlergame/**->**(**)**
+Lcom/peyton/toddlergame/**;
