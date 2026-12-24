@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 VC="${1:?versionCode}"; VN="${2:?versionName}"; PUBLISH="${3:-}"
 CERT=65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f
 PKG=com.peyton.toddlergame; REPO=PeytonRingling/tap-zoo
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/home/box/android-sdk}}"; BT="$SDK/build-tools/34.0.0"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/home/box/android-sdk}}"; BT="$SDK/build-tools/35.0.0"
 TAG="v$VN"; NAME="tap-zoo-v$VN-vc$VC.apk"; OUT="release/$NAME"
 
 [[ "$VC" =~ ^[0-9]+$ ]] || { echo "versionCode must be a number" >&2; exit 1; }

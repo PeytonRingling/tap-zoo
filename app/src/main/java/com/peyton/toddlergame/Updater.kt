@@ -170,6 +170,11 @@ object Updater {
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ recoverInterrupted(waiting) }, 120_000L)
   }
 
+  /** Android's installer answers by opening this app with the install prompt. Apps for Android 15 have to say that a PendingIntent of
+   *  theirs may do that; without it the prompt could be blocked and the update would seem to do nothing. */
+  internal fun mayOpen(): android.os.Bundle? = if (Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic()
+    .setPendingIntentCreatorBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+
   private suspend fun commit(ctx: Context, f: File): Int {
     val pi = ctx.packageManager.packageInstaller
     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -183,7 +188,7 @@ object Updater {
         withContext(Dispatchers.Main) {
           val intent = statusIntent(ctx)
           val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-          session.commit(PendingIntent.getActivity(ctx, id, intent, flags).intentSender)
+          session.commit(PendingIntent.getActivity(ctx, id, intent, flags, mayOpen()).intentSender)
           awaitResult()
         }
       }

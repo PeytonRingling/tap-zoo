@@ -109,7 +109,7 @@ class NewGamesShotsTest {
     val d = java.time.LocalDate.now().toEpochDay()
     Prefs.playLog = PlayLog().add(d - 2, Mode.PAINT, 1500).add(d - 1, Mode.HIDE, 700).add(d, Mode.ANIMALS, 2400).add(d, Mode.WASH, 45).add(d, Mode.BALLPIT, 300).add(d, Mode.SORT, 120)
     shot("summary_folded") { PlaySummary(TextStyle(fontSize = 18.sp)) }
-    rule.onNodeWithText("Animals").assertExists(); rule.onNodeWithText("Clear playtimes").performClick(); rule.mainClock.advanceTimeBy(100)
+    rule.onNodeWithText("Animals").assertExists(); rule.onNodeWithText("Clear playtimes").performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(100)
     assertEquals(PlayLog(), Prefs.playLog); rule.onNodeWithText("Clear playtimes").assertDoesNotExist()
   }
 

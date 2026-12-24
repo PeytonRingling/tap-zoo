@@ -26,6 +26,12 @@ class UpdaterTest {
 
   @After fun reset() { Updater.inspector = null; Updater.installedProvider = null; GitHubReleases.apiBase = "https://api.github.com"; Updater.ui = UpdUi(); settle() }
 
+  /** Apps built for Android 15 have to allow it, or the install prompt may never open. */
+  @Test fun theInstallAnswerMayOpenTheApp() {
+    val b = Updater.mayOpen()!!; val key = b.keySet().single { "creator" in it.lowercase() }
+    assertEquals(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED, b.getInt(key))
+  }
+
   @Test fun cancelledActivityAllowsRetryDuringEachBusyStep() {
     for (phase in listOf(UpdPhase.CHECKING, UpdPhase.DOWNLOADING, UpdPhase.INSTALLING)) {
       val job = kotlinx.coroutines.Job()

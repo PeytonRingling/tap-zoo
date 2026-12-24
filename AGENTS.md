@@ -156,7 +156,10 @@ Needs JDK 17+ and an Android SDK with platform 35 (`local.properties` `sdk.dir=â
 * Songs (`Tunes`, `TuneBits`, TunesTest): public-domain tunes only, on `Sfx.piano`; a line must be over before the next round starts.
 * Seasons in games (`pondSeason`, `blocksSeason`, `feedSeason` in Season.kt): drawing only, behind the play, never a target. Models don't know about them.
 * Daily limit (`DayUse`, DayUseTest/DailyLimitTest): `PlayOptions.daily`; used seconds in Prefs `dayuse` as `day:secs`. A new day resets it, also on resume; going back to play from settings after the end gives another full turn.
-* Libraries: the newest that build against platform 34 (Compose 1.7.8). Compose 1.8+ needs compileSdk 35. Kotlin 2's strong skipping stays off (app/build.gradle.kts): models change in place, and skipped canvases would not redraw.
+* Android 15 (v14.9): compile and target SDK 35, AGP 8.9.3 (8.7 crashes in lint with lifecycle 2.9), Gradle 8.11.1, build tools 35.0.0 (signed.yml, release.sh and RELEASING.md name them too). Edge-to-edge is enforced there: the app already draws under the bars and the cutout.
+  Never call `removeFirst()`, `removeLast()`, `getFirst()`, `getLast()` or `reversed()` on a Java list type: with SDK 35 they compile to Java 21 methods that crash before Android 15 (use `removeAt`, `first()`, `asReversed()`). The updater's
+  PendingIntent needs `Updater.mayOpen()`, or Android 15 may block the install prompt.
+* Libraries: the newest that build against platform 35 (Compose 1.9.5). Compose 1.10, activity 1.11 and core 1.17 need compileSdk 36. Kotlin 2's strong skipping stays off (app/build.gradle.kts): models change in place, and skipped canvases would not redraw.
 * A few games at a time (`Rotation`, RotationTest, v14.9): `PlayOptions.shown(enabled, day)` is what the home screens get; everything else (settings, shortcuts, Favorites) still works on
   `enabled`. 8 games, a window of 3 moves on every Monday, pins and Bedtime always stay. On by default (`few`). Tests that expect every tile set `PlayOptions.few = false`.
 * Evening mode (`Evening`, EveningTest): `PlayOptions.dusk` is only ever set by `Evening.check`/`load`, on the home screen, never mid-game. `calm` = the parent's `calmChosen` or dusk; save only `calmChosen`.
@@ -170,7 +173,8 @@ Needs JDK 17+ and an Android SDK with platform 35 (`local.properties` `sdk.dir=â
 * Snow globe (`GlobeModel`, GlobeTest): inside the sticker book, not a tile; everything is in globe sizes. No flashing, chimes at least `CHIME_GAP` apart.
 * Backup (`Memories` + `Progress`, ProgressTest): every key the app saves must be in `Progress.KEYS` or in the test's list of what stays out, with a reason. Never the parent code, play log, play counts or names of files.
   Restoring never lowers stars or finds, never replaces a message or story already on the phone. After "Everything", `Prefs.reload()` bumps `Prefs.loaded`, which is what screens with remembered settings watch.
-* Tests that change what screens watch (photo lists, `PlayOptions`, `Updater.ui`) without a Compose rule must call `settle()` in their `@After`, or the next UI test in the same JVM hangs for a minute.
+* Tests that change what screens watch (photo lists, `PlayOptions`, `Updater.ui`) without a Compose rule must call `settle()` in their `@After`, or the next UI test in the same JVM hangs for a minute. With
+  `mainClock.autoAdvance = false`, call `rule.waitForIdle()` after a click before advancing the clock: Compose 1.9 delivers the change on the next main-thread turn.
 * The sticker scene (Book â€º Play scene) is saved as text in Prefs `scene` (`Scene` in Discoveries.kt).
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.
 * **Signing:** must stay `~/.android/debug.keystore`, cert SHA-256 `65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f`.

@@ -37,7 +37,7 @@ git submodule update --init    # private sounds -> sounds/res/raw (needs access 
 unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/animal_'   # must print 23 (all from the private submodule)
 unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/where_'    # must print 19 (v13.9 prompts, private)
 unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/baby_'     # must print 7 (v14 baby animals, private)
-BT=$ANDROID_HOME/build-tools/34.0.0
+BT=$ANDROID_HOME/build-tools/35.0.0
 $BT/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep SHA-256   # 65f0d4cb...4a4d113f
 ```
 
