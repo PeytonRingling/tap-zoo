@@ -227,7 +227,7 @@ class FamilyTest {
 
   /** The settings panel scrolls inside a scrolling row, so taps go through the click action (what TalkBack does too). */
   private fun openSettingsWithAPhoto() {
-    photo("a"); Photos.load(c)
+    photo("a"); Photos.load(c); SettingsPage.now = SettingsPage.FAMILY
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)

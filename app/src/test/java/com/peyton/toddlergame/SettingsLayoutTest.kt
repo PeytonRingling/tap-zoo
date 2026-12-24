@@ -24,6 +24,7 @@ class SettingsLayoutTest {
   @get:Rule val rule = createComposeRule()
 
   private fun allChipsOnScreen() {
+    SettingsPage.now = SettingsPage.SOUND
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1500)

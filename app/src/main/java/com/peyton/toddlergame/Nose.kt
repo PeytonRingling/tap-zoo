@@ -24,8 +24,9 @@ internal enum class Part(val word: String) { NOSE("nose"), EYES("eyes"), EARS("e
 
 /** Where's my nose? (v14.9, NoseTest): one big friend asks for its nose, eyes, ears, tummy or toes. The right place gets a giggle; another
  *  one says what it is ("That's my ear!") and the question comes again, softly. [PER_FRIEND] questions, then the friend dances and a new one
- *  comes. Nothing can go wrong. The bubble shows the part close up, so the game works on a phone without a voice; [say] is that voice. */
-internal class NoseModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default, private val say: (String) -> Unit = {}) {
+ *  comes. Nothing can go wrong. The bubble shows the part close up, so the game works on a phone without a voice; [say] is that voice:
+ *  a part, and whether it is the question or the answer. */
+internal class NoseModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default, private val say: (Part, Boolean) -> Unit = { _, _ -> }) {
   companion object {
     /** Friends whose ears and nose are easy to find. */
     val FRIENDS = listOf(Critter.DOG, Critter.CAT, Critter.PIG, Critter.MONKEY, Critter.ELEPHANT, Critter.LION, Critter.COW, Critter.HORSE, Critter.DONKEY, Critter.SHEEP)
@@ -94,7 +95,7 @@ internal class NoseModel(private val sink: SoundSink = GameSound, private val rn
     askAt = null
     if (asked == null || foundAt != null) { asked = queue.removeAt(0); foundAt = null; idle = 0 }
     askedAt = t; asks++
-    sink.play(Sfx.xylo[4], 0.22f); say(question(friend, asked!!))
+    sink.play(Sfx.xylo[4], 0.22f); say(asked!!, true)
   }
 
   fun step(dtIn: Float) {
@@ -133,12 +134,12 @@ internal class NoseModel(private val sink: SoundSink = GameSound, private val rn
     if (hit == null) { sink.play(Sfx.plip, 0.25f); return }
     if (foundAt != null) { if (t - touchedAt > 0.4f) { touched = hit; touchedAt = t; sink.play(Sfx.boings[2], 0.25f) }; return }   // still laughing: it wiggles, no more words
     touched = hit; touchedAt = t; sink.haptic(hit == a)
-    if (a == null) { askAt = t + SPEAK + AGAIN; say(answer(friend, hit)); sink.play(Sfx.boings[2], 0.25f); return }   // before the first question
+    if (a == null) { askAt = t + SPEAK + AGAIN; say(hit, false); sink.play(Sfx.boings[2], 0.25f); return }   // before the first question
     if (hit == a) {
       foundAt = t; askAt = null; hintAt = -10f
-      sink.play(Sfx.giggle, 0.55f); say(answer(friend, a))
+      sink.play(Sfx.giggle, 0.55f); say(a, false)
       for ((o, _) in at(a)) parts.burst(o.x, o.y, 9, listOf(Pal.pink, Pal.sun, Color.White), kind = 2, speed = r * 2.6f, size = r * 0.13f, up = r * 1.2f, decay = 0.8f)
-    } else { sink.play(Sfx.boings[2], 0.25f); say(answer(friend, hit)); askAt = t + SPEAK + AGAIN; if (idle < MAX_IDLE) hintAt = t + SPEAK }
+    } else { sink.play(Sfx.boings[2], 0.25f); say(hit, false); askAt = t + SPEAK + AGAIN; if (idle < MAX_IDLE) hintAt = t + SPEAK }
   }
 }
 
@@ -167,7 +168,12 @@ internal fun DrawScope.drawWholeFriend(k: Critter, face: Offset, r: Float, t: Fl
 }
 
 @Composable
-fun NoseScreen() { val speaker = rememberSpeaker(); NoseScreenFor(remember { NoseModel(say = { speaker.value?.say(it) }) }) }
+fun NoseScreen() { val speaker = rememberSpeaker(); val ctx = androidx.compose.ui.platform.LocalContext.current
+  // a parent's own words first ([Message]), then the phone's voice
+  val m = remember { lateinit var n: NoseModel; n = NoseModel(say = { p, ask -> if ((if (ask) Message.question(p) else Message.answer(p)).play(ctx) == null)
+    speaker.value?.say(if (ask) NoseModel.question(n.friend, p) else NoseModel.answer(n.friend, p)) }); n }
+  DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
+  NoseScreenFor(m) }
 
 @Composable
 internal fun NoseScreenFor(m: NoseModel) {

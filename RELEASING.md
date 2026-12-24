@@ -13,7 +13,8 @@ token or standalone sound upload is needed. If the sounds revision changes, upda
 Local releases still use the pinned submodule.
 
 ## Signing
-Tap Zoo ships as the **debug** build, which AGP signs with the standard debug keystore:
+Since v15 Tap Zoo ships as the **release** build: optimized by R8 and not debuggable, so Android can compile it ahead of time. It is signed with the same
+standard debug keystore as every version before it (the debug builds up to v14.9), so it installs over them and keeps everything:
 
 | | |
 |---|---|
@@ -22,7 +23,7 @@ Tap Zoo ships as the **debug** build, which AGP signs with the standard debug ke
 
 This is the same key as the TV Launcher. Keep using it, or the phone refuses to install updates over the existing app
 (the kid's settings would be lost on reinstall). The keystore is **not** in the repo and must never be committed.
-There's no `signingConfigs` block, so on a fresh machine AGP would silently create a *different* debug keystore. Before the
+The release type uses the debug `signingConfig`, so on a fresh machine AGP would silently create a *different* debug keystore. Before the
 first Gradle build anywhere else, decode the real one from a secret (documented only):
 ```bash
 mkdir -p ~/.android && echo "$TVL_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore && chmod 600 ~/.android/debug.keystore
@@ -33,13 +34,16 @@ Release builds need the private animal sounds: `git submodule update --init` (th
 `PeytonRingling/tap-zoo-sounds`). Without it the APK builds fine but only has synthesized animal voices.
 ```bash
 git submodule update --init    # private sounds -> sounds/res/raw (needs access to PeytonRingling/tap-zoo-sounds)
-./gradlew assembleDebug        # -> app/build/outputs/apk/debug/app-debug.apk
-unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/animal_'   # must print 23 (all from the private submodule)
-unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/where_'    # must print 19 (v13.9 prompts, private)
-unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -c 'res/raw/baby_'     # must print 7 (v14 baby animals, private)
+./gradlew assembleRelease      # -> app/build/outputs/apk/release/app-release.apk
+unzip -l app/build/outputs/apk/release/app-release.apk | grep -c 'res/raw/animal_'   # must print 23 (all from the private submodule)
+unzip -l app/build/outputs/apk/release/app-release.apk | grep -c 'res/raw/where_'    # must print 19 (v13.9 prompts, private)
+unzip -l app/build/outputs/apk/release/app-release.apk | grep -c 'res/raw/baby_'     # must print 7 (v14 baby animals, private)
 BT=$ANDROID_HOME/build-tools/35.0.0
-$BT/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep SHA-256   # 65f0d4cb...4a4d113f
+$BT/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep SHA-256   # 65f0d4cb...4a4d113f
 ```
+
+`app/proguard-rules.pro` keeps class names and line numbers, so problem reports stay readable. `android.enableResourceOptimizations=false` keeps the
+sound files' names inside the APK, which the checks above count. The tests run on the debug build (same code), and CI also runs R8.
 
 ## Version numbers
 versionName is the release label and versionCode only goes up. Every build up to and including v8 is versionCode 1 / "1.0".

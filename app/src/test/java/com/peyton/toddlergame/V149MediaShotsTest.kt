@@ -102,6 +102,6 @@ class V149MediaShotsTest {
   @Config(qualifiers = "w411dp-h4400dp-port-mdpi") @Test fun settingsLong() {
     photos(StoryPhotos, 3, listOf("We went out", "Splash!", "Home")); photos(WordPhotos, 2, listOf("Cup", "Ball")); paintings(5); PlayOptions.twoWords = true; PlayOptions.evening = 18 * 60; PlayOptions.pins = listOf(Mode.PAINT)
     Problems.file(c).writeText("Tap Zoo closed because of a problem.\nIn: Splash pond\nVersion 14.9")
-    shot("settings") { App("SETTINGS", onExit = {}) }; PlayOptions.pins = emptyList()
+    SettingsPage.now = SettingsPage.FAMILY; shot("settings") { App("SETTINGS", onExit = {}) }; PlayOptions.pins = emptyList()
   }
 }

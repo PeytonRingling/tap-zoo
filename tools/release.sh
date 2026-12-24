@@ -7,7 +7,8 @@
 # Naming convention (the app depends on it, see RELEASING.md):
 #   tag  v<versionName>                               e.g. v9
 #   one asset  tap-zoo-v<versionName>-vc<versionCode>.apk   e.g. tap-zoo-v9-vc2.apk
-# Tap Zoo ships the debug build (signed with ~/.android/debug.keystore), and it must include the private sounds submodule.
+# Since v15 Tap Zoo ships the release build (optimized, signed with the same ~/.android/debug.keystore as every version before it). It must
+# include the private sounds submodule.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VC="${1:?versionCode}"; VN="${2:?versionName}"; PUBLISH="${3:-}"
@@ -21,12 +22,13 @@ TAG="v$VN"; NAME="tap-zoo-v$VN-vc$VC.apk"; OUT="release/$NAME"
 
 if [[ -z "${TAP_ZOO_VOICES:-}" ]]; then git submodule update --init sounds; fi
 raw="${TAP_ZOO_VOICES:-sounds/res}/raw"
-./gradlew -q assembleDebug -Pvc="$VC" -Pvn="$VN"
-mkdir -p release && cp app/build/outputs/apk/debug/app-debug.apk "$OUT"
+./gradlew -q assembleRelease -Pvc="$VC" -Pvn="$VN"
+mkdir -p release && cp app/build/outputs/apk/release/app-release.apk "$OUT"
 
 badging=$("$BT/aapt" dump badging "$OUT" | sed -n 1p)  # not head: with pipefail, head's early exit SIGPIPEs aapt
 echo "$badging"
 [[ "$badging" == *"name='$PKG' versionCode='$VC' versionName='$VN'"* ]] || { echo "FAIL: package/version mismatch" >&2; exit 1; }
+if "$BT/aapt" dump badging "$OUT" | grep -c '^application-debuggable' >/dev/null; then echo "FAIL: this is a debug build" >&2; exit 1; fi
 certs=$("$BT/apksigner" verify --print-certs "$OUT" | awk '/certificate SHA-256 digest:/ {print $NF}' | sort -u)
 echo "signer: $certs"
 [[ "$certs" == "$CERT" ]] || { echo "FAIL: not signed with the release key (see RELEASING.md)" >&2; exit 1; }

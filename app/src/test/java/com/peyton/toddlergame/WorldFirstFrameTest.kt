@@ -43,7 +43,7 @@ class WorldFirstFrameTest {
     m.setup(0f, 0f, 210f, Mode.TILES.toSet(), null)   // first composition: nothing measured yet
     assertEquals(m.areas.size, m.areaRects.size)
     m.setup(2208f, 1840f, 210f, Mode.TILES.toSet(), null)
-    assertEquals(Area.entries.toList(), m.areas); assertEquals(m.areas.size, m.areaRects.size)
+    assertEquals(Area.entries - Area.PARTY, m.areas); assertEquals(m.areas.size, m.areaRects.size)
     m.setup(Float.NaN, 1840f, 210f, Mode.TILES.toSet(), Area.FARM)
     assertEquals(m.areas.size, m.areaRects.size)
   }
@@ -53,7 +53,7 @@ class WorldFirstFrameTest {
   @Test fun firstFrameDrawsAtItsOwnSize() {
     val m = WorldModel(); m.setup(0f, 0f, 210f, Mode.TILES.toSet(), null)
     drawInto(m, 2208, 1840)
-    assertEquals(2208f, m.w); assertEquals(Area.entries.size, m.areaRects.size)
+    assertEquals(2208f, m.w); assertEquals(Area.entries.size - 1, m.areaRects.size)
     // inside a place too (coming back from a game lands zoomed in)
     val f = WorldModel(); f.setup(0f, 0f, 210f, Mode.TILES.toSet(), Area.FARM)
     drawInto(f, 1080, 2400)
@@ -76,6 +76,6 @@ class WorldFirstFrameTest {
     rule.setContent { Box(Modifier.fillMaxSize()) { WorldScreenFor(m, Prefs.enabled, null, onFocus = {}, onPick = {}, sink = FakeSink()) } }
     rule.mainClock.advanceTimeByFrame()
     assertTrue(Prefs.homeMap); assertTrue(m.w > 0f)
-    assertEquals(Area.entries.toList(), m.areas); assertEquals(Area.entries.size, m.areaRects.size)
+    assertEquals(Area.entries - Area.PARTY, m.areas); assertEquals(Area.entries.size - 1, m.areaRects.size)
   }
 }

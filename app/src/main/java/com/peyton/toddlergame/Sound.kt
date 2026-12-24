@@ -119,8 +119,11 @@ object Sfx {
   /** Balloons' combo ladder: G-major pentatonic (G A B D E), the key of "Monkeys Spinning Monkeys", G4 up to E6. */
   /** Rainbow piano: C major, middle C up to the next C (8 keys), a soft warm bell-piano so every slide sounds nice. */
   val PIANO_KEY = intArrayOf(60, 62, 64, 65, 67, 69, 71, 72)
-  val piano: List<FloatArray> by lazy { PIANO_KEY.map { n -> val f = midi(n)
-    mix(tone(f, f, 1.1, harm = 0.12, decay = 3.5, gain = 0.8), mix(tone(f * 2, f * 2, 0.6, harm = 0.0, decay = 7.0, gain = 0.22), tone(f * 3, f * 3, 0.25, harm = 0.0, decay = 12.0, gain = 0.08))) } }
+  val piano: List<FloatArray> by lazy { PIANO_KEY.map { pianoAt(it) } }
+  /** The birthday song's own notes: F major, for its B flat. */
+  val birthday: Map<Int, FloatArray> by lazy { listOf(60, 62, 64, 65, 67, 69, 70, 72).associateWith { pianoAt(it) } }
+  private fun pianoAt(n: Int): FloatArray { val f = midi(n)
+    return mix(tone(f, f, 1.1, harm = 0.12, decay = 3.5, gain = 0.8), mix(tone(f * 2, f * 2, 0.6, harm = 0.0, decay = 7.0, gain = 0.22), tone(f * 3, f * 3, 0.25, harm = 0.0, decay = 12.0, gain = 0.08))) }
   val BALLOON_KEY = intArrayOf(67, 69, 71, 74, 76, 79, 81, 83, 86, 88)
   val comboNotes: List<FloatArray> by lazy { BALLOON_KEY.map { xyloAt(midi(it)) } }
   /** Firework crackle: a scatter of tiny noise ticks that thins out, like sparks fizzling after the boom. */
@@ -165,6 +168,13 @@ object Sfx {
   val swish by lazy { tone(1400.0, 900.0, 0.22, noise = 0.97, decay = 3.5, gain = 0.22) }
   val baa by lazy { seq(tone(420.0, 380.0, 0.5, vib = 30.0, vibRate = 24.0, harm = 0.85, decay = 1.8, noise = 0.05, gain = 0.6)) }
   /** Soft rubbery squeak: an idle balloon wiggling for attention. */
+  // v15: the pretend phone, the tea party, the parrot and the birthday candles
+  val ring by lazy { val b = mix(tone(988.0, 988.0, 0.42, vib = 90.0, vibRate = 21.0, harm = 0.2, decay = 1.2, gain = 0.5), tone(1319.0, 1319.0, 0.42, vib = 90.0, vibRate = 21.0, harm = 0.1, decay = 1.2, gain = 0.35)); seq(b, silence(0.14), b) }
+  val hangUp by lazy { seq(tone(520.0, 500.0, 0.13, decay = 2.0, gain = 0.6), silence(0.05), tone(390.0, 370.0, 0.2, decay = 2.5, gain = 0.6)) }
+  val pour by lazy { mix(tone(420.0, 980.0, 1.0, vib = 70.0, vibRate = 15.0, harm = 0.05, decay = 0.6, gain = 0.3), tone(1800.0, 2600.0, 1.0, noise = 0.95, decay = 0.7, gain = 0.16)) }
+  val slurp by lazy { tone(260.0, 900.0, 0.55, vib = 60.0, vibRate = 28.0, harm = 0.4, decay = 0.6, noise = 0.45, gain = 0.45) }
+  val squawk by lazy { seq(tone(1350.0, 820.0, 0.16, vib = 160.0, vibRate = 45.0, harm = 0.9, decay = 1.6, noise = 0.12, gain = 0.5), silence(0.05), tone(1500.0, 900.0, 0.24, vib = 180.0, vibRate = 45.0, harm = 0.9, decay = 2.0, noise = 0.12, gain = 0.5)) }
+  val puff by lazy { tone(900.0, 300.0, 0.22, noise = 0.97, decay = 3.0, gain = 0.4) }
   val squeak by lazy { tone(700.0, 1150.0, 0.16, vib = 60.0, vibRate = 28.0, harm = 0.4, decay = 2.0, gain = 0.5) }
 
   /** Synthesizes every lazy sound up front (call off the main thread at startup) so the first tap in a mode doesn't stall

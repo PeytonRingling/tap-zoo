@@ -109,7 +109,10 @@ internal class CountModel(private val sink: SoundSink = GameSound, private val s
 internal val NUMBERS = listOf("One", "Two", "Three", "Four", "Five")
 
 @Composable
-fun CountScreen() { val speaker = rememberSpeaker(); CountScreenFor(remember { CountModel(say = { n -> NUMBERS.getOrNull(n - 1)?.let { speaker.value?.say(it) } }) }) }
+fun CountScreen() { val speaker = rememberSpeaker(); val ctx = androidx.compose.ui.platform.LocalContext.current
+  // the parent's own numbers first ([Message]), then the phone's voice
+  CountScreenFor(remember { CountModel(say = { n -> if (Message.number(n)?.play(ctx) == null) NUMBERS.getOrNull(n - 1)?.let { speaker.value?.say(it) } }) })
+  DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } } }
 
 @Composable
 internal fun CountScreenFor(m: CountModel) {

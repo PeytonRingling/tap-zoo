@@ -67,6 +67,7 @@ class WorldUiTest {
   }
 
   @Test fun parentSwitchesHomeToTilesAndBack() {
+    SettingsPage.now = SettingsPage.PLAY
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)

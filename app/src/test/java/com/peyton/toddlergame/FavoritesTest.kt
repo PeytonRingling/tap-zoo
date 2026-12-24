@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 class FavoritesTest {
   @get:Rule val rule = createComposeRule()
   private val c = ApplicationProvider.getApplicationContext<Context>()
-  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN + Mode.ZOO + V14_7_NEW + V14_8_NEW + V14_9_NEW
+  private val default = listOf(Mode.BALLOONS, Mode.ANIMALS, Mode.BUBBLES, Mode.PAINT, Mode.AQUARIUM, Mode.DRUMS, Mode.PEEKABOO, Mode.FIREWORKS, Mode.FEED, Mode.WASH, Mode.POND) + V13_5_NEW + V13_9_NEW + Mode.TRAIN + Mode.ZOO + V14_7_NEW + V14_8_NEW + V14_9_NEW + V15_NEW
   private fun rawPrefs() = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
 
   @Before fun fresh() { rawPrefs().edit().clear().commit(); Prefs.init(c) }
@@ -110,7 +110,7 @@ class FavoritesTest {
   }
 
   @Test fun parentSettingsHasTheSwitchAndTheResetButton() {
-    repeat(3) { Prefs.recordPlay(Mode.WASH) }
+    repeat(3) { Prefs.recordPlay(Mode.WASH) }; Prefs.homeMap = false; SettingsPage.now = SettingsPage.PLAY
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1500)

@@ -3,6 +3,26 @@
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
 Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
 
+## New in 15.0
+
+Five new games:
+
+- **Pretend phone** (at home on the map) Tap a face to ring it. Animals answer with their call, family members with the voice you recorded. The red button hangs up, and now and then someone calls back.
+- **Photo puzzle** (art corner) A family photo, a painting or an animal in two, then three, then four big pieces. A piece snaps in from anywhere near its place.
+- **Teeth and hands** (at home) An animal brushes its teeth for two minutes or washes its hands for as long as it takes, with a song all the way through. Stars show how far along you are.
+- **Copycat parrot** (in the woods) It copies the bell, drum, duck and cow in a funny voice. If you turn it on in Parent settings, it also repeats what your child says. The microphone is on only while that game is open, and nothing is recorded or saved.
+- **Tea party** (at home) Pour the tea, share the cake, and give each friend a cup.
+
+And around them:
+
+- **Birthdays** Add the family's dates in Parent settings. On the day the map has balloons and a cake with candles to tap out.
+- **Two children** Each has their own stars, stickers, paintings, favorites, pinned games and playtime. Tap the picture on the home screen to change who is playing.
+- **Half-folded play** Stand the Fold like a small laptop: the game lies on the lower half and friends watch from the upper one. In Paint the picture stands up there while it is being made.
+- **Your voice in the games** Record the numbers for Counting ducks and the questions for "Where's my nose?" in any language.
+- **Parent settings** are five pages instead of one long list: Play, Sound, Family, Time and Phone.
+- **The map** has a new place, the woods, for the games about finding and listening. The tile menu turns pages, so the tiles stay big.
+- **Faster** The app is now an optimized build. It installs over the old one and keeps everything.
+
 ## New in 14.9
 
 - **A few games at a time** The home screen shows about eight games and swaps three every Monday, so there is always something to rediscover. Pinned games and Bedtime always stay. This is on after the update; the switch and "Swap some now" are in Parent settings.
@@ -92,7 +112,7 @@ Adaptive Play adjusts the guidance and number of choices in the dig and hospital
 ```bash
 git clone --recurse-submodules https://github.com/PeytonRingling/tap-zoo.git
 cd tap-zoo
-./gradlew test assembleDebug   # APK -> app/build/outputs/apk/debug/app-debug.apk
+./gradlew test assembleDebug   # APK to try -> app/build/outputs/apk/debug/app-debug.apk (releases use assembleRelease, see RELEASING.md)
 ```
 Needs JDK 17+ and the Android SDK (platform 35).
 

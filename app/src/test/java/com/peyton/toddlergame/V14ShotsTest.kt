@@ -60,6 +60,7 @@ class V14ShotsTest {
   @Config(qualifiers = FOLDED) @Test fun pondFolded() = areaShot("A2d_after_inside_pond_folded", Area.POND)
 
   @Test fun settingsUnfolded() {
+    SettingsPage.now = SettingsPage.PLAY
     Assume.assumeTrue(dir != null)
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
