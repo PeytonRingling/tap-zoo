@@ -49,6 +49,8 @@ val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), M
   Mode.DRESS to (Color(0xFFFFDCEB) to Color(0xFFD3C6FA)), Mode.BARN to (Color(0xFF2B3470) to Color(0xFF5A3A33)), Mode.NOSE to (Color(0xFFFFE9C9) to Color(0xFFFFAE9C)),
   Mode.TRAIN to (Color(0xFFA0E4FF) to Color(0xFFFFEAB3)),
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)),
+  Mode.PHONE to (Color(0xFFD9F7EA) to Color(0xFF9FE0C4)), Mode.PUZZLE to (Color(0xFFFFEFD6) to Color(0xFFB9D2FF)), Mode.CARE to (Color(0xFFD8F4F8) to Color(0xFF9CC9FF)),
+  Mode.PARROT to (Color(0xFFCFF3E0) to Color(0xFFFFE08A)), Mode.TEA to (Color(0xFFDDF6E3) to Color(0xFFFFC9DC)), Mode.CAKE to (Color(0xFFFFE3EF) to Color(0xFFFFE08A)),
   Mode.BOOK to (Color(0xFFFFF4E0) to Color(0xFFFFD9C7)))
 
 /** Animated picture icon for each mode (no text). */
@@ -144,6 +146,19 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
         drawCritter(Critter.DOG, hc, r, Offset(0f, 0.7f), if (on) 1f else 0f, if (on) 0.8f else 0f)
         if (on) for (i in 0..2) drawHeart(hc + Offset((i - 1) * s * 0.17f, -s * (0.12f + 0.3f * (k - 0.45f)) - (1 - abs(i - 1)) * s * 0.06f), s * 0.035f, Pal.pink)
         drawHand(hc + Offset(r * 0.05f + (if (on) 0f else s * 0.08f * (1 - k / 0.45f)), r * 0.24f + (if (on) 0f else s * 0.08f * (1 - k / 0.45f))), s * 0.13f, if (on) 1f else 0f) }
+      Mode.PHONE -> { val ring = t % 2.4f < 1.1f; val sh = if (ring) sin(t * 34f) * s * 0.012f else 0f; val b = Rect(c.x - s * 0.21f + sh, c.y - s * 0.34f, c.x + s * 0.21f + sh, c.y + s * 0.34f)
+        if (ring) for (i in 0..1) { val k = (t * 1.6f + i * 0.5f) % 1f; drawCircle(Color.White.copy(alpha = 0.7f * (1 - k)), s * (0.3f + 0.17f * k), c, style = Stroke(s * 0.02f)) }
+        clayRect(b, s * 0.08f, Color(0xFF3D4668)); drawRoundRect(Color(0xFFFFF7DF), Offset(b.left + s * 0.03f, b.top + s * 0.04f), Size(b.width - s * 0.06f, s * 0.44f), CornerRadius(s * 0.05f))
+        drawCritter(Critter.DOG, Offset(b.center.x, b.top + s * 0.26f), s * 0.125f, Offset.Zero, 0f, if (ring) 0f else abs(sin(t * 9f)))
+        drawCallButton(Rect(Offset(b.center.x, b.bottom - s * 0.1f), s * 0.07f), true, t) }
+      Mode.PUZZLE -> { val b = Rect(c, s * 0.29f); val k = (t * 0.5f) % 1f; val e = (k / 0.5f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+        clayRect(b.inflate(s * 0.03f), s * 0.05f, Color(0xFFE2B27A), 0.5f)
+        for (i in 0..3) translate(if (i == 3) s * 0.2f * (1 - e) else 0f, if (i == 3) s * 0.16f * (1 - e) else 0f) { clipPath(puzzlePath(i, 4, b)) { drawRect(listOf(Color(0xFFBFE8FF), Color(0xFFCDEEFF), Color(0xFFB7E3A5), Color(0xFFC7EBB4))[i], b.topLeft - Offset(b.width, b.width), Size(b.width * 3, b.width * 3)); drawCritter(Critter.CAT, b.center + Offset(0f, s * 0.03f), s * 0.17f, Offset.Zero, 0f, if (k > 0.55f) 0.7f else 0f) }; drawPath(puzzlePath(i, 4, b), Color.White.copy(alpha = 0.8f), style = Stroke(s * 0.01f)) } }
+      Mode.CARE -> drawCareChoice(true, Critter.MONKEY, c, s * 1.02f, t)
+      Mode.PARROT -> drawParrot(c + Offset(0f, s * 0.07f), s * 0.24f, t, if (t % 3f < 0.6f) 1f else 0f, 0.4f, if (t % 3f < 1.2f) abs(sin(t * 12f)) else 0f, sin(t * 1.4f) * 8f, if (t % 3.3f < 0.14f) 1f else 0f)
+      Mode.TEA -> { val k = (t * 0.45f) % 1f; val pour = k in 0.25f..0.7f; drawOval(Color.White.copy(alpha = 0.6f), Offset(c.x - s * 0.42f, c.y + s * 0.16f), Size(s * 0.84f, s * 0.24f)); val cu = c + Offset(-s * 0.15f, s * 0.18f)
+        if (pour) drawLine(Color(0xFFC9813F), c + Offset(-s * 0.12f, -s * 0.12f), cu, s * 0.022f, StrokeCap.Round); drawCup(cu, s * 0.3f, ((k - 0.25f) / 0.45f).coerceIn(0f, 1f), Pal.coral, t); drawTeapot(c + Offset(s * 0.13f, -s * 0.12f), s * 0.24f, if (pour) -20f else 0f) }
+      Mode.CAKE -> { val b = Rect(c.x - s * 0.3f, c.y + s * 0.06f, c.x + s * 0.3f, c.y + s * 0.34f); drawBirthdayCake(b, 3, t, { i -> Offset(c.x + (i - 1) * s * 0.16f, b.top - s * 0.17f) }) { true } }
       Mode.TRAIN -> locomotive(c, s * 0.39f, t * 2f)
       Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
         for (i in 0 until n) { val bc = Offset(c.x + (if (i % 2 == 0) -1f else 1f) * s * 0.015f, rc.top + s * 0.93f - bs * (i + 0.5f))
@@ -181,6 +196,14 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
 }
 
 internal class MenuModel {
+  companion object {
+    /** More tiles than this are dealt out over pages (v15), so they stay big; the last tile of each page turns it. */
+    const val ONE_PAGE = 18
+    fun pages(n: Int) = if (n <= ONE_PAGE) 1 else (n + ONE_PAGE - 2) / (ONE_PAGE - 1)
+    /** The tiles of page [p]: as even as they go. */
+    fun <T> onPage(all: List<T>, p: Int): List<T> { val k = pages(all.size); if (k == 1) return all; val per = (all.size + k - 1) / k; return all.drop(p.coerceIn(0, k - 1) * per).take(per) }
+  }
+  var page = 0; var turnedAt = -10f
   /** Size of the parent gear's top-right corner, in px; tiles stay out of it. */
   var gear = 0f
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var px = 0f; var py = 0f; var tx = 0f; var ty = 0f
@@ -232,15 +255,29 @@ internal class MenuModel {
   fun step(dt: Float) { px += (tx - px) * min(1f, dt * 3f); py += (ty - py) * min(1f, dt * 3f); parts.step(dt) }
 }
 
+/** Turns the page: a round arrow and a dot per page, no words. */
+private fun DrawScope.drawPageTile(rc: Rect, page: Int, pages: Int, t: Float) {
+  val s = rc.minDimension; val c = rc.center - Offset(0f, s * 0.05f); val r = s * 0.33f; val d = if (page == pages - 1) -1f else 1f; val x = d * sin(t * 2.5f) * s * 0.02f
+  drawRoundRect(Color.White.copy(alpha = 0.35f), rc.topLeft, rc.size, CornerRadius(s * 0.24f)); clayCircle(c, r, Color.White)
+  for (k in listOf(-1f, 1f)) drawLine(Pal.coral, c + Offset(x - d * r * 0.2f, k * r * 0.45f), c + Offset(x + d * r * 0.28f, 0f), r * 0.2f, StrokeCap.Round)
+  for (i in 0 until pages) drawCircle(if (i == page) Pal.coral else Color.White, s * 0.045f, Offset(rc.center.x + (i - (pages - 1) / 2f) * s * 0.14f, rc.bottom - s * 0.09f))
+}
+
 @Composable
-fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
-  val m = remember { MenuModel() }
+fun MenuScreen(all: List<Mode>, onPick: (Mode) -> Unit) = MenuScreenFor(remember { MenuModel() }, all, onPick)
+
+@Composable
+internal fun MenuScreenFor(m: MenuModel, all: List<Mode>, onPick: (Mode) -> Unit) {
+  val pages = MenuModel.pages(all.size); if (m.page >= pages) m.page = 0
+  var page by remember { mutableIntStateOf(m.page) }; if (page != m.page) page = m.page
+  val modes = MenuModel.onPage(all, page); val cells = modes.size + (if (pages > 1) 1 else 0)
   val pick by rememberUpdatedState(onPick)
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt); val p = m.picking; if (p != null && t - m.pickAt > 0.35f) { m.picking = null; pick(p) } }
-  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(modes, onDown = { _, p ->
+  Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(all to page, onDown = { _, p ->
     m.lastTouch = m.t; m.tx = p.x / m.w - 0.5f; m.ty = p.y / m.h - 0.5f
-    val rects = m.rects(modes.size); val i = rects.indexOfFirst { it.contains(p) }
-    if (i >= 0) { if (m.picking == null) { m.hit[i] = m.t; m.picking = modes[i]; m.pickAt = m.t; Audio.play(Sfx.chime); Fx.tap(); m.parts.burst(p.x, p.y, 24, Pal.vivid, kind = 4, speed = 1000f, size = rects[i].width * 0.035f) } }
+    val rects = m.rects(cells); val i = rects.indexOfFirst { it.contains(p) }
+    if (i == modes.size) { if (m.picking == null) { m.page = (m.page + 1) % pages; page = m.page; m.hit.clear(); m.turnedAt = m.t; Audio.play(Sfx.swish, 0.6f); Audio.play(Sfx.xylo[if (page == 0) 2 else 5], 0.4f); Fx.tap() } }
+    else if (i >= 0) { if (m.picking == null) { m.hit[i] = m.t; m.picking = modes[i]; m.pickAt = m.t; Audio.play(Sfx.chime); Fx.tap(); m.parts.burst(p.x, p.y, 24, Pal.vivid, kind = 4, speed = 1000f, size = rects[i].width * 0.035f) } }
     else { Audio.play(Sfx.bells[(p.x / m.w * 9).toInt().coerceIn(0, 9)], 0.35f); m.parts.burst(p.x, p.y, 8, listOf(Color.White, Pal.sun), kind = 1, speed = 400f, size = 14f) }
   })) {
     val t = time.value; val mm = min(size.width, size.height); m.gear = 80.dp.toPx()
@@ -253,10 +290,12 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
       drawCircle(softRadial(listOf(Color(0xFFFFF6C9), Color(0xFFFFCF5A)), sunC - Offset(mm * 0.03f, mm * 0.03f), mm * 0.13f), mm * 0.1f, sunC)
       for (i in 0 until 3) softCloud(Offset(((t * 8f + i * size.width / 2.3f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.05f, size.height * (0.08f + 0.06f * i) - py * 0.05f), mm * 0.055f, 0.55f)
       for (i in 0 until 2) softCloud(Offset(((t * 16f + i * size.width / 1.6f + 200f) % (size.width * 1.5f)) - size.width * 0.25f - px * 0.12f, size.height * (0.2f + 0.3f * i) - py * 0.1f), mm * 0.09f, 0.8f)
-      translate(-px * 0.08f, -py * 0.05f) { hills(Color(0xFFD5EDCC), size.height * 0.84f, size.height * 0.08f, 0f) }
-      translate(-px * 0.16f, -py * 0.08f) { hills(Color(0xFFB2E0A6), size.height * 0.92f, size.height * 0.06f, 1f) }
+      translate(-px * 0.08f, -py * 0.05f) { scale(1.12f, 1.12f, Offset(size.width / 2, size.height * 0.84f)) { hills(Color(0xFFD5EDCC), size.height * 0.84f, size.height * 0.08f, 0f) } }
+      translate(-px * 0.16f, -py * 0.08f) { scale(1.12f, 1.12f, Offset(size.width / 2, size.height * 0.92f)) { hills(Color(0xFFB2E0A6), size.height * 0.92f, size.height * 0.06f, 1f) } }
     }
-    val rects = m.rects(modes.size); val idle = t - m.lastTouch > 5f; val attract = ((t / 2.5f).toInt()) % modes.size
+    val rects = m.rects(cells); val idle = t - m.lastTouch > 5f; val attract = ((t / 2.5f).toInt()) % modes.size
+    val deal = ((t - m.turnedAt) * 3.2f).coerceIn(0f, 1f)   // a new page springs in
+    if (pages > 1) rects.getOrNull(modes.size)?.let { drawPageTile(it, page, pages, t) }
     modes.forEachIndexed { i, mode ->
       val rc0 = rects[i]; val since = t - (m.hit[i] ?: -10f)
       val bob = sin(t * 1.6f + i * 1.1f) * rc0.height * (if (i == 0) 0.012f else 0.01f)
@@ -264,6 +303,7 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
       var s = 1f + (if (since < 0.6f) 0.12f * exp(-since * 7f) * sin(since * 24f) else 0f)
       if (i == 0) s += 0.015f * sin(t * 2.2f)
       if (idle && i == attract) s += 0.05f * abs(sin(t * 5f))
+      s *= 0.75f + 0.25f * deal * (2f - deal)
       val rc = rc0.translate(Offset(0f, bob))
       scale(s, s, rc.center) {
         if (i == 0) { drawRoundRect(softRadial(listOf(Pal.sun.copy(alpha = 0.45f), Color.Transparent), rc.center, rc.width * (if (PlayOptions.dusk) 0.65f else 0.75f)), rc.topLeft - Offset(rc.width * 0.15f, rc.height * 0.15f), Size(rc.width * 1.3f, rc.height * 1.3f), CornerRadius(rc.width * 0.4f)) }
@@ -273,138 +313,6 @@ fun MenuScreen(modes: List<Mode>, onPick: (Mode) -> Unit) {
       if (idle && i == attract) drawHand(rc.center + Offset(rc.width * 0.15f, rc.height * 0.2f), rc.width * (if (i == 0) 0.07f else 0.11f), abs(sin(t * 2.5f)))
     }
     m.parts.draw(this)
-  }
-}
-
-@Composable
-fun SettingsPanel(enabled: Set<Mode>, onToggle: (Mode) -> Unit, onClose: () -> Unit, onExit: () -> Unit, onKidLock: (Boolean) -> Unit = {},
-                  onMusicSlots: (Set<MusicSlot>) -> Unit = {}, onMusicVolume: (Int) -> Unit = {}, onBedtime: () -> Unit = {},
-                  homeMap: Boolean = Prefs.homeMap, onHome: (Boolean) -> Unit = {}) {
-  var slots by remember(Prefs.loaded) { mutableStateOf(Prefs.musicSlots) }
-  var mvol by remember(Prefs.loaded) { mutableIntStateOf(Prefs.musicVolume) }
-  var bed by remember(Prefs.loaded) { mutableIntStateOf(Prefs.bedtimeMinutes) }
-  val ctx = androidx.compose.ui.platform.LocalContext.current
-  val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(20)) { uris -> if (uris.isNotEmpty()) Photos.add(ctx, uris) }
-  val things = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(WordPhotos.LIMIT)) { uris -> if (uris.isNotEmpty()) WordPhotos.add(ctx, uris) }
-  val pages = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(StoryPhotos.LIMIT)) { uris -> if (uris.isNotEmpty()) StoryPhotos.add(ctx, uris) }
-  val rec = rememberRecording()
-  var kl by remember(Prefs.loaded) { mutableStateOf(Prefs.kidLock) }
-  var vol by remember(Prefs.loaded) { mutableIntStateOf(Prefs.volume) }
-  var hap by remember(Prefs.loaded) { mutableStateOf(Prefs.haptics) }
-  var bstream by remember(Prefs.loaded) { mutableStateOf(Prefs.balloonStream) }
-  var btilt by remember(Prefs.loaded) { mutableStateOf(Prefs.ballTilt) }
-  var favFirst by remember(Prefs.loaded) { mutableStateOf(Prefs.favoritesFirst) }
-  var favReset by remember { mutableStateOf(false) }
-  val time = rememberTicker()
-  val label = TextStyle(fontSize = 18.sp, color = Color(0xFF333344), fontWeight = FontWeight.SemiBold)
-  Box(Modifier.fillMaxSize().background(Color(0xCC101020)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
-    Column(Modifier.widthIn(max = 600.dp).padding(28.dp).background(Color.White, RoundedCornerShape(28.dp)).testTag("settings_panel").verticalScroll(rememberScrollState()).padding(24.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)) {
-      BasicText("Parent settings", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222233)))
-      UpdatesRow(label)
-      ProblemReport(label)
-      // v14: the play world is the home screen; the classic tile menu stays one tap away for parents.
-      @OptIn(ExperimentalLayoutApi::class)
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Home screen", style = label, modifier = Modifier.align(Alignment.CenterVertically))
-        for ((map, text) in listOf(true to "World map", false to "Tile menu")) { val on = homeMap == map
-          Box(Modifier.testTag(if (map) "home_map" else "home_tiles").background(if (on) Color(0xFF6BCB77) else Color(0xFFE4E2F2), RoundedCornerShape(14.dp))
-            .clickable { onHome(map) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            BasicText((if (on) "✓ " else "") + text, style = label.copy(color = if (on) Color.White else Color(0xFF333344))) }
-        }
-      }
-      BasicText("Sound effects volume", style = label)
-      VolumeBars(vol, label) { i -> vol = i; Prefs.volume = i; Audio.volume = Prefs.volumeGain(i); Audio.play(Sfx.chime) }
-      BasicText("Music volume", style = label)
-      VolumeBars(mvol, label) { i -> mvol = i; Prefs.musicVolume = i; BgMusic.musicGain = Prefs.volumeGain(i); BgMusic.refresh(); onMusicVolume(i) }
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BasicText("Vibration on taps", style = label)
-        Box(Modifier.size(64.dp, 36.dp).background(if (hap) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { hap = !hap; Prefs.haptics = hap; Fx.haptics = hap; Fx.tap() },
-          contentAlignment = if (hap) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
-      }
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-          BasicText("Favorites first", style = label)
-          BasicText("Pinned games come first. Sort the remaining tiles by plays.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
-        }
-        Box(Modifier.testTag("favorites_toggle").size(64.dp, 36.dp).background(if (favFirst) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { favFirst = !favFirst; Prefs.favoritesFirst = favFirst },
-          contentAlignment = if (favFirst) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
-      }
-      Box(Modifier.testTag("favorites_reset").background(if (favReset) Color(0xFFE4E2F2) else Color(0xFF4D96FF), RoundedCornerShape(14.dp))
-        .clickable { Prefs.resetFavorites(); favReset = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        BasicText(if (favReset) "Favorites reset" else "Reset favorites", style = label.copy(color = if (favReset) Color(0xFF666677) else Color.White, fontSize = 15.sp)) }
-      PlaySummary(label)
-      ParentOptions(enabled)
-      // Wraps onto a second line instead of scrolling sideways, so every switch (Pond is the 5th) is always visible.
-      @OptIn(ExperimentalLayoutApi::class)
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Music in", style = label, modifier = Modifier.align(Alignment.CenterVertically))
-        for (sl in MusicSlot.entries) { val on = sl in slots
-          Box(Modifier.testTag("music_chip_${sl.name}").background(if (on) Color(0xFF6BCB77) else Color(0xFFE4E2F2), RoundedCornerShape(14.dp))
-            .clickable { slots = if (on) slots - sl else slots + sl; Prefs.musicSlots = slots; onMusicSlots(slots) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            BasicText((if (on) "♪ " else "") + sl.label, style = label.copy(color = if (on) Color.White else Color(0xFF333344))) }
-        }
-      }
-      // v13.9: the description sits under the button and the timer wraps, so nothing is squeezed on the folded screen
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Canvas(Modifier.size(64.dp).clickable { onBedtime() }) { drawModeIcon(Mode.BEDTIME, Rect(Offset.Zero, size), time.value, 0f) }
-        Box(Modifier.background(Color(0xFF5B5A9C), RoundedCornerShape(16.dp)).clickable { onBedtime() }.padding(horizontal = 22.dp, vertical = 14.dp)) {
-          BasicText("Start bedtime", style = label.copy(color = Color.White)) }
-      }
-      BasicText("Calm night sky with a lullaby (also a menu tile); picture, screen and music dim slowly until the timer ends.", style = TextStyle(fontSize = 14.sp, color = Color(0xFF666677)))
-      @OptIn(ExperimentalLayoutApi::class)
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicText("Bedtime timer", style = label, modifier = Modifier.align(Alignment.CenterVertically))
-        for (mn in listOf(10, 15, 20)) Box(Modifier.background(if (bed == mn) Color(0xFF5B5A9C) else Color(0xFFE4E2F2), RoundedCornerShape(14.dp)).clickable { bed = mn; Prefs.bedtimeMinutes = mn }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-          BasicText("$mn min", style = label.copy(color = if (bed == mn) Color.White else Color(0xFF333344))) }
-      }
-      FamilySettings(label, rec) { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-      BasicText("My words: photograph things from home (cup, ball, shoes) and record the word. Tap one to hear it; with two or more, the owl asks where they are.", style = label)
-      Chip("Two languages " + if (PlayOptions.twoWords) "on" else "off", PlayOptions.twoWords) { PlayOptions.twoWords = !PlayOptions.twoWords; PlayOptions.save() }
-      if (PlayOptions.twoWords) BasicText("Record a second word per picture (cup, taza). They take turns.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
-      ShelfSettings(WordPhotos, WordPhotos.LIMIT, "words", "Word", "say the word", label, rec, second = PlayOptions.twoWords) { things.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-      BasicText("Family storybook: up to four photos in order, each with a line you read aloud (10 seconds). It opens first in Tap Zoo's Storybooks.", style = label)
-      ShelfSettings(StoryPhotos, StoryPhotos.LIMIT, "story", "What happens", "read the page", label, rec, ordered = true, maxMs = StoryPhotos.LINE_MS, nameMax = StoryPhotos.WORDS) { pages.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-      PaintingSettings(label)
-      MessageSettings(label, rec)
-      if (rec.idle) FamilyArchiveControls()
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BasicText("Kid lock (pin app to screen)", style = label)
-        Box(Modifier.size(64.dp, 36.dp).background(if (kl) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { kl = !kl; onKidLock(kl) },
-          contentAlignment = if (kl) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
-      }
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BasicText("Ball pit: tilt the phone to roll the balls (off = they always fall down)", style = label, modifier = Modifier.weight(1f, fill = false))
-        Box(Modifier.size(64.dp, 36.dp).background(if (btilt) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { btilt = !btilt; Prefs.ballTilt = btilt },
-          contentAlignment = if (btilt) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
-      }
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BasicText("Balloons keep coming (off = classic: only the ones you make)", style = label, modifier = Modifier.weight(1f, fill = false))
-        Box(Modifier.size(64.dp, 36.dp).background(if (bstream) Color(0xFF6BCB77) else Color(0xFFCCCCD6), RoundedCornerShape(18.dp)).clickable { bstream = !bstream; Prefs.balloonStream = bstream },
-          contentAlignment = if (bstream) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.padding(4.dp).size(28.dp).background(Color.White, RoundedCornerShape(14.dp))) }
-      }
-      BasicText("Games shown on the menu (tap to hide/show)", style = label)
-      if (PlayOptions.few) BasicText("With “A few games at a time” on, these take turns.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
-      // as many as fit in a row: four fixed columns squashed the last one on the folded screen
-      @OptIn(ExperimentalLayoutApi::class)
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          Mode.TILES.forEach { mode -> val on = mode in enabled
-            Canvas(Modifier.size(80.dp).clickable { onToggle(mode) }) {
-              drawModeIcon(mode, Rect(Offset.Zero, size), time.value, 0f)
-              if (!on) { drawRoundRect(Color.White.copy(alpha = 0.7f), cornerRadius = CornerRadius(size.width * 0.2f)); drawLine(Color(0xFFFF5D5D), Offset(size.width * 0.2f, size.height * 0.2f), Offset(size.width * 0.8f, size.height * 0.8f), 10f, StrokeCap.Round) }
-              else drawCircle(Color(0xFF6BCB77), size.width * 0.12f, Offset(size.width * 0.85f, size.height * 0.15f))
-            }
-          }
-      }
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.background(Color(0xFF4D96FF), RoundedCornerShape(16.dp)).clickable { onClose() }.padding(horizontal = 22.dp, vertical = 14.dp)) { BasicText("Back to play", style = label.copy(color = Color.White)) }
-        Box(Modifier.background(Color(0xFFFF5D5D), RoundedCornerShape(16.dp)).clickable { onExit() }.padding(horizontal = 22.dp, vertical = 14.dp)) { BasicText("Exit app", style = label.copy(color = Color.White)) }
-      }
-      BasicText("Credits", style = label)
-      BasicText(CREDITS, style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
-      BasicText("Hold the house 1.5 s to go back to the menu; hold the gear 3 s for this panel. Kid lock pins Tap Zoo to the screen: first time, Android asks to confirm. Turn on Settings › Security & privacy › More security & privacy › App pinning, and 'Ask for PIN before unpinning'. Exit app here unpins it. No ads, no data collected; the internet is used only when you tap Check for updates here.",
-        style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
-    }
   }
 }
 
@@ -424,16 +332,6 @@ internal val CREDITS = listOf("Monkeys Spinning Monkeys", "Beachfront Celebratio
   "Puppy: \"Puppy Bark\" by AntumDeluge; kitten: \"Kitten Meowing\" by lolamadeus; calf and chick: TheKingOfGeeks360; lamb: \"Lambs bleating\" by satoristudios3; " +
   "piglet: \"Piglet_Squeal_01\" by wwstudioswastaken (freesound.org, CC0). " +
   "\nAll animal names, the Where's the cow? voice, and the other animal sounds, made with elevenlabs.io (voice \"Jessica\"). Other music and sounds are original to Tap Zoo."
-
-/** Six bars, 0 = muted (red). */
-@Composable
-private fun VolumeBars(value: Int, label: TextStyle, onPick: (Int) -> Unit) {
-  Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-    for (i in 0..5) Box(Modifier.weight(1f, fill = false).widthIn(max = 44.dp).fillMaxWidth().height((18 + i * 9).dp).background(if (i == 0) (if (value == 0) Color(0xFFFF5D5D) else Color(0xFFF2C4C4)) else if (i <= value) Color(0xFF4D96FF) else Color(0xFFDDDDE6), RoundedCornerShape(10.dp))
-      .clickable { onPick(i) })
-    BasicText(if (value == 0) "Muted" else "${value * 20}%", style = label, maxLines = 1, modifier = Modifier.widthIn(min = 56.dp))
-  }
-}
 
 /** Parent-only "App updates" row (this panel is behind the 3-second gear hold). Nothing here runs on its own. */
 @Composable

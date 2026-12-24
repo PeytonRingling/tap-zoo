@@ -46,13 +46,13 @@ class PlayScreenTest {
 
   @Test fun challengesAreOptInAndReversible() {
     assertFalse(PlayOptions.adaptive)
-    rule.setContent { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { ParentOptions(Mode.TILES.toSet()) } }
+    SettingsPage.now = SettingsPage.PLAY; rule.setContent { SettingsPanel(Mode.TILES.toSet(), {}, {}, {}) }
     rule.mainClock.advanceTimeBy(400)
-    rule.onNodeWithText("Adaptive play off").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("adaptive").scrollIntoView(rule).performClick(); rule.waitForIdle()
     rule.mainClock.advanceTimeBy(200)
     assertTrue(Prefs.sp!!.getBoolean("adaptive", false))
     assertEquals(2, WhereModel(FakeSink()).count())
-    rule.onNodeWithText("Adaptive play on").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("adaptive").scrollIntoView(rule).performClick(); rule.waitForIdle()
     rule.mainClock.advanceTimeBy(200)
     assertEquals(WhereModel.EASY, WhereModel(FakeSink()).count())
     assertFalse(PlayOptions.adaptive)

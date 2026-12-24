@@ -135,11 +135,11 @@ class V139ShotsTest {
     Prefs.init(c); Photos.reset(); val st = FamilyStore(c.filesDir); st.photos.deleteRecursively(); st.voices.deleteRecursively(); st.photos.mkdirs()
     fakeFaces(3).forEachIndexed { i, (_, img) -> val f = java.io.File(st.photos, "p$i.jpg"); f.outputStream().use { img!!.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }; f.setLastModified(1_000_000L + i * 1000) }
     st.voices.mkdirs(); java.io.File(st.voices, "p0.m4a").writeBytes(ByteArray(4000))
-    Photos.load(c)
+    Photos.load(c); SettingsPage.now = SettingsPage.FAMILY
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)
-    rule.onNodeWithText("Kid lock (pin app to screen)").scrollIntoView(rule); rule.mainClock.advanceTimeBy(600)   // just below the family row
+    rule.mainClock.advanceTimeBy(600)
     rule.onRoot().captureRoboImage("$dir/$name.png")
     Photos.reset(); st.photos.deleteRecursively(); st.voices.deleteRecursively()
   }

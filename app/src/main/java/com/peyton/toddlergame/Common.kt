@@ -37,22 +37,33 @@ enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
   BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME, TRAIN, ZOO, HIDE, SHADOW, SORT,
   WORDS, TOGETHER, COUNT, DRESS, BARN, NOSE,
+  // v15
+  PHONE, PUZZLE, CARE, PARROT, TEA,
   /** v14 sticker book: not a tile; opened from the world's book or the tile menu's book button. */
-  BOOK(tile = false);
+  BOOK(tile = false),
+  /** v15 birthday cake: only there on a family birthday ([Birthdays]). */
+  CAKE(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
 }
 
 object Prefs {
+  /** What is saved, as the child who is playing sees it ([Kids]). */
   internal var sp: android.content.SharedPreferences? = null
     private set
+  /** The same store without anyone's glasses on: the first child's and the family's names. */
+  internal var base: android.content.SharedPreferences? = null
+    private set
+  internal fun view() { sp = of(Kids.now) }
+  internal fun of(child: Int) = base?.let { if (child == 1) ChildPrefs(it) else it }
   /** Counts restored backups: screens that remember a setting read it again when this changes. */
   internal var loaded by androidx.compose.runtime.mutableIntStateOf(0)
     private set
   /** After [Progress.restore]: everything saved applies at once. */
-  internal fun reload() { PlayOptions.load(); Fx.haptics = haptics; PlayOptions.applyVolume(); loaded++ }
+  internal fun reload() { Kids.load(); view(); PlayOptions.load(); Birthdays.load(); Fx.haptics = haptics; PlayOptions.applyVolume(); loaded++ }
   fun init(c: Context) {
-    sp = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
-    PlayOptions.load()
+    base = c.getSharedPreferences("toddler", Context.MODE_PRIVATE)
+    Kids.load(); view()
+    PlayOptions.load(); Birthdays.load()
     // Music volume used to be the single volume: pin it once so changing sound effects later doesn't move the music.
     sp?.let { p -> if (!p.contains("mvol")) p.edit().putInt("mvol", volume).apply() }
   }

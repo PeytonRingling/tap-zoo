@@ -72,20 +72,20 @@ class EveningTest {
 
 /** Where's my nose? */
 class NoseTest {
-  private val sink = FakeSink(); private val said = ArrayList<String>()
-  private fun game(seed: Int = 1, w: Float = 2523f, h: Float = 2103f) = NoseModel(sink, Random(seed)) { said += it }.apply { resize(w, h, 3f) }
+  private val sink = FakeSink(); private val said = ArrayList<Pair<Part, Boolean>>()
+  private fun game(seed: Int = 1, w: Float = 2523f, h: Float = 2103f) = NoseModel(sink, Random(seed)) { p, q -> said += p to q }.apply { resize(w, h, 3f) }
   private fun NoseModel.run(secs: Float) = loop(secs) { step(1 / 60f) }
   private fun NoseModel.spot(p: Part) = at(p).last().first
 
   @Test fun rightPlaceGiggles() {
-    val m = game(); m.run(4f); val a = m.asked!!; assertEquals(listOf(NoseModel.question(m.friend, a)), said)
-    m.touch(m.spot(a)); assertNotNull(m.foundAt); assertTrue(sink.plays.any { it.data === Sfx.giggle }); assertEquals(NoseModel.answer(m.friend, a), said.last())
+    val m = game(); m.run(4f); val a = m.asked!!; assertEquals(listOf(a to true), said)
+    m.touch(m.spot(a)); assertNotNull(m.foundAt); assertTrue(sink.plays.any { it.data === Sfx.giggle }); assertEquals(a to false, said.last())
     m.run(NoseModel.LAUGH + 0.2f); assertNull(m.foundAt); assertNotEquals("then the next question", a, m.asked)
   }
   @Test fun anotherPlaceSaysWhatItIsAndTheQuestionComesAgain() {
     val m = game(); m.run(4f); val a = m.asked!!; val other = listOf(Part.TUMMY, Part.TOES).first { it != a }; sink.clear()
-    m.touch(m.spot(other)); assertNull(m.foundAt); assertEquals(NoseModel.answer(m.friend, other), said.last()); assertTrue(sink.plays.none { it.data === Sfx.giggle })
-    m.run(NoseModel.SPEAK + NoseModel.AGAIN + 0.1f); assertEquals("asked again", NoseModel.question(m.friend, a), said.last()); assertEquals(a, m.asked)
+    m.touch(m.spot(other)); assertNull(m.foundAt); assertEquals(other to false, said.last()); assertTrue(sink.plays.none { it.data === Sfx.giggle })
+    m.run(NoseModel.SPEAK + NoseModel.AGAIN + 0.1f); assertEquals("asked again", a to true, said.last()); assertEquals(a, m.asked)
   }
   @Test fun threeQuestionsThenADanceAndANewFriend() {
     val m = game(5); val first = m.friend; val asked = HashSet<Part>()

@@ -61,18 +61,22 @@ internal fun faceName(f: File) = Prefs.sp?.getString(nameKey(f), "").orEmpty()
 internal object Memories {
   /** Everything a backup can hold, and where it lives on this phone. Tests leave out what they don't need. */
   class Places(val family: FamilyStore, val words: FamilyStore? = null, val messages: FamilyStore? = null, val story: FamilyStore? = null,
-               val paintings: FamilyStore? = null, val prefs: android.content.SharedPreferences? = null) {
+               val paintings: FamilyStore? = null, val prefs: android.content.SharedPreferences? = null,
+               /** The second child's ([Kids]). */
+               val paintings2: FamilyStore? = null, val prefs2: android.content.SharedPreferences? = null) {
     constructor(c: android.content.Context) : this(FamilyStore(c.filesDir), FamilyStore(WordPhotos.root(c)), Message.store(c),
-      FamilyStore(StoryPhotos.root(c)), FamilyStore(Paintings.root(c)), Prefs.sp)
+      FamilyStore(StoryPhotos.root(c)), FamilyStore(File(c.filesDir, Paintings.folder(0))), Prefs.of(0), FamilyStore(File(c.filesDir, Paintings.folder(1))), Prefs.of(1))
     /** The photo sets with the letter their entries start with and how many fit. */
     val shelves = listOfNotNull(Shelf("", family, Photos.MAX), words?.let { Shelf("w", it, WordPhotos.LIMIT) },
-      story?.let { Shelf("s", it, StoryPhotos.LIMIT, StoryPhotos.WORDS) }, paintings?.let { Shelf("p", it, Paintings.LIMIT) })
+      story?.let { Shelf("s", it, StoryPhotos.LIMIT, StoryPhotos.WORDS) }, paintings?.let { Shelf("p", it, Paintings.LIMIT) },
+      paintings2?.let { Shelf("q", it, Paintings.LIMIT) })
   }
   class Shelf(val mark: String, val store: FamilyStore, val max: Int, val words: Int = 24)
-  private const val PROGRESS = "progress.txt"
+  private const val PROGRESS = "progress.txt"; private const val PROGRESS2 = "progress2.txt"
 
   /** A backup: the family's photos as `0.jpg`, their names and voices beside them; her own things (My words) as `w0.jpg`, their
-   *  second language as `v0.m4a`; the family story `s0`; her paintings `p0`; the parent's messages by name; and [Progress]. */
+   *  second language as `v0.m4a`; the family story `s0`; her paintings `p0` (the second child's `q0`); the parent's messages by name;
+   *  and [Progress], once per child. */
   fun export(from: Places, lists: Map<String, List<File>>, stream: OutputStream) {
     ZipOutputStream(stream.buffered()).use { zip ->
       fun entry(name: String, write: () -> Unit) {
@@ -87,6 +91,7 @@ internal object Memories {
       }
       from.messages?.let { for (m in Message.entries) if (it.hasVoice(m.file)) file("${m.key}.m4a", it.voiceFor(m.file)) }
       from.prefs?.let { entry(PROGRESS) { zip.write(Progress.write(it).toByteArray()) } }
+      from.prefs2?.takeIf { it.getInt("stars", 0) > 0 || from.prefs?.getBoolean("kids", false) == true }?.let { entry(PROGRESS2) { zip.write(Progress.write(it).toByteArray()) } }
     }
   }
 
@@ -117,19 +122,20 @@ internal object Memories {
     // the photo's mark and number, and what kind; "second" is the word in the other language
     val staged = mutableMapOf<Triple<Shelf, Int, String>, File>()
     val spoken = mutableMapOf<Message, File>()
-    var progress: File? = null
+    var progress: File? = null; var progress2: File? = null
     val added = mutableListOf<Pair<FamilyStore, File>>()
     try {
       ZipInputStream(stream.buffered()).use { zip ->
         while (true) {
           val entry = zip.nextEntry ?: break
           val message = if (to.messages == null) null else Message.entries.firstOrNull { entry.name == "${it.key}.m4a" }
-          val own = entry.name == PROGRESS && to.prefs != null
-          val parts = Regex("([wvsp]?)([0-9]{1,2})[.](jpg|m4a|txt)").matchEntire(entry.name)
-          require(message != null || own || parts != null)
+          val own = entry.name == PROGRESS && to.prefs != null; val own2 = entry.name == PROGRESS2 && to.prefs2 != null
+          val parts = Regex("([wvspq]?)([0-9]{1,2})[.](jpg|m4a|txt)").matchEntire(entry.name)
+          require(message != null || own || own2 || parts != null)
           val tmp = File.createTempFile("import", ".part", to.family.photos.parentFile)
           val limit = when {
             own -> { require(progress == null) { tmp.delete() }; progress = tmp; Progress.MAX_CHARS }
+            own2 -> { require(progress2 == null) { tmp.delete() }; progress2 = tmp; Progress.MAX_CHARS }
             message != null -> { require(message !in spoken) { tmp.delete() }; spoken[message] = tmp; if (message.maxMs > 60_000) 3_000_000 else 500_000 }
             else -> {
               val (mark, number, kind) = parts!!.destructured; val second = mark == "v"
@@ -157,7 +163,7 @@ internal object Memories {
         val room = s.max - (s.store.photos.listFiles() ?: error("Can't read photos")).size
         when (s.mark) {
           "s" -> if (room == s.max) ids else emptyList()
-          "p" -> ids.takeLast(max(0, room))
+          "p", "q" -> ids.takeLast(max(0, room))
           else -> ids.also { require(it.size <= room) }
         }
       }
@@ -179,12 +185,13 @@ internal object Memories {
       // a message recorded on this phone wins over the backup's
       to.messages?.let { o -> o.voices.mkdirs(); for ((m, f) in spoken) if (!o.hasVoice(m.file)) f.renameTo(o.voiceFor(m.file)) }
       Prefs.sp?.edit()?.apply { names.forEach { (file, name) -> putString(nameKey(file), name) } }?.apply()
+      if (everything) progress2?.let { Progress.restore(to.prefs2!!, it.readText()) }
       val back = everything && progress != null && Progress.restore(to.prefs!!, progress!!.readText())
       return Restored(added.size, placeholders, back)
     } catch (e: Exception) {
       added.forEach { (owner, f) -> owner.removePhoto(f) }
       throw e
-    } finally { (staged.values + spoken.values + listOfNotNull(progress)).forEach { it.delete() } }
+    } finally { (staged.values + spoken.values + listOfNotNull(progress, progress2)).forEach { it.delete() } }
   }
 }
 
@@ -198,6 +205,8 @@ internal val LocalFamilyArchive = staticCompositionLocalOf<ArchiveActions?> { nu
   val ctx = LocalContext.current
   val places = remember(ctx) { Memories.Places(ctx) }
   val shelves = listOf("" to Photos, "w" to WordPhotos, "s" to StoryPhotos, "p" to Paintings)
+  // the paintings of the child who isn't playing aren't loaded: their files, oldest first
+  fun paintings(child: Int) = FamilyStore(File(ctx.filesDir, Paintings.folder(child))).photos.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.lastModified() }.takeLast(Paintings.LIMIT)
   val scope = rememberCoroutineScope()
   var busy by remember { mutableStateOf(false) }
   var message by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -208,12 +217,12 @@ internal val LocalFamilyArchive = staticCompositionLocalOf<ArchiveActions?> { nu
     scope.launch {
       try {
         if (save) shelves.forEach { it.second.load(ctx) }
-        val files = shelves.associate { (mark, shelf) -> mark to (if (mark == "") familyFaces() else shelf.faces()).map { it.first }.filter { it.isFile } }
+        val files = shelves.associate { (mark, shelf) -> mark to (if (mark == "") familyFaces() else shelf.faces()).map { it.first }.filter { it.isFile } } + (0..1).associate { (if (it == 0) "p" else "q") to paintings(it) }
         val restored = withContext(Dispatchers.IO) {
           if (save) { requireNotNull(ctx.contentResolver.openOutputStream(uri, "wt")).use { Memories.export(places, files, it) }; null }
           else requireNotNull(ctx.contentResolver.openInputStream(uri)).use { Memories.restore(places, it, what == Archive.EVERYTHING) }
         }
-        message = restored?.summary() ?: "Saved ${files.values.sumOf { it.size }} photos with their voices, and her stars, stickers, decorations and settings."
+        message = restored?.summary() ?: "Saved ${files.values.sumOf { it.size }} photos with their voices, and the stars, stickers, decorations and settings."
         if (!save) shelves.forEach { it.second.reset(); it.second.load(ctx) }
         if (restored?.progress == true) Prefs.reload()
       } catch (e: CancellationException) { throw e }
@@ -239,7 +248,7 @@ internal val LocalFamilyArchive = staticCompositionLocalOf<ArchiveActions?> { nu
 @Composable internal fun FamilyArchiveControls() {
   val actions = LocalFamilyArchive.current ?: return
   var ask by remember { mutableStateOf(false) }
-  BasicText("A backup is one unlocked ZIP file on this phone: photos, names, voices, words, story, paintings, messages, stars, stickers, decorations and settings. The parent code and the play log stay out of it.")
+  BasicText("A backup is one unlocked ZIP file on this phone: photos, names, voices, words, story, paintings, messages, stars, stickers, decorations and settings. The parent code and the play log stay out of it.", style = TextStyle(fontSize = 14.sp, color = Color(0xFF666677), lineHeight = 19.sp))
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Chip("Back up") { actions.choose(Archive.SAVE) }
     Chip("Restore") { ask = true }

@@ -120,4 +120,14 @@ class FoldResizeTest {
     val g = GlobeModel(listOf(Critter.CAT), null, FakeSink(), Random(3)); g.resize(W, H); loop(2f) { g.step(1 / 60f) }; val f = g.flakes[0].x to g.flakes[0].y; g.resize(FW, FH); assertEquals("nothing jumps inside the glass", f, g.flakes[0].x to g.flakes[0].y); assertTrue(g.c.x - g.r >= 0f && g.foot.bottom <= FH)
     val z = ZooModel(FakeSink(), Random(3)).apply { w = W; h = H; own = 3 }; z.tap(z.tab(3)); z.tick(0.3f); z.w = FW; z.h = FH; assertEquals(0, z.leaf); z.tap(z.nextSpot); assertTrue(z.finished)
   }
+
+  /** v15's games. */
+  @Test fun theV15GamesCarryOnAfterAFold() {
+    val p = PhoneModel(FakeSink(), Random(3)); p.setup(W, H, 200f, 0); val who = p.callers; p.setup(FW, FH, 200f, 0); assertEquals("the same faces", who, p.callers); p.touch(p.rects[0].center); p.setup(W, H, 200f, 0); assertEquals(who[0], p.with); assertTrue(p.red.right <= W)
+    val z = PuzzleModel(4, FakeSink(), Random(3)); z.resize(W, H); val q = z.pieces[0]; z.down(1, Offset(q.x, q.y)); z.resize(FW, FH); assertTrue(q.x in 0f..FW && q.y in 0f..FH); z.move(1, z.cell(q.cell).center); z.up(1); assertTrue(q.placed)
+    val c = CareModel(FakeSink(), Random(3)); c.resize(W, H); c.touch(c.choice(0).center); loop(5f) { c.step(1 / 60f) }; val d = c.done; c.resize(FW, FH); assertEquals("the song goes on", d, c.done, 0f)
+    val b = ParrotModel(FakeSink()); b.resize(W, H); b.touch(b.toys[0].center); b.resize(FW, FH); assertTrue(b.toys.all { it.right <= FW && it.bottom <= FH }); loop(2f) { b.step(1 / 60f) }; assertTrue(b.talkFrom > 0f)
+    val t = TeaModel(FakeSink(), Random(3)); t.resize(W, H); t.down(1, t.pot); t.move(1, Offset(W * 0.9f, H * 0.9f)); t.resize(FW, FH); assertTrue(t.pot.x in 0f..FW && t.pot.y in 0f..FH); t.up(1); t.down(2, t.cup(2)); t.up(2); loop(2f) { t.step(1 / 60f) }; assertEquals(1f, t.seats[2].cup, 0f)
+    val k = CakeModel(3, FakeSink()); k.resize(W, H); k.touch(k.flame(0)); k.resize(FW, FH); k.touch(k.flame(1)); k.touch(k.flame(2)); assertNotNull(k.doneAt)
+  }
 }

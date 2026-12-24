@@ -113,7 +113,7 @@ class V148ShotsTest {
     shot("week_folded") { Box(Modifier.background(androidx.compose.ui.graphics.Color.White).padding(16.dp)) { PlaySummary(TextStyle(fontSize = 18.sp)) } }
   }
   @Config(qualifiers = "w411dp-h3500dp-port-mdpi") @Test fun settingsLong() { Prefs.playLog = PlayLog().add(java.time.LocalDate.now().toEpochDay(), Mode.BARN, 600); PlayOptions.daily = true
-    try { shot("settings") { App("SETTINGS", onExit = {}) } } finally { PlayOptions.daily = false } }
+    try { SettingsPage.now = SettingsPage.TIME; shot("settings") { App("SETTINGS", onExit = {}) } } finally { PlayOptions.daily = false } }
 
   private fun menu(n: String) = shot("menu_$n") { MenuScreen(Mode.TILES) {} }
   @Test fun menuUnfolded() = menu("unfolded")

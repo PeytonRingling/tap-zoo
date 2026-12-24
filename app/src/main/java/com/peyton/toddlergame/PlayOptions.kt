@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +43,8 @@ internal object PlayOptions {
   /** My words: a second word per picture, taking turns ([WordVoices]). */
   var twoWords by mutableStateOf(false)
   var adaptive by mutableStateOf(false)
+  /** The parrot may listen ([ParrotModel]). Off until a parent turns it on. */
+  var parrot by mutableStateOf(false)
   var minutes by mutableIntStateOf(0)
   /** [minutes] is for the whole day ([DayUse]) instead of for one session. */
   var daily by mutableStateOf(false)
@@ -59,6 +62,7 @@ internal object PlayOptions {
     twoWords = p.getBoolean("twowords", false)
     skips = p.getInt("fewskips", 0).coerceIn(0, 9999)
     adaptive = p.getBoolean("adaptive", false)
+    parrot = p.getBoolean("parrot", false)
     minutes = p.getInt("limit", 0)
     daily = p.getBoolean("limitdaily", false)
     seasons = p.getBoolean("seasons", true)
@@ -71,7 +75,7 @@ internal object PlayOptions {
   /** The games on the home screen today, out of those a parent left on. */
   fun shown(enabled: Set<Mode>, day: Long) = if (few) Rotation.shown(enabled, pins, day, skips) else enabled
   fun save() {
-    Prefs.sp?.edit()?.putBoolean("calm", calmChosen)?.putInt("evening", evening)?.putBoolean("few", few)?.putInt("fewskips", skips)?.putBoolean("twowords", twoWords)?.putBoolean("adaptive", adaptive)?.putInt("limit", minutes)?.putBoolean("limitdaily", daily)?.putBoolean("seasons", seasons)
+    Prefs.sp?.edit()?.putBoolean("calm", calmChosen)?.putInt("evening", evening)?.putBoolean("few", few)?.putInt("fewskips", skips)?.putBoolean("twowords", twoWords)?.putBoolean("adaptive", adaptive)?.putBoolean("parrot", parrot)?.putInt("limit", minutes)?.putBoolean("limitdaily", daily)?.putBoolean("seasons", seasons)
       ?.putString("pinned", pins.joinToString(",") { it.name })?.apply()
     applyVolume()
   }
@@ -101,68 +105,15 @@ internal object PlayOptions {
   }
 }
 
-@Composable internal fun Chip(text: String, active: Boolean = false, click: () -> Unit) {
-  Box(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+@Composable internal fun Chip(text: String, active: Boolean = false, tag: String = "", click: () -> Unit) {
+  Box((if (tag.isEmpty()) Modifier else Modifier.testTag(tag)).defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
     .background(if (active) Color(0xFF26558C) else Color(0xFFE7EFFB), RoundedCornerShape(16.dp))
     .clickable(onClick = click).padding(12.dp), contentAlignment = Alignment.Center) {
     BasicText(text, style = TextStyle(fontSize = 16.sp, color = if (active) Color.White else Color(0xFF213451)))
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun ParentOptions(enabled: Set<Mode>) {
-  val o = PlayOptions
-  var pin by remember { mutableStateOf(false) }
-  var fav by remember { mutableStateOf(false) }
-  val scope = rememberCoroutineScope()
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Chip("Calm mode " + if (o.calmChosen) "on" else "off", o.calmChosen) { o.calmChosen = !o.calmChosen; o.save() }
-    Chip("Adaptive play " + if (o.adaptive) "on" else "off", o.adaptive) { o.adaptive = !o.adaptive; o.save() }
-    Chip("Seasons " + if (o.seasons) "on" else "off", o.seasons) { o.seasons = !o.seasons; o.save() }
-    Chip(if (o.hasPin) "Remove parent PIN" else "Set parent PIN", o.hasPin) {
-      if (o.hasPin) scope.launch { o.setCode(null) } else pin = true
-    }
-  }
-  BasicText("Adaptive play adds optional challenges in Where, Feed, Piano, Blocks, Balloons and Family, and fits the number of choices in Who's hiding?, Shadow match and Color sorting to how play is going. Turn it off for free play.")
-  BasicText("Seasons follow the phone's date on the map and in Splash pond, Block tower and Feed the monster.")
-  // evening mode: the time is the switch
-  val ctx = LocalContext.current
-  BasicText("Evening mode • From this time until 5 in the morning the map turns to dusk, everything is quieter, Calm mode is on and Bedtime comes first.")
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (m in Evening.TIMES) Chip(Evening.label(ctx, m), o.evening == m) { o.evening = m; o.dusk = Evening.now(); o.save() }
-  }
-  BasicText("Playtime • Bedtime and parent settings pause the timer. The last minute dims gently and an owl waves goodbye.")
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (m in if (o.daily) listOf(0, 15, 30, 45, 60) else listOf(0, 10, 15, 20, 30)) Chip(if (m == 0) "Off" else "$m min", o.minutes == m) { o.minutes = m; o.save() }
-  }
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (d in listOf(false, true)) Chip(if (d) "Each day" else "Each session", o.daily == d) {
-      if (o.daily != d) { o.daily = d; if (o.minutes > 0) o.minutes = if (d) 30 else 20; o.save() }
-    }
-  }
-  BasicText(if (o.daily) "Counts all play today and starts fresh tomorrow. When it's used up, opening these settings and going back to play gives another full turn."
-    else "Starts again when the app is opened again.")
-  val today = DayUse.today(); val out = o.shown(enabled, today)
-  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Chip("A few games at a time " + if (o.few) "on" else "off", o.few) { o.few = !o.few; o.save() }
-    if (out.size < enabled.size) Chip("Swap some now") { o.skips++; o.save() }
-  }
-  BasicText(if (!o.few) "Every game you leave on is on the home screen."
-    else if (out.size == enabled.size) "You left on ${enabled.size} games, so all of them stay out."
-    else "Out this week: " + Mode.TILES.filter { it in out }.joinToString(", ") { it.label } + ". A few swap every Monday; pinned games and Bedtime always stay.")
-  Chip("Pin favorite games (" + o.pins.size + "/3)", fav) { fav = !fav }
-  if (fav) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (m in Mode.TILES.filter { it in enabled }) Chip(m.label, m in o.pins) {
-      o.pins = if (m in o.pins) o.pins - m else (o.pins + m).takeLast(3)
-      o.save()
-    }
-  }
-  if (pin) androidx.compose.ui.window.Dialog(onDismissRequest = { pin = false }) {
-    CodePad(true, { pin = false }, { pin = false })
-  }
-}
-
-@Composable private fun CodePad(setup: Boolean, cancel: () -> Unit, accept: () -> Unit) {
+@Composable internal fun CodePad(setup: Boolean, cancel: () -> Unit, accept: () -> Unit) {
   var first by remember { mutableStateOf("") }
   var digits by remember { mutableStateOf("") }
   var error by remember { mutableStateOf("") }

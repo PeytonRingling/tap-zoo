@@ -98,7 +98,8 @@ internal object WordPhotos : PhotoShelf("words", 12) { const val LIMIT = 12 }
 internal object StoryPhotos : PhotoShelf("story", 4) { const val LIMIT = 4; const val LINE_MS = 10_000; const val WORDS = 60 }
 
 /** One set of photos in the app's private files ([folder] under filesDir, "" = the family). */
-open class PhotoShelf internal constructor(private val folder: String, private val max: Int) {
+open class PhotoShelf internal constructor(private val home: String, private val max: Int) {
+  internal open val folder get() = home
   val images = mutableStateListOf<Pair<File, ImageBitmap>>()
   /** Photos on disk that can't be decoded (v13.9): kept so their voice still plays in Family and a parent can delete them. */
   val broken = mutableStateListOf<File>()
@@ -185,6 +186,12 @@ fun DrawScope.drawFramedPhoto(img: ImageBitmap, c: Offset, s: Float, tilt: Float
     drawImage(img, src, IntSize(side, side), IntOffset(inner.left.toInt(), inner.top.toInt()), IntSize(inner.width.toInt(), inner.height.toInt()))
   }
   drawHeart(Offset(outer.right - s * 0.1f, outer.bottom - s * 0.1f), s * 0.07f, Pal.pink)
+}
+
+/** The middle of a photo in a circle. */
+internal fun DrawScope.drawRoundPhoto(img: ImageBitmap, c: Offset, r: Float) {
+  val side = min(img.width, img.height); val src = IntOffset((img.width - side) / 2, (img.height - side) / 2)
+  clipPath(tmpPath().apply { addOval(Rect(c, r)) }) { drawImage(img, src, IntSize(side, side), IntOffset((c.x - r).toInt(), (c.y - r).toInt()), IntSize(ceil(r * 2).toInt().coerceAtLeast(1), ceil(r * 2).toInt().coerceAtLeast(1))) }
 }
 
 /** When the animal parade is earned: every [every]th real finger-down, but never sooner than [cooldown] s after the last one

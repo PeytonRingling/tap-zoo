@@ -27,10 +27,14 @@ enum class Area(val modes: List<Mode>) {
   POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES, Mode.COUNT)),
   FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO, Mode.SORT, Mode.TOGETHER)),
   STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN)),
-  ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW, Mode.DRESS)),
-  HOME(listOf(Mode.FAMILY, Mode.WORDS, Mode.WHERE, Mode.HIDE, Mode.NOSE, Mode.BEDTIME)),
+  ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW, Mode.PUZZLE, Mode.DRESS)),
+  /** v15: the little wood, for finding and listening. */
+  WOODS(listOf(Mode.WHERE, Mode.HIDE, Mode.NOSE, Mode.PARROT)),
+  HOME(listOf(Mode.FAMILY, Mode.WORDS, Mode.PHONE, Mode.TEA, Mode.CARE, Mode.BEDTIME)),
   /** v14 sticker book: always there (it isn't a game a parent switches off). */
-  BOOK(listOf(Mode.BOOK));
+  BOOK(listOf(Mode.BOOK)),
+  /** v15: only on a family birthday ([Birthdays]). */
+  PARTY(listOf(Mode.CAKE));
   companion object { fun of(m: Mode): Area? = entries.firstOrNull { m in it.modes } }
 }
 
@@ -85,10 +89,12 @@ internal class WorldModel {
   /** Syncs size, the parent's game list and the place the app remembers (e.g. coming back from a game lands inside its place,
    *  already zoomed in). A remembered place that no longer has 2+ games is the whole world. */
   fun setup(width: Float, height: Float, corner: Float, enabled: Set<Mode>, focus: Area?) {
-    if (width == w && height == h && corner == this.corner && enabled == this.enabled && focus == this.focus) return
+    val same = width == w && height == h && corner == this.corner && enabled == this.enabled && party == partyLaid
+    if (same && focus == this.focus) return
+    partyLaid = party
     val ar = Area.entries.filter { a -> a.modes.any { on(it, enabled) } }
     val f = focus?.takeIf { it in ar && it.modes.count { m -> on(m, enabled) } > 1 }
-    if (width == w && height == h && corner == this.corner && enabled == this.enabled && f == this.focus) return
+    if (same && f == this.focus) return
     val jump = f != this.focus
     w = width; h = height; this.corner = corner; this.enabled = enabled; this.focus = f; if (f != null) lastFocus = f
     if (jump) zoom = if (f != null) 1f else 0f
@@ -96,7 +102,9 @@ internal class WorldModel {
   }
   /** Lays out for the real size (layout and the draw pass call this), keeping the parent's games and the place. */
   fun fit(width: Float, height: Float) = setup(width, height, corner, enabled, focus)
-  private fun on(m: Mode, en: Set<Mode>) = m in en || !m.tile
+  /** Somebody in the family has a birthday today. */
+  var party = false; private var partyLaid = false
+  private fun on(m: Mode, en: Set<Mode>) = m in en || (!m.tile && (m != Mode.CAKE || party))
   fun shown(a: Area) = a.modes.filter { on(it, enabled) }
 
   private fun layout(ar: List<Area> = areas) {
@@ -152,7 +160,8 @@ private fun enterSound(a: Area, sink: SoundSink) = when (a) {
   Area.STAGE -> sink.play(Sfx.xylo[4], 0.5f)
   Area.ART -> sink.play(Sfx.twinkle, 0.45f)
   Area.HOME -> sink.play(Sfx.chime, 0.4f)
-  Area.BOOK -> sink.play(Sfx.twinkle, 0.45f)
+  Area.BOOK, Area.PARTY -> sink.play(Sfx.twinkle, 0.45f)
+  Area.WOODS -> sink.animal(Critter.OWL, 0.7f)
 }
 
 @Composable
@@ -166,7 +175,7 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
   var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
   val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.15f) { opening = null; pick(mo) } } }   // a quick pop, then the iris (App) takes her in
   val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
-  m.paintings = Paintings.images.size
+  m.paintings = Paintings.images.size; m.party = Birthdays.today != null
   m.setup(m.w, m.h, cornerPx, enabled, focus)   // the parent's games and the place; the size comes from layout and draw, never composition
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.fit(it.width.toFloat(), it.height.toFloat()) }.multiTouch(Unit, onDown = { _, p ->
     if (opening != null) return@multiTouch
@@ -196,6 +205,7 @@ internal fun DrawScope.drawWorld(m: WorldModel, t: Float, season: Season? = null
       val s = 1f + (if (since < 0.6f) 0.1f * exp(-since * 7f) * sin(since * 24f) else 0f) + (if (m.focus == null) 0.015f * sin(t * 1.4f + i) else 0f)
       scale(s, s, r.center) { drawLandmark(a, r, t, if (m.lastFocus == null || m.lastFocus == a) 1f else 1f - z) } } }
   if (season != null && z < 0.5f) seasonAir(season, t)
+  if (m.party && z < 0.5f) for (i in 0 until 8) { val x = size.width * ((i * 0.381966f + 0.08f) % 1f); val y = size.height * (1.1f - ((t * 0.035f + i * 0.13f) % 1.3f)); drawBalloon(Offset(x + sin(t + i) * size.minDimension * 0.02f, y), size.minDimension * 0.035f, Pal.vivid[i].copy(alpha = 0.85f), t, i.toFloat()) }
   if (z > 0.01f) {
     drawRect((if (dusk) Color(0xFF4B4788) else Color.White).copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
     m.cards.forEachIndexed { i, (mo, r) -> val since = t - (m.pressAt[mo] ?: -10f)
@@ -338,6 +348,18 @@ internal fun DrawScope.drawLandmark(a: Area, r: Rect, t: Float, alpha: Float) {
       drawHeart(Offset(b.left + b.width * 0.72f, b.top + b.height * 0.32f), s * 0.05f, Pal.pink.copy(alpha = alpha))
       drawStar(Offset(b.left + b.width * 0.72f, b.top + b.height * 0.7f), s * 0.06f * (1 + 0.1f * sin(t * 3f)), Pal.sun.copy(alpha = alpha))
       for (i in 0 until 3) { val a2 = t * 1.2f + i * 2.1f; drawStar(Offset(c.x + cos(a2) * s * 0.42f, b.top - s * 0.04f + sin(a2) * s * 0.06f), s * 0.025f, Pal.sun.copy(alpha = alpha * (0.5f + 0.5f * sin(t * 4 + i)))) }
+    }
+    Area.WOODS -> { // round trees, an owl in a hollow, someone's ears behind a bush
+      for ((dx, hh, col) in listOf(Triple(-0.26f, 0.44f, Color(0xFF57B061)), Triple(0.24f, 0.38f, Color(0xFF6CC36F)))) { drawRoundRect(Color(0xFF9A6A3A).copy(alpha = alpha), Offset(c.x + dx * s - s * 0.03f, g.y - hh * s * 0.6f), Size(s * 0.06f, hh * s * 0.6f), CornerRadius(s * 0.02f))
+        for ((ox, oy, q) in listOf(Triple(-0.08f, 0f, 0.1f), Triple(0.08f, 0f, 0.1f), Triple(0f, -0.09f, 0.12f))) drawCircle(col.copy(alpha = alpha), s * q, Offset(c.x + (dx + ox) * s + sin(t * 1.1f + dx) * s * 0.006f, g.y - hh * s * 0.72f + oy * s)) }
+      drawRoundRect(Color(0xFFB07A4A).copy(alpha = alpha), Offset(c.x - s * 0.085f, g.y - s * 0.4f), Size(s * 0.17f, s * 0.42f), CornerRadius(s * 0.05f))
+      for ((ox, oy, q) in listOf(Triple(-0.14f, -0.44f, 0.12f), Triple(0.14f, -0.44f, 0.12f), Triple(0f, -0.52f, 0.15f))) drawCircle(Color(0xFF7ED07F).copy(alpha = alpha), s * q, Offset(c.x + ox * s, g.y + oy * s))
+      drawCircle(Color(0xFF6A4427).copy(alpha = alpha), s * 0.065f, Offset(c.x, g.y - s * 0.24f)); drawCritter(Critter.OWL, Offset(c.x, g.y - s * 0.235f), s * 0.045f, Offset(sin(t * 0.8f), 0f), if (t % 3.7f < 0.2f) 1f else 0f, 0f)
+      drawCritter(Critter.MONKEY, Offset(c.x + s * 0.3f, g.y - s * 0.09f - abs(sin(t * 1.3f)) * s * 0.03f), s * 0.05f, Offset.Zero, 0f, 0f); drawBush(Rect(c.x + s * 0.18f, g.y - s * 0.11f, c.x + s * 0.42f, g.y + s * 0.02f), Color(0xFF4DB35A).copy(alpha = alpha), 0f)
+    }
+    Area.PARTY -> { // the birthday cake
+      val b = Rect(c.x - s * 0.27f, g.y - s * 0.22f, c.x + s * 0.27f, g.y); drawBirthdayCake(b, 3, t, { i -> Offset(c.x + (i - 1) * s * 0.15f, b.top - s * 0.14f) }) { true }
+      for (i in listOf(-1f, 1f)) drawBalloon(Offset(c.x + i * s * 0.36f, g.y - s * 0.4f + sin(t * 1.6f + i) * s * 0.02f), s * 0.07f, (if (i < 0) Pal.sky else Pal.coral).copy(alpha = alpha), t, i)
     }
     Area.HOME -> { // cozy house with a heart window and a moon over the roof
       val b = Rect(c.x - s * 0.22f, g.y - s * 0.32f, c.x + s * 0.22f, g.y)

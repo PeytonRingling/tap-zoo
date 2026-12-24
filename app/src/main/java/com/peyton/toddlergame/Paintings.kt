@@ -37,6 +37,9 @@ import kotlin.math.*
  *  one stands on the easel in the art corner; when there are [LIMIT], a new one takes the place of the oldest. */
 internal object Paintings : PhotoShelf("paintings", 12) {
   const val LIMIT = 12
+  /** Each child has their own ([Kids]). */
+  internal fun folder(child: Int) = if (child == 1) "paintings2" else "paintings"
+  override val folder get() = folder(Kids.now)
   /** Longest side of a saved picture. */
   const val SIDE = 900
   val newest get() = images.lastOrNull()?.second
@@ -107,7 +110,7 @@ internal fun PaintingSettings(label: TextStyle) {
     BasicText("Paintings", style = label)
     BasicText("The frame button in Paint keeps a picture. It hangs in the art corner on the map; the 12 newest stay.", style = TextStyle(fontSize = 13.sp, color = Color(0xFF666677)))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      for ((f, img) in Paintings.images.reversed()) Box(Modifier.size(112.dp, 96.dp)) {
+      for ((f, img) in Paintings.images.asReversed()) Box(Modifier.size(112.dp, 96.dp)) {
         Canvas(Modifier.fillMaxSize()) { drawPainting(img, center, size.width * 0.84f, size.height * 0.84f) }
         Box(Modifier.align(Alignment.TopEnd).size(26.dp).background(Color(0xFFFF5D5D), RoundedCornerShape(13.dp)).clickable { confirm = f }.testTag("painting_remove"), contentAlignment = Alignment.Center) {
           BasicText("✕", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)) }

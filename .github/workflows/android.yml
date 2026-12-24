@@ -37,6 +37,8 @@ jobs:
           echo "7d7c075c4194778786c3e00e7aaa4f44feb6a5be68c0b194f5043a762c3f0927  $jar" | sha256sum --check
       - name: Run JVM and Robolectric tests and lint
         run: bash gradlew --continue --max-workers=2 :app:testDebugUnitTest :app:lintDebug
+      - name: Optimize the release build, as phones get it
+        run: bash gradlew --max-workers=2 :app:minifyReleaseWithR8
       - name: Fail on lint errors
         if: always() && hashFiles('app/build/reports/lint-results-debug.xml') != ''
         run: |

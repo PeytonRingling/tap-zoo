@@ -133,7 +133,7 @@ class ScreensTest {
   private val grid = listOf(0.2f to 0.3f, 0.5f to 0.45f, 0.8f to 0.35f, 0.35f to 0.65f, 0.65f to 0.6f)
 
   @Test fun menu() = shot("01_menu_unfolded", null)
-  @Test fun settings() = shot("02_parent_settings_unfolded", "SETTINGS")
+  @Test fun settings() { SettingsPage.now = SettingsPage.PLAY; shot("02_parent_settings_unfolded", "SETTINGS") }
   @Test fun balloons() = shot("03_balloons_unfolded", "BALLOONS", settle = 4000)
   @Test fun balloonsPop() = shot("04_balloons_pop_unfolded", "BALLOONS", grid, after = 140, settle = 4000)
   @Test fun aquarium() = shot("05_aquarium_unfolded", "AQUARIUM", listOf(0.5f to 0.4f))
@@ -198,6 +198,7 @@ class ScreensTest {
   }
   /** A parent can still start Bedtime from Parent settings (it is also a menu tile again since v13.9). */
   @Test fun startBedtimeFromParentSettings() {
+    SettingsPage.now = SettingsPage.TIME
     rule.mainClock.autoAdvance = false
     rule.setContent { Box(Modifier.fillMaxSize()) { App("SETTINGS", onExit = {}) } }
     rule.mainClock.advanceTimeBy(1000)
@@ -218,7 +219,7 @@ class ScreensTest {
 
   // ---- App updates row in Parent settings (behind the 3 s gear hold); one render per state
   private val rel9 = GhRelease("v9", "9", 2, "tap-zoo-v9-vc2.apk", "https://example.invalid/x.apk", 1)
-  private fun upd(name: String, ui: UpdUi) { Updater.ui = ui; try { shot("updates/$name", "SETTINGS") } finally { Updater.ui = UpdUi() } }
+  private fun upd(name: String, ui: UpdUi) { Updater.ui = ui; SettingsPage.now = SettingsPage.PHONE; try { shot("updates/$name", "SETTINGS") } finally { Updater.ui = UpdUi() } }
   @Test fun updChecking() = upd("U1_checking", UpdUi(UpdPhase.CHECKING, "Checking for updates…"))
   @Test fun updUpToDate() = upd("U2_up_to_date", UpdUi(UpdPhase.UP_TO_DATE, "Tap Zoo is up to date (version 9).", rel9))
   @Test fun updAvailable() = upd("U3_update_available", UpdUi(UpdPhase.AVAILABLE, "Version 9 is available.", rel9))

@@ -14,14 +14,14 @@ class WorldTest {
   @Test fun everyTileLivesInExactlyOnePlace() {
     for (m in Mode.TILES) assertEquals("$m", 1, Area.entries.count { m in it.modes })
     assertEquals(Mode.TILES.toSet(), Area.entries.flatMap { it.modes }.filter { it.tile }.toSet())
-    for (a in Area.entries - Area.BOOK) assertTrue("$a", a.modes.all { it.tile })
-    assertEquals(listOf(Mode.BOOK), Area.BOOK.modes)
+    for (a in Area.entries - Area.BOOK - Area.PARTY) assertTrue("$a", a.modes.all { it.tile })
+    assertEquals(listOf(Mode.BOOK), Area.BOOK.modes); assertEquals(listOf(Mode.CAKE), Area.PARTY.modes)
   }
 
   @Test fun placesAndCardsAreBigOnEveryScreen() {
-    for ((name, wh) in screens) {
-      val m = model(wh.first, wh.second)
-      assertEquals(Area.entries.toList(), m.areas)
+    for ((name, wh) in screens) for (birthday in listOf(false, true)) {
+      val m = WorldModel().apply { party = birthday; setup(wh.first * dp, wh.second * dp, 80f * dp, Mode.TILES.toSet(), null) }
+      assertEquals(Area.entries - (if (birthday) emptyList() else listOf(Area.PARTY)), m.areas)
       for (r in m.areaRects) {
         assertTrue("$name place ${r.width / dp}x${r.height / dp}", r.width >= 90 * dp && r.height >= 90 * dp)
         assertTrue("$name inside", r.left >= 0 && r.right <= m.w + 0.5f && r.bottom <= m.h + 0.5f && r.top >= 80 * dp - 0.5f)
@@ -89,10 +89,17 @@ class WorldTest {
     assertTrue(t is WorldTap.Open && t.mode == Mode.BOOK); assertNull(m.focus)
   }
 
+  @Test fun theCakeComesOnABirthdayAndGoesAgain() {
+    val m = model(841f, 701f); assertFalse(Area.PARTY in m.areas)
+    m.party = true; m.setup(m.w, m.h, m.corner, m.enabled, null); assertTrue(Area.PARTY in m.areas); assertEquals(m.areas.size, m.areaRects.size)
+    val t = m.tap(m.areaRects[m.areas.indexOf(Area.PARTY)].center); assertTrue(t is WorldTap.Open && t.mode == Mode.CAKE)
+    m.party = false; m.setup(m.w, m.h, m.corner, m.enabled, null); assertFalse(Area.PARTY in m.areas); assertEquals(m.areas.size, m.areaRects.size)
+  }
+
   @Test fun comingBackFromAGameLandsInsideItsPlace() {
     val m = model(841f, 701f, focus = Area.HOME)
     assertEquals(Area.HOME, m.focus); assertEquals(1f, m.zoom)
-    assertEquals(listOf(Mode.FAMILY, Mode.WORDS, Mode.WHERE, Mode.HIDE, Mode.NOSE, Mode.BEDTIME), m.cards.map { it.first })
+    assertEquals(listOf(Mode.FAMILY, Mode.WORDS, Mode.PHONE, Mode.TEA, Mode.CARE, Mode.BEDTIME), m.cards.map { it.first })
   }
 
   @Test fun badInputNeverCrashesOrFails() {

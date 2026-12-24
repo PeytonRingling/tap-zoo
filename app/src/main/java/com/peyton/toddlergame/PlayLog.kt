@@ -62,6 +62,7 @@ internal val Mode.label: String get() = when (this) {
   Mode.BALLPIT -> "Ball pit"; Mode.FLAP -> "Lift the flap"; Mode.WHERE -> "Where's the cow?"; Mode.HIDE -> "Who's hiding?"; Mode.SHADOW -> "Shadow match"
   Mode.SORT -> "Color sorting"; Mode.POND -> "Splash pond"; Mode.BLOCKS -> "Block tower"; Mode.FEED -> "Feed the monster"; Mode.WASH -> "Wash the animals"; Mode.BOOK -> "Sticker book"
   Mode.WORDS -> "My words"; Mode.TOGETHER -> "Play together"; Mode.COUNT -> "Counting ducks"; Mode.DRESS -> "Dress-up"; Mode.BARN -> "Flashlight"; Mode.NOSE -> "Where's my nose?"
+  Mode.PHONE -> "Pretend phone"; Mode.PUZZLE -> "Photo puzzle"; Mode.CARE -> "Teeth and hands"; Mode.PARROT -> "Copycat parrot"; Mode.TEA -> "Tea party"; Mode.CAKE -> "Birthday cake"
   else -> name.lowercase().replaceFirstChar { it.uppercase() }
 }
 
