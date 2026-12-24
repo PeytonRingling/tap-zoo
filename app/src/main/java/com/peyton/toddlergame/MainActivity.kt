@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
     val start = (if (savedInstanceState == null) Shortcuts.game(intent) else null)?.also { Prefs.recordPlay(it) }?.name ?: if (!PlayOptions.hasPin && PlayOptions.minutes == 0) intent?.getStringExtra("screen") else null
     setContent { App(start, onExit = { unlock(); finishAndRemoveTask() }, onLock = { on -> if (on) lock() else unlock() }) }
   }
-  override fun onResume() { super.onResume(); Audio.start(); BgMusic.resume(); Lullaby.resume(); AnimalSounds.resume(); hideBars()
+  override fun onResume() { super.onResume(); Audio.start(); BgMusic.resume(); Lullaby.resume(); AnimalSounds.resume(); Ease.load(this); hideBars()
     if (Prefs.kidLock && !askedThisSession) { askedThisSession = true; window.decorView.post { lock() } }
     Updater.onResume(this, lifecycleScope) }
 
@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Games where the sounds are the point: nothing else marches or calls over them. */
-private val QUIET = setOf(Mode.BEDTIME, Mode.WHERE, Mode.HIDE, Mode.FAMILY, Mode.WORDS, Mode.NOSE, Mode.PHONE, Mode.CARE, Mode.PARROT, Mode.CAKE)
+private val QUIET = setOf(Mode.BEDTIME, Mode.WHERE, Mode.HIDE, Mode.FAMILY, Mode.WORDS, Mode.NOSE, Mode.PHONE, Mode.CARE, Mode.PARROT, Mode.CAKE, Mode.MEMORY, Mode.BAND, Mode.WORDBOOK)
 
 @Composable
 fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
@@ -225,7 +225,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
     awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { bank.touch(); touched[0] = true; touchedAt[0] = android.os.SystemClock.elapsedRealtime(); awake.value = true; lastDown[0] = it.position.x; lastDown[1] = it.position.y; Tabletop.split?.let { s -> if (lastDown[1] > s) friends.follow(lastDown[0] / width[0]) } } } }
   }) {
    if (split != null) TopShow(Modifier.fillMaxWidth().height(lower), screen, friends, if (screen == Mode.PAINT) canvas else null)
-   Box(Modifier.fillMaxSize().padding(top = lower).then(if (split != null && screen == Mode.PAINT) Modifier.drawWithContent { canvas.record { this@drawWithContent.drawContent() }; drawLayer(canvas) } else Modifier)) {
+   Box(Modifier.fillMaxSize().padding(top = lower).strongColors(PlayOptions.contrast).then(if (split != null && screen == Mode.PAINT) Modifier.drawWithContent { canvas.record { this@drawWithContent.drawContent() }; drawLayer(canvas) } else Modifier)) {
     // the iris hides the swap, so the content itself just changes (a short fade only for any direct jump without an iris)
     if (!expired) AnimatedContent(screen, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) }, label = "screens") { scr ->
       when (scr) {
@@ -267,9 +267,15 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.PARROT -> ParrotScreen()
         Mode.TEA -> TeaScreen()
         Mode.CAKE -> CakeScreen()
+        Mode.MEMORY -> MemoryScreen()
+        Mode.FACES -> FacesScreen()
+        Mode.PLANTS -> PlantsScreen()
+        Mode.POST -> PostScreen()
+        Mode.BAND -> BandScreen()
+        Mode.WORDBOOK -> WordBookScreen()
       }
     }
-    if (!PlayOptions.calm && screen != null && screen !in QUIET && screen != Mode.BARN && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
+    if (!PlayOptions.calm && !PlayOptions.still && screen != null && screen !in QUIET && screen != Mode.BARN && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
     if (screen == null && !homeMap && !Kids.two) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }

@@ -36,9 +36,9 @@ internal object Tabletop {
     return if (mid in 0.35f..0.65f) bottom.toFloat() else null
   }
   /** Games where a sound is the question (or it is night): the friends above keep still and quiet there. */
-  fun still(m: Mode?) = m == Mode.BEDTIME || m == Mode.WHERE || m == Mode.HIDE || m == Mode.BARN
+  fun still(m: Mode?) = m == Mode.BEDTIME || m == Mode.WHERE || m == Mode.HIDE || m == Mode.BARN || m == Mode.MEMORY
   /** Games where somebody speaks: the friends above hop when touched, but don't talk over them. */
-  fun hush(m: Mode?) = still(m) || m in setOf(Mode.FAMILY, Mode.WORDS, Mode.NOSE, Mode.COUNT, Mode.PHONE, Mode.PARROT, Mode.CAKE, Mode.ZOO, Mode.CARE)
+  fun hush(m: Mode?) = still(m) || m in setOf(Mode.FAMILY, Mode.WORDS, Mode.NOSE, Mode.COUNT, Mode.PHONE, Mode.PARROT, Mode.CAKE, Mode.ZOO, Mode.CARE, Mode.FACES, Mode.BAND, Mode.WORDBOOK)
 }
 
 /** Watches the hinge while the app is in front. */

@@ -64,7 +64,7 @@ class WorldTest {
   }
 
   @Test fun placeWithOneGameOpensItStraightAway() {
-    val on = Mode.TILES.toSet() - Mode.PIANO - Mode.TRAIN
+    val on = Mode.TILES.toSet() - Mode.PIANO - Mode.TRAIN - Mode.BAND
     val m = model(841f, 701f, on)
     val t = m.tap(m.areaRects[m.areas.indexOf(Area.STAGE)].center)
     assertTrue(t is WorldTap.Open && t.mode == Mode.DRUMS)
@@ -99,7 +99,7 @@ class WorldTest {
   @Test fun comingBackFromAGameLandsInsideItsPlace() {
     val m = model(841f, 701f, focus = Area.HOME)
     assertEquals(Area.HOME, m.focus); assertEquals(1f, m.zoom)
-    assertEquals(listOf(Mode.FAMILY, Mode.WORDS, Mode.PHONE, Mode.TEA, Mode.CARE, Mode.BEDTIME), m.cards.map { it.first })
+    assertEquals(listOf(Mode.FAMILY, Mode.WORDS, Mode.WORDBOOK, Mode.PHONE, Mode.TEA, Mode.CARE, Mode.BEDTIME), m.cards.map { it.first })
   }
 
   @Test fun badInputNeverCrashesOrFails() {

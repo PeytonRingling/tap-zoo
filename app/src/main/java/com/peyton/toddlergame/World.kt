@@ -24,13 +24,13 @@ import kotlin.math.*
  *  (non-tile screens like the sticker book are always shown). */
 enum class Area(val modes: List<Mode>) {
   FARM(listOf(Mode.ANIMALS, Mode.FLAP, Mode.FEED, Mode.WASH, Mode.ZOO, Mode.BARN)),
-  POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES, Mode.COUNT)),
-  FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO, Mode.SORT, Mode.TOGETHER)),
-  STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN)),
-  ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW, Mode.PUZZLE, Mode.DRESS)),
+  POND(listOf(Mode.POND, Mode.AQUARIUM, Mode.BUBBLES, Mode.COUNT, Mode.PLANTS)),
+  FAIR(listOf(Mode.BALLOONS, Mode.BALLPIT, Mode.BLOCKS, Mode.PEEKABOO, Mode.SORT, Mode.TOGETHER, Mode.POST)),
+  STAGE(listOf(Mode.DRUMS, Mode.PIANO, Mode.TRAIN, Mode.BAND)),
+  ART(listOf(Mode.PAINT, Mode.FIREWORKS, Mode.SHADOW, Mode.PUZZLE, Mode.DRESS, Mode.FACES)),
   /** v15: the little wood, for finding and listening. */
-  WOODS(listOf(Mode.WHERE, Mode.HIDE, Mode.NOSE, Mode.PARROT)),
-  HOME(listOf(Mode.FAMILY, Mode.WORDS, Mode.PHONE, Mode.TEA, Mode.CARE, Mode.BEDTIME)),
+  WOODS(listOf(Mode.WHERE, Mode.HIDE, Mode.NOSE, Mode.PARROT, Mode.MEMORY)),
+  HOME(listOf(Mode.FAMILY, Mode.WORDS, Mode.WORDBOOK, Mode.PHONE, Mode.TEA, Mode.CARE, Mode.BEDTIME)),
   /** v14 sticker book: always there (it isn't a game a parent switches off). */
   BOOK(listOf(Mode.BOOK)),
   /** v15: only on a family birthday ([Birthdays]). */
@@ -114,7 +114,11 @@ internal class WorldModel {
     places = if (rs.all { it.width > 0f && it.height > 0f }) ar.zip(rs) else emptyList()   // too small to draw a place: show none
     back = Rect(0f, 0f, corner * 1.25f, corner * 1.25f)
     val ct = back.bottom   // cards sit below the back button, so the two never overlap
-    cards = focus?.let { a -> val ms = shown(a); Layout.grid(ms.size, w, h - ct, min(w, h) * 0.06f, square = true, tidy = true).mapIndexed { i, r -> ms[i] to r.translate(Offset(0f, ct)) } } ?: emptyList()
+    cards = focus?.let { a -> val ms = shown(a)
+      fun grid(tidy: Boolean) = Layout.grid(ms.size, w, h - ct, min(w, h) * 0.06f, square = true, tidy = tidy)
+      // full rows look best, but not when they make the cards small (7 in one row on a phone held sideways); [corner] is 80 dp
+      val rs = grid(true).let { r -> if (r.isNotEmpty() && r[0].width < corner * 1.13f) grid(false) else r }
+      rs.mapIndexed { i, r -> ms[i] to r.translate(Offset(0f, ct)) } } ?: emptyList()
   }
 
   /** Places in two rows on a wide screen, two columns on a tall one (a single long row would make thin places on a phone held
@@ -130,7 +134,7 @@ internal class WorldModel {
 
   fun step(dtIn: Float) {
     val dt = if (dtIn.isFinite()) dtIn.coerceIn(0f, 0.1f) else 0f
-    t += dt; val target = if (focus != null) 1f else 0f; zoom += (target - zoom) * min(1f, dt * 6f); if (abs(target - zoom) < 0.002f) zoom = target
+    t += dt; val target = if (focus != null) 1f else 0f; zoom += (target - zoom) * if (PlayOptions.still) 1f else min(1f, dt * 6f); if (abs(target - zoom) < 0.002f) zoom = target
     if (look >= 0 && t - lookAt > LOOK) look = -1
   }
 
@@ -170,7 +174,7 @@ fun WorldScreen(enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPi
 
 @Composable
 internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onFocus: (Area?) -> Unit, onPick: (Mode) -> Unit, sink: SoundSink = GameSound) {
-  val garden = remember { Garden() }; val season = remember { Season.now() }
+  val garden = remember { Garden() }; val season = remember { Season.now() }; val holidays = remember(PlayOptions.holidays) { Holiday.today() }
   val pick by rememberUpdatedState(onPick); val setFocus by rememberUpdatedState(onFocus)
   var opening by remember { mutableStateOf<Pair<Mode, Float>?>(null) }
   val time = rememberTicker { dt, _ -> m.step(dt); opening?.let { (mo, at) -> if (m.t - at > 0.15f) { opening = null; pick(mo) } } }   // a quick pop, then the iris (App) takes her in
@@ -188,27 +192,31 @@ internal fun WorldScreenFor(m: WorldModel, enabled: Set<Mode>, focus: Area?, onF
       WorldTap.Seen -> sink.play(Sfx.swish, 0.3f)
       WorldTap.Nothing -> sink.play(Sfx.bells[(p.x / max(1f, m.w) * 9).toInt().coerceIn(0, 9)], 0.25f)
     }
-  }, onMove = { _, p -> garden.follow(p, m.t) })) { drawWorld(m, time.value, season); drawPaintingLine(m, time.value); if (m.focus == null && m.zoom < 0.1f) garden.draw(this, m) }
+  }, onMove = { _, p -> garden.follow(p, m.t) })) { drawWorld(m, time.value, season, holidays = holidays); drawPaintingLine(m, time.value); if (m.focus == null && m.zoom < 0.1f) garden.draw(this, m) }
   if (focus == null) PinRow(enabled, onPick)
 }
 
 /** The world as drawn: the whole scene zooming toward the place she walked into, then that place's cards. */
-internal fun DrawScope.drawWorld(m: WorldModel, t: Float, season: Season? = null, dusk: Boolean = PlayOptions.dusk) {
+internal fun DrawScope.drawWorld(m: WorldModel, now: Float, season: Season? = null, dusk: Boolean = PlayOptions.dusk, holidays: List<Holiday> = emptyList()) {
+  val t = if (PlayOptions.still) 1.6f else now
   m.fit(size.width, size.height)   // the size being drawn, not one remembered from composition (a phone's first frame draws before that catches up)
   val z = m.zoom
   val fr = m.lastFocus?.let { f -> m.places.firstOrNull { it.first == f }?.second }
   val pivot = fr?.center ?: center; val k = 1f + z * 1.6f
   // the whole world, zooming toward the place she walked into
   scale(k, k, pivot) { worldBackdrop(t, 1f - z * 0.35f, dusk); season?.let { seasonGround(it, t) }
+    // in the open snow under the first place, clear of the road, the little tree and the holidays
+    if (season == Season.WINTER) m.areaRects.firstOrNull()?.let { val u = min(size.width, size.height); drawSnowman(Offset(it.left + u * 0.05f, it.bottom + u * 0.13f), u) }
     drawTrail(m.places)
-    m.places.forEachIndexed { i, (a, r) -> val since = t - (m.pressAt[a] ?: -10f)
+    m.places.forEachIndexed { i, (a, r) -> val since = now - (m.pressAt[a] ?: -10f)
       val s = 1f + (if (since < 0.6f) 0.1f * exp(-since * 7f) * sin(since * 24f) else 0f) + (if (m.focus == null) 0.015f * sin(t * 1.4f + i) else 0f)
       scale(s, s, r.center) { drawLandmark(a, r, t, if (m.lastFocus == null || m.lastFocus == a) 1f else 1f - z) } } }
+  if (z < 0.5f) drawHolidays(holidays, m.corner, t)
   if (season != null && z < 0.5f) seasonAir(season, t)
   if (m.party && z < 0.5f) for (i in 0 until 8) { val x = size.width * ((i * 0.381966f + 0.08f) % 1f); val y = size.height * (1.1f - ((t * 0.035f + i * 0.13f) % 1.3f)); drawBalloon(Offset(x + sin(t + i) * size.minDimension * 0.02f, y), size.minDimension * 0.035f, Pal.vivid[i].copy(alpha = 0.85f), t, i.toFloat()) }
   if (z > 0.01f) {
     drawRect((if (dusk) Color(0xFF4B4788) else Color.White).copy(alpha = 0.55f * z))   // the place behind softens so the cards read clearly
-    m.cards.forEachIndexed { i, (mo, r) -> val since = t - (m.pressAt[mo] ?: -10f)
+    m.cards.forEachIndexed { i, (mo, r) -> val since = now - (m.pressAt[mo] ?: -10f)
       val pop = z * (1f + (if (since < 0.6f) 0.12f * exp(-since * 7f) * sin(since * 24f) else 0f)) * (1f + 0.012f * sin(t * 1.6f + i))
       scale(pop, pop, r.center) { drawModeIcon(mo, r, t) } }
     drawBackButton(m.back, z)

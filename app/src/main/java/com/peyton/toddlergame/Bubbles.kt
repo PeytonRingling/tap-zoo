@@ -28,7 +28,7 @@ internal class BubbleModel(private val sink: SoundSink = GameSound, private val 
     val m = min(w, h); val golden = rr == null && rnd.nextFloat() < 0.07f
     // now and then one big, slow bubble drifts up (never two at once, never a golden one)
     val big = rr == null && !golden && atBottom && bubs.none { it.big } && fx.nextFloat() < BIG_ODDS
-    val r = rr ?: (if (big) m * BIG_R else if (golden) m * 0.13f else m * (0.05f + rnd.nextFloat() * rnd.nextFloat() * 0.13f))
+    val r = rr ?: (if (big) m * BIG_R else if (golden) m * 0.13f else m * Ease.size * (0.05f + rnd.nextFloat() * rnd.nextFloat() * 0.13f))
     bubs += Bub(x ?: (r + rnd.nextFloat() * (w - 2 * r)), y ?: (if (atBottom) h + r + rnd.nextFloat() * h * 0.3f else rnd.nextFloat() * h),
       r, if (golden) Color(0xFFFFC83D) else RAINBOW.random(rnd), rnd.nextFloat() * 6f, golden, if (big) h * 0.05f else h * (0.06f + 0.1f * (1 - r / (m * 0.18f))), big)
   }
@@ -74,7 +74,7 @@ internal class BubbleModel(private val sink: SoundSink = GameSound, private val 
       if (rainbow.complete && sink === GameSound) Finds.award?.invoke("rainbow")
       return
     }
-    val b = bubs.lastOrNull { hypot(it.x - p.x, it.y - p.y) < it.r * 1.25f + 20f }
+    val b = bubs.lastOrNull { hypot(it.x - p.x, it.y - p.y) < (it.r * 1.25f + 20f) * Ease.reach }
     if (b != null) { sink.haptic(); pop(b, 0) } else parts.burst(p.x, p.y, 5, listOf(Color.White), speed = 200f, size = 8f)
   }
 }

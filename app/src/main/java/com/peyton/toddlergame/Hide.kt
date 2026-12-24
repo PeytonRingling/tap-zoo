@@ -46,7 +46,7 @@ internal class HideModel(private val sink: SoundSink = GameSound, private val rn
   private var idle = 0; private var callAt = FIRST_CALL; private var voiceUntil = 0f; private var lastTouch = 0f
   private var corner = 0f
   private val guide = Guide()
-  fun count() = if (PlayOptions.adaptive) (2 + guide.level).coerceAtMost(HARD) else if (round < EASY_ROUNDS) EASY else HARD
+  fun count() = if (PlayOptions.adaptive) Ages.most((2 + guide.level).coerceAtMost(HARD)) else Ages.steps(round, EASY, EASY_ROUNDS)
   /** 0 = only the rustle gives it away .. 1 = ears and eyes well out of the bush. */
   val peek get() = if (foundAt != null) 1f else ((calls - 1).coerceIn(0, MAX_PEEK)) / MAX_PEEK.toFloat()
 

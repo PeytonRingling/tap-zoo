@@ -150,7 +150,7 @@ internal class BallPitModel(private val sink: SoundSink = GameSound, private val
   /** Big balls get the low boings, small ones the high ones. */
   fun boingFor(b: Ball) = (b.size * 2).coerceIn(0, Sfx.boings.size - 1)
 
-  fun hit(p: Offset) = balls.filter { it.finger < 0 && hypot(it.x - p.x, it.y - p.y) < it.r * 1.25f }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+  fun hit(p: Offset) = balls.filter { it.finger < 0 && hypot(it.x - p.x, it.y - p.y) < it.r * 1.25f * Ease.reach }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
 
   fun down(id: Long, p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite() || w < 2f) return

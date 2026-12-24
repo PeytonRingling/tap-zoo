@@ -61,7 +61,7 @@ internal class WhereModel(private val sink: SoundSink = GameSound, private val r
   }
 
   private val guide = Guide()
-  fun count() = if (PlayOptions.adaptive) 2 + guide.level else if (round < EASY_ROUNDS) EASY else HARD
+  fun count() = if (PlayOptions.adaptive) Ages.most(2 + guide.level) else Ages.steps(round, EASY, EASY_ROUNDS) + Ages.extra(round)
 
   fun resize(width: Float, height: Float) {
     if (!(width > 0f && height > 0f) || (width == w && height == h)) return

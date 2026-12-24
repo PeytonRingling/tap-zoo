@@ -121,6 +121,7 @@ private fun DrawScope.drawPageIcon(p: SettingsPage, ink: Color) { val s = size.m
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun PlayPage(enabled: Set<Mode>, onToggle: (Mode) -> Unit, homeMap: Boolean, onHome: (Boolean) -> Unit) {
   val o = PlayOptions; val time = rememberTicker(); val ctx = LocalContext.current
+  Card(null) { SwitchRow("Quiet car mode", "Soft sounds, no vibration, and only slow games on the home screen. It stays on until you turn it off here.", o.car, "car") { o.car = it; o.save() } }
   Card("Home screen") {
     Chips { for ((map, text) in listOf(true to "World map", false to "Tile menu")) Chip(text, homeMap == map, if (map) "home_map" else "home_tiles") { onHome(map) } }
     if (!homeMap) { var fav by remember(Prefs.loaded) { mutableStateOf(Prefs.favoritesFirst) }; var reset by remember { mutableStateOf(false) }
@@ -147,10 +148,23 @@ private fun DrawScope.drawPageIcon(p: SettingsPage, ink: Color) { val s = size.m
         } }
     }
   }
+  Card(if (Kids.two) "For the ${if (Kids.now == 0) "first" else "second"} child" else "For your child", if (Kids.two) "Each child has their own. These are for the one who is playing now; change who is playing on the home screen." else null) {
+    BasicText("Age", style = LABEL.copy(fontSize = 16.sp))
+    Chips { for (a in Ages.entries) Chip(a.label, o.age == a, "age_${a.name}") { o.age = a; o.save() } }
+    Note(when (o.age) { Ages.ANY -> "Games start easy and grow a little as they are played."
+      Ages.ONE -> "Fewer choices, slower steps. Sorting, matching and puzzles wait until later unless you pin them."
+      Ages.TWO -> "Games start easy and grow a little as they are played."
+      Ages.THREE -> "Games start with more choices and add another one later." })
+    SwitchRow("Stronger colors", "Plain backgrounds, more contrast and dark outlines around most things.", o.contrast, "contrast") { o.contrast = it; o.save() }
+    SwitchRow("Bigger targets", "Fewer and bigger things, and a finger that lands close still counts.", o.big, "bigtaps") { o.big = it; o.save() }
+    SwitchRow("Less motion", if (Ease.phoneStill) "Already on: this phone's animations are off." else "Backgrounds stand still, and screens fade.", o.still, "lessmotion") { o.lessMotion = it; o.save() }
+  }
   Card("How it plays") {
     SwitchRow("Calm mode", "Quieter, with fewer sparkles and slower changes.", o.calmChosen, "calm") { o.calmChosen = it; o.save() }
     SwitchRow("Adaptive play", "Adds little challenges in Where, Feed, Piano, Blocks, Balloons and Family, and fits the number of choices to how play is going. Off = free play.", o.adaptive, "adaptive") { o.adaptive = it; o.save() }
     SwitchRow("Seasons", "Snow, leaves or flowers by the phone's date, on the map and in three games.", o.seasons, "seasons") { o.seasons = it; o.save() }
+    BasicText("Holidays", style = LABEL.copy(fontSize = 16.sp)); Note("Pick yours: the map is decorated around the day.")
+    Chips { for (h in Holiday.entries) Chip(h.label, h in o.holidays, "holiday_${h.name}") { o.holidays = if (h in o.holidays) o.holidays - h else o.holidays + h; o.save() } }
     // the parrot's ears: the microphone is asked for here, never while she plays
     var refused by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> refused = !ok; o.parrot = ok; o.save() }

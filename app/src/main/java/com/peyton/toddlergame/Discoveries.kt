@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.testTag
 internal object Finds { var award: ((String) -> Unit)? = null }
 
 internal class Guide {
-  var level = 0; private set
+  var level = Ages.level(); private set
   private var run = 0
   fun hit(correct: Boolean) {
     run = if (correct) max(0, run) + 1 else min(0, run) - 1
@@ -105,7 +105,7 @@ internal class Garden {
       softCloud(cloud, mm * 0.06f, 0.92f)
       for (i in 0..5) drawCircle(Pal.sky, mm * 0.006f, cloud + Offset((i - 2.5f) * mm * 0.025f, mm * (0.05f + ((t - rain + i * 0.3f) % 1f) * 0.12f)))
     }
-    if (m.places.size > 1 && !PlayOptions.calm) {
+    if (m.places.size > 1 && !PlayOptions.calm && !PlayOptions.still) {
       val u = t / 6f
       val a = m.places[u.toInt() % m.places.size].second
       val b = m.places[(u.toInt() + 1) % m.places.size].second

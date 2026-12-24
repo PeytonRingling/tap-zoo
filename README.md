@@ -3,6 +3,26 @@
 A calm, ad-free tap game for toddlers (ages ~1–3), built with Kotlin and Jetpack Compose (`com.peyton.toddlergame`).
 Children play offline with no ads or external links. Parents can check GitHub for updates behind the parent lock.
 
+## New in 16.0
+
+Six new games:
+
+- **Sound boxes** Two to four closed boxes; find the two that make the same sound.
+- **Build a face** Eyes, noses and mouths for an animal, and now and then for a family photo.
+- **Little garden** Plant a seed, water it, and it grows a step each real day.
+- **Post box** Shapes go through their matching holes.
+- **Family band** Tap players to join or rest, always in time. Recorded family voices sing along.
+- **First words** Your word photos as a book that reads itself.
+
+New in Parent settings › Play:
+
+- **Quiet car mode** One switch: soft sounds, no vibration, only slow games.
+- **Age** Games start at the right difficulty and offer more later. Not set = as before.
+- **Easier to see and tap** Stronger colors, Bigger targets and Less motion. Less motion also follows the phone's own "Remove animations".
+- **Holidays** The map is decorated around the days you pick. None is on by itself.
+
+Age, colors, targets and motion are kept for each child.
+
 ## New in 15.1
 
 - **Twins** Two birthdays on the same day both get their cake, one after the other.

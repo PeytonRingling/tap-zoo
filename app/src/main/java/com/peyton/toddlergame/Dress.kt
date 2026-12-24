@@ -100,7 +100,7 @@ internal class DressModel(private val sink: SoundSink = GameSound, rnd: Random =
     if (!p.x.isFinite() || !p.y.isFinite() || places.isEmpty()) return
     lastTouch = t
     if (finale) return   // the big dance: enjoy it
-    val free = pieces.filter { !it.worn && it.finger < 0 }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < unit * 0.6f }
+    val free = pieces.filter { !it.worn && it.finger < 0 }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < unit * 0.6f * Ease.reach }
     if (free != null) { free.finger = id; free.gx = free.x - p.x; free.gy = free.y - p.y; free.travel = 0f; sink.play(Sfx.plip, 0.35f); sink.haptic(); return }
     if (!touchesFriend(p) || dancing) return
     if (worn.isEmpty()) { sink.animal(friend, 0.85f); danceFrom = t; danceUntil = t + 0.8f } else { dance(TWIRL); sink.animal(friend, 0.8f, 300) }

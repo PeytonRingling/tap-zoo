@@ -46,7 +46,7 @@ internal class SortModel(private val sink: SoundSink = GameSound, private val rn
   internal val tune = TuneBits(sink)
   private val guide = Guide(); private val fold = FoldWatch(); private var lastTouch = 0f; private var lastHint = 0f
 
-  fun count() = if (PlayOptions.adaptive) (2 + guide.level / 2).coerceAtMost(COLORS.size) else if (round < EASY_ROUNDS) 2 else 3
+  fun count() = if (PlayOptions.adaptive) Ages.most((2 + guide.level / 2).coerceAtMost(COLORS.size)) else Ages.steps(round, 2, EASY_ROUNDS) + Ages.extra(round)
   val m get() = min(w, h)
   /** Ball radius: big, but never so big that a row of six touches. */
   val r get() = min(m * 0.1f, w / cols() * 0.38f)
@@ -98,7 +98,7 @@ internal class SortModel(private val sink: SoundSink = GameSound, private val rn
   fun down(id: Long, p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite()) return
     lastTouch = t
-    val b = balls.filter { !it.inside && it.finger < 0 && it.hopAt < 0f }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < r * REACH }
+    val b = balls.filter { !it.inside && it.finger < 0 && it.hopAt < 0f }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < r * REACH * Ease.reach }
     if (b != null) { b.finger = id; b.gx = b.x - p.x; b.gy = b.y - p.y; b.travel = 0f; sink.play(Sfx.xylo[b.color * 2], 0.35f); sink.haptic(); return }
     val i = buckets.indices.firstOrNull { bucket(it).inflate(r * 0.4f).contains(p) } ?: return
     bounceAt[i] = t; sink.play(Sfx.boings[i + 1], 0.4f); sink.haptic()

@@ -36,6 +36,7 @@ fun DrawScope.drawBalloon(c: Offset, r: Float, color: Color, t: Float, phase: Fl
   }
   drawPath(body, softRadial(listOf(color.lighten(0.5f), color, color.darken(0.28f)), c + Offset(-r * 0.35f, -r * 0.5f), r * 1.75f))
   drawPath(body, softRadial(listOf(Color.Transparent, color.lighten(0.3f).copy(alpha = 0.35f)), c + Offset(r * 0.25f, r * 0.55f), r * 0.7f))
+  if (PlayOptions.contrast) drawPath(body, Pal.ink, style = Stroke(r * 0.06f))
   drawPath(tmpPath().apply { moveTo(c.x - r * 0.15f, c.y + r * 1.24f); lineTo(c.x + r * 0.15f, c.y + r * 1.24f); lineTo(c.x, c.y + r * 1.04f); close() }, color.darken(0.2f))
   rotate(-28f, c + Offset(-r * 0.42f, -r * 0.5f)) { drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0.1f)), c.y - r * 0.85f, c.y - r * 0.2f), c + Offset(-r * 0.58f, -r * 0.85f), Size(r * 0.32f, r * 0.62f)) }
   drawCircle(Color.White.copy(alpha = 0.85f), r * 0.065f, c + Offset(-r * 0.12f, -r * 0.86f))
@@ -143,7 +144,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
 
   fun make(x: Float, y: Float, rising: Boolean = false, kind: BKind = pickKind()): Balloon {
     val m = min(w, h)
-    val r = m * (if (PlayOptions.adaptive && guide.level < 2) 1.18f else 1f) * (R_MIN + rnd.nextFloat() * R_SPAN).let { if (kind == BKind.BIG) BIG_R else it }
+    val r = m * max(Ease.size, if (PlayOptions.adaptive && guide.level < 2) 1.18f else 1f) * (R_MIN + rnd.nextFloat() * R_SPAN).let { if (kind == BKind.BIG) BIG_R else it }
     colorIdx = (colorIdx + 1 + rnd.nextInt(3)) % colors.size   // never the same color twice in a row
     val color = colors[colorIdx]   // a surprise balloon looks like the rest
     val anyCritter = Critter.entries.random(rnd)
@@ -322,7 +323,7 @@ internal class BalloonModel(private val sink: SoundSink = GameSound, private val
   fun touched() { lastTouch = t; squeaks = 0; wiggle = null }
 
   /** The balloon under [p]: within [reach] radii of its middle, or (for taps) on its string just under the knot. Nearest wins. */
-  fun hit(p: Offset, reach: Float = TAP_REACH, string: Boolean = true) = balloons.filter { it.live && (hypot(it.x - p.x, (it.y - p.y) * 0.85f) < it.r * reach ||
+  fun hit(p: Offset, reach: Float = TAP_REACH * Ease.reach, string: Boolean = true) = balloons.filter { it.live && (hypot(it.x - p.x, (it.y - p.y) * 0.85f) < it.r * reach ||
     (string && abs(p.x - it.x) < it.r * 0.45f && p.y - it.y in it.r * 1.1f..it.r * (1.1f + STRING_LEN))) }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
 
   fun tap(p: Offset) {
