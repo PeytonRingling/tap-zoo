@@ -35,7 +35,7 @@ val RAINBOW = listOf(0xFFFF6B6B, 0xFFFF9F43, 0xFFFFD43B, 0xFF94D82D, 0xFF38D9A9,
  *  parent can still start it from Parent settings. */
 enum class Mode(val tile: Boolean = true) {
   // Default menu order (also the tie-break for Favorites first): the two she plays most, then the rest.
-  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME, TRAIN, ZOO,
+  BALLOONS, ANIMALS, BUBBLES, PAINT, AQUARIUM, DRUMS, PEEKABOO, FIREWORKS, FEED, WASH, POND, BALLPIT, FLAP, PIANO, BLOCKS, WHERE, FAMILY, BEDTIME, TRAIN, ZOO, HIDE, SHADOW, SORT,
   /** v14 sticker book: not a tile; opened from the world's book or the tile menu's book button. */
   BOOK(tile = false);
   companion object { val TILES = entries.filter { it.tile } }
@@ -85,6 +85,8 @@ object Prefs {
   /** Ball pit: gravity follows the phone's tilt (default) vs always straight down. */
   var ballTilt: Boolean get() = sp?.getBoolean("btilt", true) ?: true; set(v) { sp?.edit()?.putBoolean("btilt", v)?.apply() }
   var balloonStream: Boolean get() = sp?.getBoolean("bstream", true) ?: true; set(v) { sp?.edit()?.putBoolean("bstream", v)?.apply() }
+  /** Seconds played per game and day, for the parent summary ([PlayLog]). */
+  internal var playLog: PlayLog get() = try { PlayLog.parse(sp?.getString("playlog", null)) } catch (_: Exception) { PlayLog() }; set(v) { sp?.edit()?.putString("playlog", v.format())?.apply() }
   /** Times each mode was opened from the menu ("BALLOONS=12,..."), see [Favorites]. Local only; bad or missing data reads as empty. */
   var playCounts: Map<Mode, Int>
     get() = try { Favorites.parse(sp?.getString("plays", null)) } catch (_: Exception) { emptyMap() }
@@ -182,7 +184,34 @@ internal class FingerTracker(private val onDown: (Long, Offset) -> Unit, private
   fun releaseAll() { val ids = down.toList(); down.clear(); ids.forEach(onUp) }
 }
 
+/** Notices a fold, unfold or rotation. The activity isn't recreated for those, so a model that keeps absolute positions calls [check]
+ *  every step and moves its things to the new screen: by [kx]/[ky] across it, and [km] for sizes and speeds (the short side). */
+internal class FoldWatch {
+  var w = 0f; var h = 0f
+  inline fun check(nw: Float, nh: Float, moved: (kx: Float, ky: Float, km: Float) -> Unit) {
+    if (nw < 2f || nh < 2f || (nw == w && nh == h)) return
+    val ow = w; val oh = h; w = nw; h = nh
+    if (ow >= 2f) moved(nw / ow, nh / oh, min(nw, nh) / min(ow, oh))
+  }
+}
+
 object Layout {
+  /** The home button's corner (padding 22 + 54 dp), which takes its own touches: nothing she taps may sit under it. */
+  const val HOME_DP = 76f
+  /** [make] lays things out in a given width and height. If the result would sit under the home button ([corner] px, 0 = none), it is
+   *  laid out again below or beside it, whichever leaves the bigger tiles, unless they would get smaller than [least] px. */
+  fun clearOfHome(w: Float, h: Float, corner: Float, least: Float = 0f, make: (Float, Float) -> List<Rect>): List<Rect> {
+    val full = make(w, h); val home = Rect(0f, 0f, corner, corner)
+    if (corner <= 0f || full.none { it.overlaps(home) }) return full
+    // only as far as needed: the margin around the grid already covers part of the corner
+    fun shifted(down: Boolean): List<Rect> { var rs = full
+      for (i in 1..20) { val by = corner * i / 20f
+        rs = (if (down) make(w, h - by) else make(w - by, h)).map { if (down) it.translate(0f, by) else it.translate(by, 0f) }
+        if (rs.none { it.overlaps(home) }) break }
+      return rs }
+    val best = listOf(shifted(true), shifted(false)).maxByOrNull { it.firstOrNull()?.width ?: 0f }!!
+    return if (best.any { it.overlaps(home) } || (best.firstOrNull()?.width ?: 0f) < least) full else best
+  }
   /** Lays out n cells in the grid that maximizes cell size for the given screen (folded or unfolded). */
   fun grid(n: Int, w: Float, h: Float, gap: Float, square: Boolean = false, tidy: Boolean = false): List<Rect> {
     var cols = 1; var best = 0f

@@ -201,8 +201,22 @@ internal class BlocksModel(private val sink: SoundSink = GameSound, private val 
     return true
   }
 
+  private val fold = FoldWatch()
+  /** Folded or unfolded: the tower stands on the new floor, the rest keeps its place. Too tall for this screen now? It tumbles. */
+  private fun moved(kx: Float, ky: Float, km: Float) {
+    goal = min(goal, height()); queued = 0
+    for (b in tower) { b.x = towerX()
+      if (!b.falling) b.y = slotY(b.slot)
+      else { b.y = min(b.y * ky, slotY(b.slot)); b.vy = size() * 2f
+        b.g = (2f * (slotY(b.slot) - b.y - b.vy * DROP_SECS) / (DROP_SECS * DROP_SECS)).coerceAtLeast(0f) } }
+    val oldFloor = floor() / ky
+    for (b in loose) { b.x *= kx; b.y = floor() - (oldFloor - b.y) * km; b.vx *= km; b.vy *= km }
+    if (tower.size >= height() && !falling()) topple(if (rnd.nextBoolean()) 1f else -1f)
+  }
+
   fun step(dtIn: Float) {
     if (w < 2f || h < 2f) return
+    fold.check(w, h, ::moved)
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.05f); val s = size(); val half = s * 0.5f
     tower.lastOrNull()?.takeIf { it.falling }?.let { b -> b.vy += b.g * dt; b.y += b.vy * dt; if (b.y >= slotY(b.slot)) land(b) }
     val gone = ArrayList<Block>(2)

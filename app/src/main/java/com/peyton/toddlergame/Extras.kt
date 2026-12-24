@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Handler
@@ -56,22 +57,27 @@ object BgMusic {
 
   /** False between onPause and onResume: a track picked then is loaded but not started, so music never plays in the background. */
   @Volatile var foreground = true; private set
+  /** True while a parent records a family voice: the music would end up in the recording. */
+  @Volatile var held = false; private set
+  fun hold(on: Boolean) { if (on == held) return; held = on
+    try { if (on) mp?.pause() else if (foreground && currentName.isNotEmpty()) mp?.start() } catch (_: Exception) {} }
   fun has(c: Context, name: String) = name.isNotEmpty() && c.resources.getIdentifier(name, "raw", c.packageName) != 0
 
   internal fun play(c: Context, pick: MusicPick) {
     ducker.depth = pick.duckDepth
-    if (currentName == pick.name && mp != null) { base = pick.level; apply(); try { if (foreground && mp?.isPlaying == false) mp?.start() } catch (_: Exception) {}; return }
+    if (currentName == pick.name && mp != null) { base = pick.level; apply(); try { if (foreground && !held && mp?.isPlaying == false) mp?.start() } catch (_: Exception) {}; return }
     stop(); fadeK = 1f; ducker.reset()
     val id = c.resources.getIdentifier(pick.name, "raw", c.packageName)
     mp = if (id == 0) null else try { MediaPlayer.create(c, id)?.apply { isLooping = true } } catch (_: Exception) { null }
-    currentName = pick.name; base = pick.level; apply(); try { if (foreground) mp?.start() } catch (_: Exception) {}
+    currentName = pick.name; base = pick.level; apply(); try { if (foreground && !held) mp?.start() } catch (_: Exception) {}
   }
   fun stop() { try { mp?.release() } catch (_: Exception) {}; mp = null; currentName = "" }
   fun pause() { foreground = false; try { mp?.pause() } catch (_: Exception) {} }
-  fun resume() { foreground = true; try { if (currentName.isNotEmpty()) mp?.start() } catch (_: Exception) {} }
+  fun resume() { foreground = true; try { if (!held && currentName.isNotEmpty()) mp?.start() } catch (_: Exception) {} }
   /** Whether the player is actually playing (tests). */
   internal fun isPlaying() = try { mp?.isPlaying == true } catch (_: Exception) { false }
   fun setFade(f: Float) { fadeK = f; apply() }
+  internal fun fade() = fadeK
   /** Called from any thread whenever a sound effect starts. */
   fun duck() { h.post { ducker.duck(SystemClock.uptimeMillis()); if (!ticking) { ticking = true; lastTick = SystemClock.uptimeMillis(); h.post(tick) } } }
   fun refresh() = apply()
@@ -111,6 +117,19 @@ object Photos {
   /** Forget what's loaded (tests, or after files changed outside the app). */
   internal fun reset() { revision++; images.clear(); broken.clear() }
   private fun decode(f: File): ImageBitmap? = try { BitmapFactory.decodeFile(f.path)?.asImageBitmap() } catch (_: Exception) { null }
+  /** How the camera was held (EXIF). The copy we keep is re-encoded without it, so [upright] must turn the pixels themselves. */
+  internal fun orientation(s: java.io.InputStream): Int =
+    try { ExifInterface(s).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) } catch (_: Exception) { ExifInterface.ORIENTATION_NORMAL }
+  internal fun upright(b: Bitmap, orientation: Int): Bitmap {
+    val turn = when (orientation) { ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSPOSE -> 90f
+      ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+      ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSVERSE -> 270f; else -> 0f }
+    val mirror = orientation == ExifInterface.ORIENTATION_FLIP_HORIZONTAL || orientation == ExifInterface.ORIENTATION_TRANSPOSE || orientation == ExifInterface.ORIENTATION_TRANSVERSE
+    val upsideDown = orientation == ExifInterface.ORIENTATION_FLIP_VERTICAL
+    if (turn == 0f && !mirror && !upsideDown) return b
+    val m = android.graphics.Matrix().apply { postRotate(turn); if (mirror) postScale(-1f, 1f); if (upsideDown) postScale(1f, -1f) }
+    return Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
+  }
   fun add(c: Context, uris: List<Uri>) {
     Thread {
       val room = (MAX - images.size - broken.size).coerceAtLeast(0)
@@ -119,7 +138,8 @@ object Photos {
           val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
           c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, bounds) }
           var s = 1; while (max(bounds.outWidth, bounds.outHeight) / (s * 2) >= 700) s *= 2
-          val bmp = c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) } ?: return@mapNotNull null
+          val bmp = c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }
+            ?.let { upright(it, c.contentResolver.openInputStream(u)?.use(::orientation) ?: 0) } ?: return@mapNotNull null
           val f = File(dir(c), UUID.randomUUID().toString() + ".jpg"); f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
           f to bmp.asImageBitmap()
         } catch (_: Exception) { null }
@@ -175,9 +195,11 @@ fun ParadeOverlay() {
   var start by remember { mutableFloatStateOf(-100f) }
   val parts = remember { Particles(300) }
   val time = rememberTicker { dt, t -> parts.step(dt); if (Parade.pending) { Parade.pending = false; start = t; Audio.play(Sfx.march, 0.6f) } }
-  val t = time.value; val p = t - start
-  if (p < 0f || p > 8f) return
+  // on for the 8 s of a parade only: read outside the drawing, the clock would recompose this over every game, every frame
+  val on by remember { derivedStateOf { time.value - start in 0f..8f } }
+  if (!on) return
   Canvas(Modifier.fillMaxSize()) {
+    val p = time.value - start
     val mm = min(size.width, size.height); val r = mm * 0.075f; val base = size.height - r * 1.6f
     val crits = Critter.entries
     val lead = -r * 2 + (size.width + crits.size * r * 2.6f + r * 4) * (p / 8f)

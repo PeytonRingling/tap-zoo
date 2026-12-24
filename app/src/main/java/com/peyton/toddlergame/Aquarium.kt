@@ -41,7 +41,7 @@ fun DrawScope.drawFish(c: Offset, s: Float, color: Color, stripe: Color, wag: Fl
 /** One fish. Motion is velocity-based: behaviours only change the velocity it *wants* ([AquaModel.desired]); the real velocity
  *  eases toward that, so nothing ever jumps. [face] eases between -1 (left) and 1 (right) and the sprite is squeezed through it,
  *  so a turn looks like the fish swinging round instead of a mirror snap. */
-internal class Fish(var x: Float, var y: Float, val s: Float, val color: Color, val stripe: Color, val phase: Float, val voice: Int, var heading: Float) {
+internal class Fish(var x: Float, var y: Float, var s: Float, val color: Color, val stripe: Color, val phase: Float, val voice: Int, var heading: Float) {
   var vx = 0f; var vy = 0f; var face = heading; var depth = y; var nextWander = 0f
   var fear = 0f; var fleeX = 0f; var fleeY = 0f; var tapT = -10f; var eatT = -10f; var happyT = -10f
   var seek: Crumb? = null; var nextBlow = 0f
@@ -68,6 +68,7 @@ internal class AquaModel(private val sink: SoundSink = GameSound, private val rn
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var crabX = 0.3f; var crabDir = 1f; var crabHop = -10f
   var feeds = 0; private set
   var eaten = 0; private set
+  private val fold = FoldWatch()
   private var lastEatSound = -10f; private var lastBub = 0f
 
   private fun ok(p: Offset) = p.x.isFinite() && p.y.isFinite() && w >= 2f && h >= 2f
@@ -96,6 +97,10 @@ internal class AquaModel(private val sink: SoundSink = GameSound, private val rn
   fun step(dtIn: Float) {
     if (w < 2f || h < 2f) return
     val dt = if (dtIn.isNaN()) 0f else dtIn.coerceIn(0f, 0.05f)
+    fold.check(w, h) { kx, ky, km ->
+      for (f in fish) { f.x *= kx; f.y *= ky; f.depth *= ky; f.s *= km; f.vx *= kx; f.vy *= ky }
+      for (c in crumbs) { c.x *= kx; c.y *= ky }; for (b in bubs) { b.x *= kx; b.y *= ky }
+    }
     if (fish.isEmpty()) init()
     for (f in fish) {
       if (t >= f.nextWander) { f.nextWander = t + 4f + rnd.nextFloat() * 5f; f.depth = h * (TOP + 0.04f + rnd.nextFloat() * (BOTTOM - TOP - 0.08f))

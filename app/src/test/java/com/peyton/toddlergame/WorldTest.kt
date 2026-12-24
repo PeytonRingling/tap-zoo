@@ -92,7 +92,7 @@ class WorldTest {
   @Test fun comingBackFromAGameLandsInsideItsPlace() {
     val m = model(841f, 701f, focus = Area.HOME)
     assertEquals(Area.HOME, m.focus); assertEquals(1f, m.zoom)
-    assertEquals(listOf(Mode.FAMILY, Mode.WHERE, Mode.BEDTIME), m.cards.map { it.first })
+    assertEquals(listOf(Mode.FAMILY, Mode.WHERE, Mode.HIDE, Mode.BEDTIME), m.cards.map { it.first })
   }
 
   @Test fun badInputNeverCrashesOrFails() {

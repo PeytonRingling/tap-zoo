@@ -131,7 +131,9 @@ internal class PondModel(private val sink: SoundSink = GameSound, private val rn
   }
   fun up(id: Long) { wakeFrom.remove(id) }
 
+  private val fold = FoldWatch()
   fun step(dt: Float) {
+    fold.check(w, h) { kx, ky, _ -> for (f in friends) { f.x *= kx; f.y = (f.y * ky).coerceIn(friendR * 1.5f, max(friendR * 1.5f, h - friendR)) } }
     parts.step(dt)
     ripples.removeAll { t - it.t0 > RIPPLE_LIFE }
     friends.removeAll { t - it.t0 > FRIEND_LIFE }

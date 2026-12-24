@@ -165,18 +165,20 @@ internal class AnimalsModel(private val sink: SoundSink = GameSound) {
   val parts = Particles()
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f
   val touches = HashMap<Long, Offset>()
+  /** The home button's corner in px (0 = none): it covered a quarter of the dog on the folded screen. */
+  var corner = 0f; private var kc = -1f
   private var kw = -1f; private var kh = -1f; private var gapCache = 0f; private var rectsCache: List<Rect> = emptyList()
   /** Margin around and between tiles, big enough that a hop and the lion's mane stay on screen. */
   fun gap(): Float { ensureLayout(); return gapCache }
   /** The 18 tiles; cached per size (asked for every frame and every tap). */
   fun rects(): List<Rect> { ensureLayout(); return rectsCache }
   private fun ensureLayout() {
-    if (w == kw && h == kh) return
+    if (w == kw && h == kh && corner == kc) return
     val minG = min(w, h) * 0.04f
     val probe = Layout.grid(friends.size, w, h, minG, square = true, tidy = true)
     gapCache = max(minG, (probe.firstOrNull()?.width ?: minG) * 0.22f)
-    rectsCache = Layout.grid(friends.size, w, h, gapCache, square = true, tidy = true)
-    kw = w; kh = h
+    rectsCache = Layout.clearOfHome(w, h, corner) { aw, ah -> Layout.grid(friends.size, aw, ah, gapCache, square = true, tidy = true) }
+    kw = w; kh = h; kc = corner
   }
   fun down(id: Long, p: Offset) { touches[id] = p; tap(p) }
   fun move(id: Long, p: Offset) { touches[id] = p; lastTouch = t }
@@ -242,7 +244,7 @@ fun AnimalsScreen() {
   val m = remember { AnimalsModel() }
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { id, p -> m.down(id, p) }, onMove = { id, p -> m.move(id, p) }, onUp = { m.up(it) })) {
-    val t = time.value; m.w = size.width; m.h = size.height
+    val t = time.value; m.w = size.width; m.h = size.height; m.corner = Layout.HOME_DP * density
     val sky = Color(0xFFC4E8FF); val ground = Color(0xFFB4E3A0)
     meshBg(sky, ground.lighten(0.45f), listOf(Pal.blush to Offset(0.1f, 0.2f), Color(0xFFFFF3C4) to Offset(0.9f, 0.05f)), t)
     edgeGlow(ground.lighten(0.45f))   // v14 shared soft edge

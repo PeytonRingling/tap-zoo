@@ -201,14 +201,11 @@ private fun DrawScope.drawStickerArt(s: Sticker, c: Offset, r: Float, t: Float, 
  *  Purely decorative (no touch handling), drawn over the game. [earned] counts stars earned this run; [stars] = the total. */
 @Composable
 fun StarToast(earned: Int, stars: Int) {
-  var shownAt by remember { mutableStateOf(-10f) }
-  var seen by remember { mutableIntStateOf(earned) }
-  val time = rememberTicker()
-  val t = time.value
-  if (earned != seen) { seen = earned; shownAt = t }
-  val k = t - shownAt
-  if (k > 3f || k < 0f) return
-  Canvas(Modifier.fillMaxSize()) { drawStarToast(k, stars) }
+  var done by remember { mutableIntStateOf(earned) }
+  if (earned != done) key(earned) {   // nothing at all runs between stars
+    val time = rememberTicker { _, t -> if (t > 3f) done = earned }
+    Canvas(Modifier.fillMaxSize()) { drawStarToast(min(time.value, 3f), stars) }
+  }
 }
 
 /** One frame of the star toast, [k] seconds after the star was earned (0 on the very first frame). */

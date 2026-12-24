@@ -4,7 +4,7 @@ on:
     inputs:
       publish:
         type: boolean
-        description: Publish the verified v14.6 APK to the parent updater
+        description: Publish the verified v14.7 APK to the parent updater
         default: false
 permissions:
   contents: read
@@ -52,11 +52,11 @@ jobs:
             exit 1
           }
           export TAP_ZOO_SIGNING_FILE="$key"
-          TAP_ZOO_VOICES="$RUNNER_TEMP/voices/res" bash tools/release.sh 23 14.6
+          TAP_ZOO_VOICES="$RUNNER_TEMP/voices/res" bash tools/release.sh 24 14.7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-apk
-          path: release/tap-zoo-v14.6-vc23.apk
+          path: release/tap-zoo-v14.7-vc24.apk
           if-no-files-found: error
           retention-days: 7
   publish:
@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           gh run download "$GITHUB_RUN_ID" -n verified-apk
-          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v14.5
-          gh release create v14.6 tap-zoo-v14.6-vc23.apk --target "$GITHUB_SHA" --latest --title "Tap Zoo v14.6" --notes 'Find the flower-wearing lion on the farm. Decorate habitats, dig up a dinosaur, care for animals and play two interactive stories. This update also moves sound and photo loading off the main thread.
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v14.6
+          gh release create v14.7 tap-zoo-v14.7-vc24.apk --target "$GITHUB_SHA" --latest --title "Tap Zoo v14.7" --notes 'Three new games: find who is hiding by its call, match animals to their shadows and sort balls by color. Family photos can hide in Peekaboo, the map follows the seasons, playtime ends gently and parents can see minutes per game. Folding the phone mid-game now works, along with other fixes.
 
           Update from Parent settings → App updates.'

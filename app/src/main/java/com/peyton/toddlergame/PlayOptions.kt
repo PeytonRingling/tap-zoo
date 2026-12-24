@@ -1,5 +1,7 @@
 package com.peyton.toddlergame
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,18 +34,21 @@ internal object PlayOptions {
   var minutes by mutableIntStateOf(0)
   var pins by mutableStateOf(emptyList<Mode>())
   var slowMotion = true
+  /** Snow, leaves or flowers on the world map, by the phone's date ([Season]). */
+  var seasons by mutableStateOf(true)
   var hasPin by mutableStateOf(false)
   fun load() {
     val p = Prefs.sp ?: return
     calm = p.getBoolean("calm", false)
     adaptive = p.getBoolean("adaptive", false)
     minutes = p.getInt("limit", 0)
+    seasons = p.getBoolean("seasons", true)
     pins = p.getString("pinned", "")!!.split(",").mapNotNull { n -> Mode.TILES.find { it.name == n } }
     hasPin = p.contains("parentCode")
   }
   fun pinnedFirst(list: List<Mode>) = pins.filter { it in list } + list.filterNot { it in pins }
   fun save() {
-    Prefs.sp?.edit()?.putBoolean("calm", calm)?.putBoolean("adaptive", adaptive)?.putInt("limit", minutes)
+    Prefs.sp?.edit()?.putBoolean("calm", calm)?.putBoolean("adaptive", adaptive)?.putInt("limit", minutes)?.putBoolean("seasons", seasons)
       ?.putString("pinned", pins.joinToString(",") { it.name })?.apply()
     Audio.volume = Prefs.volumeGain(Prefs.volume)
     BgMusic.musicGain = Prefs.volumeGain(Prefs.musicVolume)
@@ -87,18 +92,19 @@ internal object PlayOptions {
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Chip("Calm mode " + if (o.calm) "on" else "off", o.calm) { o.calm = !o.calm; o.save() }
     Chip("Adaptive play " + if (o.adaptive) "on" else "off", o.adaptive) { o.adaptive = !o.adaptive; o.save() }
+    Chip("Seasons on the map " + if (o.seasons) "on" else "off", o.seasons) { o.seasons = !o.seasons; o.save() }
     Chip(if (o.hasPin) "Remove parent PIN" else "Set parent PIN", o.hasPin) {
       if (o.hasPin) scope.launch { o.setCode(null) } else pin = true
     }
   }
   BasicText("Adaptive play adds optional challenges in Where, Feed, Piano, Blocks, Balloons and Family. Turn it off for free play.")
-  BasicText("Playtime per session • Bedtime and parent settings pause the timer")
+  BasicText("Playtime per session • Bedtime and parent settings pause the timer. The last minute dims gently and an owl waves goodbye.")
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     for (m in listOf(0, 10, 15, 20, 30)) Chip(if (m == 0) "Off" else "$m min", o.minutes == m) { o.minutes = m; o.save() }
   }
   Chip("Pin favorite games (" + o.pins.size + "/3)", fav) { fav = !fav }
   if (fav) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (m in Mode.TILES.filter { it in enabled }) Chip(m.name.lowercase().replaceFirstChar { it.uppercase() }, m in o.pins) {
+    for (m in Mode.TILES.filter { it in enabled }) Chip(m.label, m in o.pins) {
       o.pins = if (m in o.pins) o.pins - m else (o.pins + m).takeLast(3)
       o.save()
     }
@@ -114,7 +120,8 @@ internal object PlayOptions {
   var error by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
-  Column(Modifier.background(Color.White, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(16.dp),
+  // the pad takes every touch on it: a miss between two keys fell through to the dimmed background and closed the pad
+  Column(Modifier.pointerInput(Unit) { detectTapGestures { } }.background(Color.White, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
     if (setup) BasicText("Keep this PIN somewhere safe. You need it to reopen settings.")
     BasicText(if (!setup) "Parent PIN" else if (first.isEmpty()) "Choose four digits" else "Repeat your PIN")
@@ -170,6 +177,33 @@ internal object PlayOptions {
 
 @Composable internal fun RestScreen() {
   Box(Modifier.fillMaxSize().background(Color(0xFF203257)), contentAlignment = Alignment.Center) {
+    // the owl from the goodbye has fallen asleep; a still picture, so the phone can rest too
+    Canvas(Modifier.fillMaxSize()) { val mm = size.minDimension
+      for (i in 0 until 9) drawStar(Offset(size.width * ((i * 0.37f + 0.11f) % 1f), size.height * ((i * 0.23f + 0.07f) % 0.35f)), mm * 0.009f, Color.White.copy(alpha = 0.6f))
+      drawCircle(Color(0xFFFFF1B8), mm * 0.07f, Offset(size.width * 0.82f, mm * 0.17f))
+      drawCritter(Critter.OWL, Offset(size.width / 2, size.height - mm * 0.18f), mm * 0.13f, Offset.Zero, 1f, 0f) }
     BasicText("Time for a little rest\n\nHold the gear to start again", style = TextStyle(color = Color.White, fontSize = 21.sp))
+  }
+}
+
+/** The screen stays on while someone plays; after [Awake.IDLE_MINUTES] without a touch the phone may sleep as usual, so a phone left
+ *  on the sofa doesn't run its battery down. True = keep it on. Counts only while the app is in front. */
+@Composable internal fun rememberAwake(touched: BooleanArray): MutableState<Boolean> {
+  val awake = remember { mutableStateOf(true) }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  LaunchedEffect(awake.value, lifecycle) {
+    if (awake.value) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      var quiet = 0
+      while (quiet < Awake.IDLE_MINUTES) { delay(60_000); if (touched[0]) { touched[0] = false; quiet = 0 } else quiet++ }
+      awake.value = false
+    }
+  }
+  return awake
+}
+internal object Awake {
+  const val IDLE_MINUTES = 5
+  fun apply(window: android.view.Window?, on: Boolean) {
+    val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    if (on) window?.addFlags(flag) else window?.clearFlags(flag)
   }
 }

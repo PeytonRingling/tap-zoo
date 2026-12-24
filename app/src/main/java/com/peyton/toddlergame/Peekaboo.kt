@@ -17,7 +17,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import kotlin.math.*
 import kotlin.random.Random
 
-internal class Spot(var critter: Critter, val cover: Int) { var revealAt = -10f; var peekAt = -10f; var giggleAt = -10f; var swapped = true; var openFor = PeekModel.OPEN }
+internal class Spot(var critter: Critter, val cover: Int) { var revealAt = -10f; var peekAt = -10f; var giggleAt = -10f; var swapped = true; var openFor = PeekModel.OPEN
+  /** A family photo (its index) hiding here instead of [critter], or -1; [voiceDue] = its voice still has to play. */
+  var face = -1; var voiceDue = false }
 
 /** 0 bush, 1 gift box, 2 blanket, 3 tree stump. [open] 0..1 how far the cover moved aside. */
 fun DrawScope.drawCover(kind: Int, r: Rect, open: Float, t: Float) {
@@ -68,8 +70,12 @@ internal class Bag<T>(private val items: List<T>, private val rnd: Random) {
 /** Peekaboo, for an 18-month-old: four covers (bush, gift, blanket, stump); a tap pops one open with "peekaboo!" and the animal behind it
  *  says its clip (sound + name). It stays up for the whole clip, then hides and a new animal takes its place: every animal shows once
  *  before any repeats ([Bag]). A tap on a shown animal makes it giggle. Nothing to win or lose. */
-internal class PeekModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default) {
+internal class PeekModel(private val sink: SoundSink = GameSound, private val rnd: Random = Random.Default,
+                         /** Family photos that can hide too, and what plays a face's recorded voice (its length, or null if it has none). */
+                         private val faces: () -> Int = { 0 }, private val faceVoice: (Int) -> Float? = { null }, private val hush: () -> Unit = {}) {
   companion object {
+    /** A family face takes a turn behind a cover after this many animals; only one at a time, so animals stay the main thing. */
+    const val FACE_EVERY = 2
     /** Seconds the animal stays up at least; longer for a long clip ([VOICE_DELAY] + clip + [AFTER]). */
     const val OPEN = 3.2f; const val VOICE_DELAY = 0.65f; const val AFTER = 0.45f; const val RISE = 0.4f; const val SINK = 0.4f
   }
@@ -77,6 +83,13 @@ internal class PeekModel(private val sink: SoundSink = GameSound, private val rn
   val spots = List(4) { Spot(Critter.DOG, it) }.also { l -> l.forEach { s -> s.critter = bag.next(l.map { it.critter }) } }
   val parts = Particles()
   var w = 1f; var h = 1f; var t = 0f; var lastTouch = 0f; var nextTease = 3f
+  /** Apart from [rnd], so photos can't change which animals come. */
+  private val faceRnd = Random(System.nanoTime()); private var faceBag: Bag<Int>? = null; private var faceCount = 0; private var sinceFace = FACE_EVERY
+  private fun hideFace(s: Spot) {
+    val n = faces(); if (n <= 0) return
+    if (n != faceCount) { faceCount = n; faceBag = Bag((0 until n).toList(), faceRnd) }
+    s.face = faceBag!!.next(); sinceFace = 0
+  }
   /** Every animal that has popped up, in order (tests). */
   val shown = ArrayList<Critter>()
   fun rects() = Layout.grid(spots.size, w, h, min(w, h) * 0.05f)
@@ -86,16 +99,24 @@ internal class PeekModel(private val sink: SoundSink = GameSound, private val rn
     val i = rects().indexOfFirst { it.contains(p) }; if (i < 0) return
     val s = spots[i]; val rc = rects()[i]
     if (!open(s)) {
-      s.revealAt = t; s.swapped = false; s.openFor = max(OPEN, VOICE_DELAY + AnimalSounds.talkSecs(s.critter) + AFTER); shown += s.critter
-      sink.play(Sfx.peekaboo, 0.7f); sink.play(Sfx.boing, 0.35f); sink.animal(s.critter, 0.8f, (VOICE_DELAY * 1000).toLong()); sink.haptic(true)
+      if (faces() > 0) hush()   // one voice at a time
+      s.revealAt = t; s.swapped = false; s.openFor = max(OPEN, VOICE_DELAY + AnimalSounds.talkSecs(s.critter) + AFTER); if (s.face < 0) shown += s.critter else { s.voiceDue = true; s.openFor = OPEN }
+      sink.play(Sfx.peekaboo, 0.7f); sink.play(Sfx.boing, 0.35f); if (s.face < 0) sink.animal(s.critter, 0.8f, (VOICE_DELAY * 1000).toLong()); sink.haptic(true)
       parts.burst(rc.center.x, rc.top + rc.height * 0.3f, 30, kind = 1, speed = 1000f, size = min(rc.width, rc.height) * 0.04f)
     } else if (t - s.giggleAt > 0.5f) {
-      s.giggleAt = t; s.revealAt = max(s.revealAt, t - 0.5f); sink.play(Sfx.giggle, 0.4f); sink.animal(s.critter, 1f, 0); sink.haptic()
+      s.giggleAt = t; s.revealAt = max(s.revealAt, t - 0.5f); sink.play(Sfx.giggle, 0.4f); if (s.face < 0) sink.animal(s.critter, 1f, 0); sink.haptic()
       parts.burst(p.x, p.y, 8, kind = 2, speed = 500f, size = min(rc.width, rc.height) * 0.04f)
     }
   }
   fun step(dt: Float) {
-    for (s in spots) if (!s.swapped && !open(s)) { s.swapped = true; s.critter = bag.next(spots.map { it.critter }) }
+    for (s in spots) if (s.face >= faces()) { s.face = -1; s.voiceDue = false }   // a parent just deleted that photo
+    for (s in spots) if (s.voiceDue && t - s.revealAt >= VOICE_DELAY) { s.voiceDue = false
+      val secs = runCatching { faceVoice(s.face) }.getOrNull()   // no recording: a soft chime says hello
+      if (secs == null || secs <= 0f) sink.play(Sfx.chime, 0.4f) else s.openFor = max(OPEN, VOICE_DELAY + secs.coerceAtMost(6f) + AFTER) }
+    for (s in spots) if (!s.swapped && !open(s)) { s.swapped = true
+      if (s.face < 0) { sinceFace++; s.critter = bag.next(spots.map { it.critter }) } else s.face = -1
+    }
+    if (sinceFace >= FACE_EVERY && faces() > 0 && spots.none { it.face >= 0 }) spots.filter { !open(it) && t - it.peekAt > 1.4f }.randomOrNull(faceRnd)?.let(::hideFace)
     if (t > nextTease) { nextTease = t + 3f + rnd.nextFloat() * 2f; spots.filter { !open(it) }.randomOrNull(rnd)?.peekAt = t }
     parts.step(dt)
   }
@@ -105,7 +126,14 @@ private fun easeOutBack(x: Float): Float { val c1 = 1.7f; val c3 = c1 + 1; val y
 
 @Composable
 fun PeekabooScreen() {
-  val m = remember { PeekModel() }
+  val ctx = androidx.compose.ui.platform.LocalContext.current; val store = remember { FamilyStore(ctx.filesDir) }
+  val m = remember { PeekModel(faces = { Photos.images.size }, faceVoice = { i -> Photos.images.getOrNull(i)?.first?.takeIf { store.hasVoice(it) }?.let { VoicePlayer.play(store.voiceFor(it)) } }, hush = { VoicePlayer.stop() }) }
+  DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
+  PeekabooScreenFor(m)
+}
+
+@Composable
+internal fun PeekabooScreenFor(m: PeekModel) {
   val time = rememberTicker { dt, t -> m.t = t; m.step(dt) }
   Canvas(Modifier.fillMaxSize().onSizeChanged { m.w = it.width.toFloat(); m.h = it.height.toFloat() }.multiTouch(Unit, onDown = { _, p -> m.tap(p) })) {
     val t = time.value; m.w = size.width; m.h = size.height
@@ -126,7 +154,9 @@ fun PeekabooScreen() {
       clipRect(rc.left - rc.width, rc.top - rc.height, rc.right + rc.width, coverRect.bottom - rc.height * 0.05f) {
         val g = t - s.giggleAt; val wob = if (g < 0.6f) sin(g * 30f) * 10f * (1 - g / 0.6f) else sin(t * 3f) * 3f * rise
         rotate(wob, Offset(rc.center.x, cy)) {
-          drawCritter(s.critter, Offset(rc.center.x, cy), r, Offset(0f, 0.3f), if (g < 0.6f) 0.8f else if (rise > 0.5f) 0f else 0.2f, if (p < 1.2f) rise else if (g < 0.6f) 1f else 0f)
+          val face = Photos.images.getOrNull(s.face)?.second
+          if (face != null) drawFramedPhoto(face, Offset(rc.center.x, cy - r * 0.4f * rise), r * 2.1f, 0f)   // a bit higher: the whole face shows
+          else drawCritter(s.critter, Offset(rc.center.x, cy), r, Offset(0f, 0.3f), if (g < 0.6f) 0.8f else if (rise > 0.5f) 0f else 0.2f, if (p < 1.2f) rise else if (g < 0.6f) 1f else 0f)
         }
       }
       drawCover(s.cover, coverRect, rise, t)

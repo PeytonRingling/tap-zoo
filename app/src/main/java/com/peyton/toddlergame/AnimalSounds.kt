@@ -12,10 +12,12 @@ import android.os.Looper
  *  built by tools/prepare_animals.py, see SOUND_CREDITS.md. Clips are looked up by name, so a build without the submodule (or a missing
  *  clip, or one still loading) plays the synthesized voice instead. */
 object AnimalSounds {
+  /** Milliseconds that only ever go forward: the wall clock can be set back, which would silence every animal until it caught up. */
+  private fun clock() = System.nanoTime() / 1_000_000
   private var pool: SoundPool? = null
   private val ids = HashMap<Critter, Int>(); private var ready = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
   private val main by lazy { Handler(Looper.getMainLooper()) }
-  private var lastPlay = 0L; private var lastStream = 0
+  private var lastPlay = clock() - 350; private var lastStream = 0
   /** Resource name of each critter's clip. The pig's is `animal_piggy` (real grunt + "Piggy!"), not the private `animal_pig`. */
   internal val clipName: Map<Critter, String> = Critter.entries.associateWith { if (it == Critter.PIG) "animal_piggy" else "animal_${it.name.lowercase()}" }
   /** The clips built from real free recordings by tools/prepare_animals.py (the other 5 are fully ElevenLabs; lion and frog since v13.9). */
@@ -86,6 +88,8 @@ object AnimalSounds {
   @Volatile var foreground = true; private set
   fun pause() { foreground = false; main.removeCallbacksAndMessages(null); pool?.autoPause() }
   fun resume() { foreground = true; pool?.autoResume() }
+  /** Leaving a screen: an animal it asked for "in a moment" must not call out over the next one. */
+  fun dropPending() = main.removeCallbacksAndMessages(null)
   fun release() { generation++; loading = false; pool?.release(); pool = null; ids.clear(); ids2.clear(); named.clear(); ready.clear() }
 
   /** [variant] odd = the second call where there is one ([VARIANTS]), else the usual clip. [cut]: stop the clip playing now and
@@ -94,7 +98,7 @@ object AnimalSounds {
     if (!foreground) return
     if (delayMs > 0) { main.postDelayed({ play(k, gain, 0, variant, cut) }, delayMs); return }
     val vol = (Audio.volume * gain).coerceIn(0f, 1f); if (vol <= 0f) return
-    val now = System.currentTimeMillis(); if (!cut && now - lastPlay < 350) return; lastPlay = now
+    val now = clock(); if (!cut && now - lastPlay < 350) return; lastPlay = now
     val p = pool; val id = (if (variant % 2 == 1) ids2[k] else null) ?: ids[k]
     BgMusic.duck()
     if (cut && lastStream != 0) p?.stop(lastStream)

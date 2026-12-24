@@ -1,0 +1,107 @@
+package com.peyton.toddlergame
+
+import androidx.compose.ui.geometry.Offset
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.random.Random
+
+/** Folding or unfolding keeps the game running (no restart), so everything on screen must move to the new screen and stay playable. */
+class FoldResizeTest {
+  private val W = 2208f; private val H = 1840f; private val FW = 1233f; private val FH = 2391f
+  private fun loop(secs: Float, step: () -> Unit) = repeat((secs * 60).toInt()) { step() }
+
+  private fun blocks(w: Float, h: Float, n: Int): BlocksModel {
+    val m = BlocksModel(FakeSink(), Random(2)); m.w = w; m.h = h
+    repeat(n) { m.tap(Offset(m.w * 0.15f, m.h * 0.3f)); m.run(0.6f) }
+    return m
+  }
+  private fun BlocksModel.run(secs: Float) = loop(secs) { t += 1 / 60f; step(1 / 60f) }
+
+  @Test fun aTowerStandsOnTheFloorAgainAfterUnfolding() {
+    val m = blocks(FW, FH, 3); m.w = W; m.h = H; m.run(0.1f)
+    assertEquals(3, m.tower.size)
+    m.tower.forEach { assertEquals("slot ${it.slot} height", m.slotY(it.slot), it.y, 0.5f); assertEquals(m.towerX(), it.x, 0.5f) }
+    m.tap(Offset(m.w * 0.15f, m.h * 0.3f)); m.run(0.6f)
+    assertEquals("and it keeps growing", 4, m.tower.size); assertEquals(m.slotY(3), m.tower.last().y, 0.5f)
+  }
+
+  @Test fun aTowerTooTallForTheNewScreenTumblesInsteadOfBlockingEveryTap() {
+    val m = blocks(FW, FH, 7); assertEquals(7, m.tower.size)
+    m.w = W; m.h = H; assertTrue("the open screen is shorter", m.height() < 7); m.run(0.2f)
+    assertTrue("it tumbled", m.tower.isEmpty()); assertEquals(7, m.loose.size)
+    m.run(2f); m.tap(Offset(m.w * 0.15f, m.h * 0.3f)); m.run(0.6f)
+    assertEquals("a tap still drops a block", 1, m.tower.size)
+  }
+
+  @Test fun aBlockFallingDuringTheFoldStillLands() {
+    val m = blocks(W, H, 1); m.tap(Offset(m.w * 0.15f, m.h * 0.3f)); m.run(0.2f); assertTrue(m.falling())
+    m.w = FW; m.h = FH; m.run(0.7f)
+    assertFalse(m.falling()); assertEquals(2, m.tower.size); assertEquals(m.slotY(1), m.tower[1].y, 0.5f)
+  }
+
+  @Test fun looseBlocksStayOnTheFloor() {
+    val m = blocks(FW, FH, 2); m.tap(Offset(m.towerX(), m.slotY(1))); m.run(3f); assertEquals(2, m.loose.size)
+    m.w = W; m.h = H; m.run(0.05f)
+    m.loose.forEach { assertEquals("on the new floor", m.floor() - m.size() / 2, it.y, m.size() * 0.1f); assertTrue(it.x in 0f..W) }
+  }
+
+  @Test fun shadowMatchPiecesStayOnScreenAndPlayable() {
+    val m = ShadowModel(FakeSink(), Random(4)); m.resize(W, H); loop(0.2f) { m.step(1 / 60f) }
+    val q = m.pieces[0]; m.down(1, Offset(q.x, q.y)); m.move(1, Offset(W * 0.9f, H * 0.6f))
+    m.resize(FW, FH); assertTrue(q.x in 0f..FW && q.y in 0f..FH)
+    val c = m.shadow(q.spot); m.move(1, c); m.up(1); assertTrue("still drops home after the fold", q.placed)
+    loop(1f) { m.step(1 / 60f) }; m.pieces.forEach { val to = if (it.placed) m.shadow(it.spot) else m.home(it.slot); assertEquals(to.x, it.x, 2f); assertEquals(to.y, it.y, 2f) }
+  }
+
+  @Test fun sortBallsLandInTheMovedBuckets() {
+    val m = SortModel(FakeSink(), Random(4)); m.resize(FW, FH); loop(0.2f) { m.step(1 / 60f) }
+    val b = m.balls[0]; m.down(1, Offset(b.x, b.y)); m.up(1); loop(0.2f) { m.step(1 / 60f) }   // mid-hop
+    m.resize(W, H); loop(0.6f) { m.step(1 / 60f) }; assertTrue(b.inside)
+    m.balls.filter { !it.inside }.forEach { assertTrue(it.x in 0f..W && it.y in 0f..H); m.down(2, m.home(it.slot)); m.up(2); loop(0.6f) { m.step(1 / 60f) } }
+    assertNotNull(m.doneAt)
+  }
+
+  @Test fun bushesFollowTheScreenMidRound() {
+    val m = HideModel(FakeSink(), Random(4)); m.resize(W, H); loop(1f) { m.step(1 / 60f) }; val n = m.rects.size; val at = m.where
+    m.resize(FW, FH); assertEquals(n, m.rects.size); assertEquals(at, m.where)
+    m.touch(m.rects[at].center); assertNotNull(m.foundAt)
+  }
+
+  @Test fun ballsKeepTheirSizeRelativeToTheScreen() {
+    for ((a, b) in listOf((W to H) to (FW to FH), (FW to FH) to (W to H))) {
+      val m = BallPitModel(FakeSink(), Random(3)); m.w = a.first; m.h = a.second
+      loop(1f) { m.t += 1 / 60f; m.step(1 / 60f) }
+      m.w = b.first; m.h = b.second; m.t += 1 / 60f; m.step(1 / 60f)
+      m.balls.forEach { assertEquals(BallPitModel.SIZES[it.size] * min(m.w, m.h), it.r, 0.5f)
+        assertTrue(it.x in it.r..m.w - it.r + 0.5f && it.y in it.r..m.h - it.r + 0.5f) }
+    }
+  }
+
+  @Test fun fishKeepTheirSizeAndSpreadOut() {
+    val m = AquaModel(FakeSink(), Random(3)); m.w = W; m.h = H; m.step(1 / 60f)
+    val before = m.fish.map { Triple(it.x / W, it.y / H, it.s / H) }
+    m.w = FW; m.h = FH; m.t += 1 / 60f; m.step(1 / 60f)
+    m.fish.forEachIndexed { i, f -> val (x, y, s) = before[i]
+      assertEquals("x $i", x, f.x / FW, 0.02f); assertEquals("y $i", y, f.y / FH, 0.02f); assertEquals("size $i", s, f.s / FW, 0.001f) }
+  }
+
+  @Test fun balloonsStayOnTheScreen() {
+    val m = BalloonModel(FakeSink(), Random(4), stream = true); m.w = FW; m.h = FH
+    loop(1f) { m.t += 1 / 60f; m.step(1 / 60f) }
+    val low = m.balloons.maxBy { it.y }; low.y = FH - low.r * 1.3f; low.vy = 0f; val rel = low.r / FW
+    m.w = W; m.h = H; m.t += 1 / 60f; m.step(1 / 60f)
+    assertTrue("the lowest balloon (${low.y}) is still on a ${H} screen", low.y < H)
+    assertEquals("and as big, for the screen, as before", rel, low.r / H, 0.001f)
+  }
+
+  @Test fun pondDucksStayOnTheWater() {
+    val m = PondModel(FakeSink(), Random(5)); m.w = FW; m.h = FH
+    repeat(2) { m.t += 0.2f; m.down(it.toLong(), Offset(FW * 0.5f, FH * 0.95f)); m.up(it.toLong()) }
+    m.step(1 / 60f)
+    val duck = m.friends.first { it.kind == PondKind.DUCK }; assertTrue(duck.y > H)
+    m.w = W; m.h = H; m.step(1 / 60f)
+    assertTrue("duck at ${duck.y}", duck.y <= H - m.friendR && abs(duck.x) <= W)
+  }
+}

@@ -122,6 +122,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   // v14: every trip between screens goes through one iris (Transition.kt) that opens from her last touch
   var iris by remember { mutableStateOf<Iris?>(null) }
   val lastDown = remember { floatArrayOf(Float.NaN, Float.NaN) }
+  val touched = remember { booleanArrayOf(false) }; val touchedAt = remember { longArrayOf(android.os.SystemClock.elapsedRealtime()) }; val awake = rememberAwake(touched)
   fun go(to: Mode?) { if (iris == null && to != screen) iris = Iris(to, Offset(lastDown[0], lastDown[1])) }
   val menuOrder = remember { MenuOrder() }
   var musicSlots by remember { mutableStateOf(Prefs.musicSlots) }
@@ -129,13 +130,23 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   LaunchedEffect(Unit) { Photos.loadAsync(ctx.applicationContext) }
   val archive = rememberFamilyArchive()
-  SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.FAMILY, Mode.PIANO) }
+  // Bedtime looks after the screen itself (it lets the phone sleep once everyone is asleep)
+  LaunchedEffect(awake.value, expired, screen) { if (screen != Mode.BEDTIME) Awake.apply((ctx as? android.app.Activity)?.window, awake.value && !expired) }
+  SideEffect { PlayOptions.slowMotion = screen !in listOf(Mode.BEDTIME, Mode.WHERE, Mode.HIDE, Mode.FAMILY, Mode.PIANO) }
   SessionClock(!settings && !gate && !expired && screen != Mode.BEDTIME && PlayOptions.minutes > 0) { seconds ->
     elapsed += seconds
     if (elapsed >= PlayOptions.minutes * 60) {
       expired = true; iris = null; screen = null; area = null
     }
   }
+  // the last minute of playtime sinks gently instead of stopping dead (Goodbye); Bedtime has its own wind-down
+  val left by remember(PlayOptions.minutes) { derivedStateOf { Goodbye.left(PlayOptions.minutes, elapsed) } }
+  val ending = !expired && screen != Mode.BEDTIME && left < Goodbye.LAST
+  LaunchedEffect(left, ending, screen, expired) { if (screen != Mode.BEDTIME && !expired) BgMusic.setFade(if (ending) Goodbye.music(left) else 1f) }
+  // minutes per game for the parent summary
+  val counter = remember { PlayCounter() }
+  SessionClock(screen != null && !settings && !gate && !expired) { s -> counter.tick(screen, s, (android.os.SystemClock.elapsedRealtime() - touchedAt[0]) / 1000f) }
+  DisposableEffect(screen, settings) { onDispose { counter.flush() } }
   LaunchedEffect(screen, musicSlots, musicVol, expired) {
     val pick = MusicDirector.trackFor(screen, musicSlots, musicVol) { BgMusic.has(ctx, it) }
     if (!expired && pick != null) BgMusic.play(ctx, pick) else BgMusic.stop()
@@ -162,7 +173,7 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
   }
   Box(Modifier.fillMaxSize().pointerInput(Unit) {
     // sees every touch first without taking it, so games work exactly as before; a touch marks "she's playing"
-    awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { bank.touch(); lastDown[0] = it.position.x; lastDown[1] = it.position.y } } }
+    awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { bank.touch(); touched[0] = true; touchedAt[0] = android.os.SystemClock.elapsedRealtime(); awake.value = true; lastDown[0] = it.position.x; lastDown[1] = it.position.y } } }
   }) {
     // the iris hides the swap, so the content itself just changes (a short fade only for any direct jump without an iris)
     if (!expired) AnimatedContent(screen, transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) }, label = "screens") { scr ->
@@ -186,22 +197,26 @@ fun App(start: String?, onExit: () -> Unit, onLock: (Boolean) -> Unit = {}) {
         Mode.PIANO -> PianoScreen()
         Mode.ZOO -> ZooScreen(bank.stars)
         Mode.TRAIN -> TrainScreen()
+        Mode.HIDE -> HideScreen()
+        Mode.SHADOW -> ShadowScreen()
+        Mode.SORT -> SortScreen()
         Mode.BLOCKS -> BlocksScreen()
         Mode.WHERE -> WhereScreen()
         Mode.FAMILY -> FamilyScreen()
         Mode.BOOK -> BookScreen()
       }
     }
-    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.FAMILY && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
+    if (!PlayOptions.calm && screen != null && screen != Mode.BEDTIME && screen != Mode.WHERE && screen != Mode.HIDE && screen != Mode.FAMILY && screen != Mode.BOOK && screen != Mode.ZOO) ParadeOverlay()   // no surprise animals over a quiet night, a question or a voice
     // Block accidental edge back-swipes (Android caps exclusion at ~200dp per edge, so cover the middle band).
     for (al in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(al).width(28.dp).height(200.dp).systemGestureExclusion())
-    if (screen != null) StarToast(earned, bank.stars)
+    if (ending) GoodbyeOverlay(left)
+    if (!expired) StarToast(earned, bank.stars)   // home too: the hidden tree and the clouds there give stars
     celebration?.let { s -> key(s) { StickerCelebration(s) { celebration = null } } }
     if (!expired && screen == null && !homeMap) BookButton(Modifier.align(Alignment.TopStart)) { go(Mode.BOOK); onLock(true) }
     if (expired) RestScreen()
     if (screen == null) HoldButton(Modifier.align(Alignment.TopEnd), gear = true) { parents() }
     else HoldButton(Modifier.align(Alignment.TopStart), gear = false) { menuOrder.refresh(); go(null) }
-    iris?.let { ir -> IrisOverlay(ir, onSwap = { screen = it }, onDone = { iris = null }) }
+    iris?.let { ir -> IrisOverlay(ir, onSwap = { AnimalSounds.dropPending(); screen = it }, onDone = { iris = null }) }
     if (gate) ParentGate({ gate = false }, { gate = false; settings = true })
     if (settings) CompositionLocalProvider(LocalFamilyArchive provides archive) {
       SettingsPanel(enabled, onToggle = { mo ->
