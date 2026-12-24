@@ -31,10 +31,11 @@ internal class PuzzleModel(val pictures: Int, private val sink: SoundSink = Game
     /** How near counts as home, and how far from a piece a finger may land, in piece sizes. */
     const val SNAP = 0.6f; const val REACH = 0.62f; const val TAP = 0.12f
     const val PARTY = 2.6f; const val GLOW = 1.8f; const val IDLE = 9f; const val KNOB = 0.075f
-    /** The pieces as (left, top, right, bottom) in parts of the picture: halves, three strips, quarters. */
+    /** The pieces as (left, top, right, bottom) in parts of the picture: halves, three strips, quarters, and sixths for older children. */
     fun cells(n: Int): List<Rect> = when (n) {
       2 -> List(2) { Rect(it / 2f, 0f, (it + 1) / 2f, 1f) }
       3 -> List(3) { Rect(it / 3f, 0f, (it + 1) / 3f, 1f) }
+      6 -> List(6) { Rect(it % 3 / 3f, it / 3 / 2f, (it % 3 + 1) / 3f, it / 3 / 2f + 0.5f) }
       else -> List(4) { Rect(it % 2 / 2f, it / 2 / 2f, it % 2 / 2f + 0.5f, it / 2 / 2f + 0.5f) }
     }
   }
@@ -51,7 +52,7 @@ internal class PuzzleModel(val pictures: Int, private val sink: SoundSink = Game
   private val bag = Bag((0 until max(1, pictures)).toList(), rnd); private val fold = FoldWatch(); private val guide = Guide()
   private var lastTouch = 0f; private var lastHint = 0f
 
-  fun count() = if (PlayOptions.adaptive) 2 + guide.level.coerceAtMost(2) else if (round < EASY_ROUNDS) 2 else if (round < MID_ROUNDS) 3 else 4
+  fun count() = if (PlayOptions.adaptive) Ages.most(2 + guide.level.coerceAtMost(2)) else Ages.steps(round, 2, EASY_ROUNDS, MID_ROUNDS).let { if (Ages.extra(round) > 0) 6 else it }
   fun cell(i: Int): Rect = cells(pieces.size)[i].let { Rect(board.left + it.left * board.width, board.top + it.top * board.height, board.left + it.right * board.width, board.top + it.bottom * board.height) }
   fun home(slot: Int): Offset { val c = cells(pieces.size)[slot].center; return tray.center + Offset((c.x - 0.5f) * tray.width, (c.y - 0.5f) * tray.height) }
 
@@ -84,7 +85,7 @@ internal class PuzzleModel(val pictures: Int, private val sink: SoundSink = Game
   fun down(id: Long, p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite() || pieces.isEmpty()) return
     lastTouch = t
-    val q = pieces.filter { it.finger < 0 && !it.placed }.minByOrNull { off(it, p) }?.takeIf { off(it, p) < REACH }
+    val q = pieces.filter { it.finger < 0 && !it.placed }.minByOrNull { off(it, p) }?.takeIf { off(it, p) < REACH * Ease.reach }
     if (q == null) { if (board.contains(p)) sink.play(Sfx.plip, 0.3f); return }
     sink.play(Sfx.plip, 0.4f); sink.haptic()
     q.finger = id; q.gx = q.x - p.x; q.gy = q.y - p.y; q.travel = 0f

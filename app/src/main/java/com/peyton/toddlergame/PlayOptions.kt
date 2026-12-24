@@ -34,7 +34,19 @@ internal object PlayOptions {
   var calmChosen by mutableStateOf(false)
   /** Evening mode is on right now ([Evening.check]). */
   var dusk by mutableStateOf(false)
-  var calm: Boolean get() = calmChosen || dusk; set(v) { calmChosen = v }
+  var calm: Boolean get() = calmChosen || dusk || car; set(v) { calmChosen = v }
+  /** Quiet car mode (v16): soft, no vibration, and only games that ask for no tilting, shouting or fast tapping ([RIDE]). */
+  var car by mutableStateOf(false)
+  /** How old the child is ([Ages]); the child who is playing, like the three below. */
+  var age by mutableStateOf(Ages.ANY)
+  /** Easier to see and tap (v16, [Ease]): outlines and stronger colors, fewer and bigger things, less that moves by itself. */
+  var contrast by mutableStateOf(false)
+  var big by mutableStateOf(false)
+  var lessMotion by mutableStateOf(false)
+  /** Less motion, by the parent's switch or because the phone's own animations are off. */
+  val still get() = lessMotion || Ease.phoneStill
+  /** The holidays that decorate the map ([Holiday]). None until a parent picks them. */
+  var holidays by mutableStateOf(emptySet<Holiday>())
   /** When evening mode starts, in minutes after midnight; 0 = never ([Evening]). */
   var evening by mutableIntStateOf(0)
   /** About eight games on the home screen, some of them new each week ([Rotation]). */
@@ -66,6 +78,10 @@ internal object PlayOptions {
     minutes = p.getInt("limit", 0)
     daily = p.getBoolean("limitdaily", false)
     seasons = p.getBoolean("seasons", true)
+    car = p.getBoolean("car", false)
+    age = Ages.entries.find { it.name == p.getString("age", "") } ?: Ages.ANY
+    contrast = p.getBoolean("contrast", false); big = p.getBoolean("bigtaps", false); lessMotion = p.getBoolean("lessmotion", false)
+    holidays = p.getString("holidays", "")!!.split(",").mapNotNull { n -> Holiday.entries.find { it.name == n } }.toSet()
     pins = p.getString("pinned", "")!!.split(",").mapNotNull { n -> Mode.TILES.find { it.name == n } }
     hasPin = p.contains("parentCode")
   }
@@ -73,10 +89,16 @@ internal object PlayOptions {
   fun pinnedFirst(list: List<Mode>) = front().filter { it in list }.let { f -> f + list.filterNot { it in f } }
   fun front() = if (dusk) listOf(Mode.BEDTIME) + (pins - Mode.BEDTIME) else pins
   /** The games on the home screen today, out of those a parent left on. */
-  fun shown(enabled: Set<Mode>, day: Long) = if (few) Rotation.shown(enabled, pins, day, skips) else enabled
+  fun shown(enabled: Set<Mode>, day: Long): Set<Mode> {
+    val on = if (car) enabled.filter { it in RIDE }.toSet().ifEmpty { enabled } else enabled
+    return if (few) Rotation.shown(on, pins, day, skips) else on
+  }
+  /** Slow games that are fine on a lap in a moving car. */
+  val RIDE = setOf(Mode.PAINT, Mode.AQUARIUM, Mode.ANIMALS, Mode.FLAP, Mode.PEEKABOO, Mode.ZOO, Mode.SHADOW, Mode.SORT, Mode.PUZZLE, Mode.POST, Mode.DRESS, Mode.FACES, Mode.TEA, Mode.PLANTS, Mode.FAMILY, Mode.WORDS, Mode.WORDBOOK, Mode.BARN, Mode.BEDTIME)
   fun save() {
     Prefs.sp?.edit()?.putBoolean("calm", calmChosen)?.putInt("evening", evening)?.putBoolean("few", few)?.putInt("fewskips", skips)?.putBoolean("twowords", twoWords)?.putBoolean("adaptive", adaptive)?.putBoolean("parrot", parrot)?.putInt("limit", minutes)?.putBoolean("limitdaily", daily)?.putBoolean("seasons", seasons)
-      ?.putString("pinned", pins.joinToString(",") { it.name })?.apply()
+      ?.putBoolean("car", car)?.putString("age", age.name)?.putBoolean("contrast", contrast)?.putBoolean("bigtaps", big)?.putBoolean("lessmotion", lessMotion)
+      ?.putString("holidays", holidays.joinToString(",") { it.name })?.putString("pinned", pins.joinToString(",") { it.name })?.apply()
     applyVolume()
   }
   fun applyVolume() {

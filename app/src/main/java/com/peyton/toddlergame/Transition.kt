@@ -48,7 +48,8 @@ fun IrisOverlay(iris: Iris, onSwap: (Mode?) -> Unit, onDone: () -> Unit) {
     val o = if (iris.at.isSpecified && iris.at.x.isFinite() && iris.at.y.isFinite()) iris.at else center
     val full = max(max(hypot(o.x, o.y), hypot(size.width - o.x, o.y)), max(hypot(o.x, size.height - o.y), hypot(size.width - o.x, size.height - o.y))) * 1.02f
     val (covering, k) = IrisTiming.frame(p)
-    if (covering) {
+    if (PlayOptions.still) drawRect(col, alpha = if (covering) k else 1f - k)   // Less motion: a plain fade
+    else if (covering) {
       drawCircle(col, full * k, o)
       drawCircle(Color.White.copy(alpha = 0.6f * (1 - k)), full * k, o, style = Stroke(size.minDimension * 0.02f))
     } else if (k < 1f) {

@@ -1,7 +1,7 @@
 # AGENTS.md: Tap Zoo (com.peyton.toddlergame)
 
 Kotlin + Jetpack Compose toddler game (ages ~1â€“3). Targets a Pixel Fold (inner and outer screens). Current
-release: **v15.0** (versionCode 27); the source is at **v15.1** (28, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
+release: **v15.1** (versionCode 28); the source is at **v16.0** (29, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
 
 ## Checkout: the sounds submodule
 Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `PeytonRingling/tap-zoo-sounds`, mounted as a git
@@ -193,6 +193,15 @@ Needs JDK 17+ and an Android SDK with platform 35 (`local.properties` `sdk.dir=â
   ParrotTest fails if Parrot.kt mentions files, preferences, logs or the network. While anything sounds its ears are shut. Each listening (`Ear.Turn`) has its own flag, so one that is still closing can't stop the next (EarTest).
 * Tea party (`TeaModel`, TeaTest): any order works; the nearest thing answers a touch. Birthday cake (`CakeModel`, BirthdayTest): `Sfx.birthday` has the song's own keys (B flat).
 * Own voice (Messages.kt): `Message.group` COUNT and NOSE; games try the recording first, then `rememberSpeaker()`.
+* Sound boxes (`MemoryModel`, MemoryTest): a friend that doesn't match is never "wrong": the next tap is compared with the one before. At most 3 rattles when left alone.
+* Build a face (`FacesModel`, FacesTest): six pieces, two of each `Feature`. On a friend a piece snaps to its spot, on a family photo (every third face) it stays where it lands. `drawCritter(bare = true)` is the head without a face.
+* Little garden (`PlantModel`, PlantsTest): a plant grows one step per real day it is watered; never wilts, also after weeks or with the clock set back. Saved as text in Prefs `garden`, per child; damaged text only means an emptier garden.
+* Post box (`PostModel`, PostTest) and Family band (`BandModel`, BandTest): everything the band plays waits for its place in the bar; family voices take turns because there is one voice player, and never overlap.
+* First words (`WordBookModel`, WordBookTest): the one game that shows a written word. It reads itself through once, then rests.
+* Age (`Ages`, AgesTest): `Ages.steps/round/extra/most` decide how many choices a game gives; `ANY` must stay exactly as it was before v16. `Ages.suits` only chooses who takes turns in `Rotation`, never what is enabled. A new game with a number of choices uses `Ages.steps`.
+* Easier to see and tap (`Ease`, EaseTest): Stronger colors = outlines in `clayCircle`/`clayRect`/`drawCritter`/`drawBalloon`, plain `modeBackdrop`, and `strongColors` over the screen. Bigger targets = multiply small hit radii by `Ease.reach`. Less motion = `PlayOptions.still`: decoration uses `Ease.drift(t)`.
+* Quiet car mode (`PlayOptions.car`): makes `calm` true without touching the parent's own `calmChosen`; home screens show `PlayOptions.RIDE` only. Not in the backup.
+* Holidays (`Holiday` in Holidays.kt, HolidayTest): off until a parent picks them; drawing on the map only. Lunar New Year, Diwali and Hanukkah are tables from 2026 to 2040; extend them before they run out.
 * **Never run the Android emulator.** It crashes the build box. Verify UI with the Robolectric renders.
 * **Signing:** must stay `~/.android/debug.keystore`, cert SHA-256 `65f0d4cb5041d1d60f2fbbb44d0bc73174de9ea1668be0038129630a6a4d113f`.
   On a new machine, restore that keystore before the first build (see RELEASING.md). Never create or commit a key.

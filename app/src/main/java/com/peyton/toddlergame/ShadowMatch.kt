@@ -49,7 +49,7 @@ internal class ShadowModel(private val sink: SoundSink = GameSound, private val 
 
   /** Four only fit side by side at a good size on a wide screen. */
   fun count(): Int { val room = if (w > h) 4 else 3
-    return min(room, if (PlayOptions.adaptive) 2 + guide.level else if (round < EASY_ROUNDS) 2 else if (round < MID_ROUNDS) 3 else 4) }
+    return min(room, if (PlayOptions.adaptive) Ages.most(2 + guide.level) else Ages.steps(round, 2, EASY_ROUNDS, MID_ROUNDS)) }
   val r get() = min(w / (max(1, pieces.size) * 3.3f), h * 0.13f)
   fun shadow(i: Int) = Offset(w * (i + 0.5f) / max(1, pieces.size), h * 0.33f)
   fun home(slot: Int) = Offset(w * (slot + 0.5f) / max(1, pieces.size), h * 0.76f)
@@ -80,7 +80,7 @@ internal class ShadowModel(private val sink: SoundSink = GameSound, private val 
   fun down(id: Long, p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite()) return
     lastTouch = t
-    val q = pieces.filter { it.finger < 0 }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < r * REACH }
+    val q = pieces.filter { it.finger < 0 }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }?.takeIf { hypot(it.x - p.x, it.y - p.y) < r * REACH * Ease.reach }
     if (q == null) {   // an empty shadow: a soft note, and whoever belongs there gives a glow
       pieces.firstOrNull { !it.placed && (shadow(it.spot) - p).getDistance() < r * REACH }?.let { it.glowAt = t; sink.play(Sfx.plip, 0.4f); sink.haptic() }
       return

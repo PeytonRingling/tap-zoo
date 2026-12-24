@@ -106,7 +106,7 @@ internal class PondModel(private val sink: SoundSink = GameSound, private val rn
 
   fun down(id: Long, p: Offset) {
     lastTouch = t; sink.haptic(); wakeFrom[id] = p
-    friends.lastOrNull { (friendAt(it) - p).getDistance() <= friendR * 1.5f }?.let { f -> call(f); ripple(p.x, p.y, 0.6f); return }
+    friends.lastOrNull { (friendAt(it) - p).getDistance() <= friendR * 1.5f * Ease.reach }?.let { f -> call(f); ripple(p.x, p.y, 0.6f); return }
     pads.indices.firstOrNull { (padAt(it) - p).getDistance() <= padR * 1.15f }?.let { i ->
       pads[i].bobAt = t; ripple(padAt(i).x, padAt(i).y, 0.9f); sink.play(Sfx.plip, 0.6f)
       if (friends.none { it.pad == i }) { if (friends.size >= MAX_FRIENDS) friends.removeAt(0)

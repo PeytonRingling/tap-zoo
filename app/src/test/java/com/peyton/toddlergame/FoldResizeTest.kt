@@ -130,4 +130,14 @@ class FoldResizeTest {
     val t = TeaModel(FakeSink(), Random(3)); t.resize(W, H); t.down(1, t.pot); t.move(1, Offset(W * 0.9f, H * 0.9f)); t.resize(FW, FH); assertTrue(t.pot.x in 0f..FW && t.pot.y in 0f..FH); t.up(1); t.down(2, t.cup(2)); t.up(2); loop(2f) { t.step(1 / 60f) }; assertEquals(1f, t.seats[2].cup, 0f)
     val k = CakeModel(3, FakeSink()); k.resize(W, H); k.touch(k.flame(0)); k.resize(FW, FH); k.touch(k.flame(1)); k.touch(k.flame(2)); assertNotNull(k.doneAt)
   }
+
+  /** v16's games. */
+  @Test fun theV16GamesCarryOnAfterAFold() {
+    val b = MemoryModel(FakeSink(), Random(3)); b.resize(W, H, 200f); b.tap(b.rects[0].center); val inside = b.boxes; b.resize(FW, FH, 200f); assertEquals("the same boxes", inside, b.boxes); b.tap(b.rects[1].center); assertNotNull(b.doneAt)
+    val f = FacesModel(0, FakeSink(), Random(3)); f.resize(W, H, 200f); val e = f.bits[0]; f.down(1, Offset(e.x, e.y)); f.move(1, Offset(W * 0.95f, H * 0.9f)); f.resize(FW, FH, 200f); assertTrue(e.x in 0f..FW && e.y in 0f..FH); f.move(1, f.face); f.up(1); assertTrue(e.on); f.resize(W, H, 200f); assertEquals("worn things stay on the face", f.home(e), Offset(e.x, e.y))
+    val g = PlantModel("", FakeSink(), Random(3), { 5L }); g.resize(W, H); g.down(1, g.pot(3).center); g.up(1); g.down(1, g.pot(3).center); g.resize(FW, FH); assertTrue(g.can.x in 0f..FW && g.can.y in 0f..FH); loop(2f) { g.step(1 / 60f) }; assertFalse("the finger was let go", g.pouring); assertNotNull(g.pots[3].plant)
+    val p = PostModel(FakeSink(), Random(3)); p.resize(W, H); val q = p.parcels[0]; p.down(1, Offset(q.x, q.y)); p.resize(FW, FH); p.move(1, p.hole(p.holes.indexOf(q.shape))); p.up(1); loop(0.5f) { p.step(1 / 60f) }; assertTrue(q.inside); val r = p.parcels[1]; assertEquals(p.home(r.slot), Offset(r.x, r.y))
+    val m = BandModel(0, FakeSink()); m.resize(W, H, 200f); m.tap(m.rects[1].center); m.resize(FW, FH, 200f); assertTrue("still playing", m.on[1]); m.tap(m.rects[1].center); assertFalse(m.playing)
+    val w = WordBookModel(4, FakeSink()) { _, _ -> 1f }; w.resize(W, H, 200f); w.tap(w.next.center); w.resize(FW, FH, 200f); assertEquals(1, w.page); loop(0.7f) { w.step(1 / 60f) }; w.tap(w.next.center); assertEquals(2, w.page)
+  }
 }

@@ -49,6 +49,7 @@ fun DrawScope.clayCircle(c: Offset, r: Float, color: Color, shadow: Boolean = tr
   drawCircle(softRadial(listOf(color.lighten(0.45f), color, color.darken(0.18f)), c + Offset(-r * 0.35f, -r * 0.45f), r * 1.6f), r, c)
   drawCircle(softRadial(listOf(Color.Transparent, Color.Transparent, color.darken(0.25f).copy(alpha = 0.35f)), c, r), r, c)
   rotate(-30f, c + Offset(-r * 0.38f, -r * 0.45f)) { drawOval(Color.White.copy(alpha = 0.42f), c + Offset(-r * 0.62f, -r * 0.62f), Size(r * 0.5f, r * 0.32f)) }
+  if (PlayOptions.contrast && color.alpha > 0.5f) drawCircle(Pal.ink, r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.07f))
 }
 
 /** Soft-3D rounded card: drop shadow, top light, bottom shade, inner sheen. */
@@ -60,6 +61,7 @@ fun DrawScope.clayRect(rect: Rect, radius: Float, color: Color, elevation: Float
   drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0f)), rect.top, rect.top + rect.height * 0.5f),
     Offset(rect.left + inset, rect.top + inset * 0.6f), Size(rect.width - inset * 2, rect.height * 0.45f), CornerRadius(radius * 0.8f))
   drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, color.darken(0.3f).copy(alpha = 0.25f)), rect.bottom - rect.height * 0.25f, rect.bottom), rect.topLeft, rect.size, cr)
+  if (PlayOptions.contrast && color.alpha > 0.5f) drawRoundRect(Pal.ink, rect.topLeft, rect.size, cr, style = androidx.compose.ui.graphics.drawscope.Stroke(kotlin.math.min(rect.width, rect.height) * 0.03f))
 }
 
 /** Modern mesh-like background: vertical gradient plus large soft colour blobs. */
@@ -92,7 +94,9 @@ fun DrawScope.hills(color: Color, baseY: Float, amp: Float, phase: Float) {
  *  deeper tone bottom right), optional gentle sky life (two drifting clouds by day, a few slow twinkles at night) and the same soft
  *  edge glow everywhere, so all games feel like one world while keeping their own colours. [calm] = colours and edge only (Balloons,
  *  Paint, Bedtime: nothing extra moving behind the play). */
-fun DrawScope.modeBackdrop(top: Color, bottom: Color, t: Float, night: Boolean = false, calm: Boolean = false) {
+fun DrawScope.modeBackdrop(top: Color, bottom: Color, now: Float, night: Boolean = false, calm: Boolean = false) {
+  val t = Ease.drift(now)
+  if (PlayOptions.contrast) { drawRect(if (night) bottom.darken(0.35f) else top.darken(0.08f)); return }   // plain, so what matters stands out
   meshBg(top, bottom, listOf(top.lighten(if (night) 0.12f else 0.45f) to Offset(0.12f, 0.08f), bottom.darken(0.08f) to Offset(0.9f, 0.92f)), t)
   val m = kotlin.math.min(size.width, size.height)
   if (!calm) {

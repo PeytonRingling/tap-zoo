@@ -150,7 +150,7 @@ class ProgressTest {
   /** Every key the app saves is either in the backup or here, with the reason. A new setting has to be put in one of the two. */
   private val left = mapOf("parentCode" to "a backup isn't locked", "playlog" to "never leaves the phone", "plays" to "stays on the phone", "dayuse" to "today only", "starday" to "today only", "startoday" to "today only",
     "micasked" to "this phone's permission", "problemseen" to "this phone's problems", "mmus" to "old", "bmus" to "old",
-    "parrot" to "the microphone is a choice for each phone", "kid" to "who is playing right now", "kidface" to "names a file")
+    "parrot" to "the microphone is a choice for each phone", "car" to "only for this trip", "kid" to "who is playing right now", "kidface" to "names a file")
   @Test fun everySavedKeyIsAccountedFor() {
     val src = File("src/main/java/com/peyton/toddlergame"); val used = HashSet<String>()
     for (f in src.listFiles()!!.filter { it.name != "Updater.kt" }) Regex("put(?:Int|Boolean|String|StringSet|Float|Long)\\(\"([A-Za-z.]+)\"").findAll(f.readText()).forEach { used += it.groupValues[1] }

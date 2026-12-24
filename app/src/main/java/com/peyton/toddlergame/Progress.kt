@@ -27,8 +27,8 @@ internal object Progress {
   private val KEYS: Map<String, Key> = mapOf(
     "vol" to number(0..5), "mvol" to number(0..5), "bedmin" to number(1..120), "limit" to number(0..240), "evening" to number(0..1439), "fewskips" to number(0..9999),
     "modes" to names, "modeknown" to names, "musslots" to names, "musknown" to names,
-    "pinned" to text, "birthdays" to text, "scene" to text, "reef" to text, "zoo.home" to text, "globe" to text,
-  ) + listOf("hap", "homemap", "klock", "btilt", "bstream", "favfirst", "calm", "adaptive", "limitdaily", "seasons", "few", "twowords", "kids").associateWith { switch }
+    "pinned" to text, "birthdays" to text, "scene" to text, "reef" to text, "zoo.home" to text, "globe" to text, "garden" to text, "age" to text, "holidays" to text,
+  ) + listOf("hap", "homemap", "klock", "btilt", "bstream", "favfirst", "calm", "adaptive", "limitdaily", "seasons", "few", "twowords", "kids", "contrast", "bigtaps", "lessmotion").associateWith { switch }
 
   fun write(p: SharedPreferences): String {
     val lines = ArrayList<String>()

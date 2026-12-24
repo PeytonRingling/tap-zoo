@@ -37,7 +37,7 @@ private fun DrawScope.tri(a: Offset, b: Offset, c: Offset, color: Color) { drawP
 
 /** Hand-drawn critter face. look: -1..1 direction pupils point, blink 0..1, mouth 0..1 open. */
 /** [baby] (v14): the same face with bigger, rounder eyes, so a little one reads as a baby next to its parent. */
-fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: Float, mouth: Float, baby: Boolean = false) {
+fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: Float, mouth: Float, baby: Boolean = false, bare: Boolean = false) {
   val body = k.body
   fun o(x: Float, y: Float) = c + Offset(x * r, y * r)
   // ears / mane behind head
@@ -70,6 +70,7 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
   }
   // head with soft shading
   drawCircle(softRadial(listOf(lighter(body), body, darker(body, 0.9f)), center = o(-0.3f, -0.35f), radius = r * 1.6f), r, c)
+  if (PlayOptions.contrast) drawCircle(INK, r, c, style = Stroke(r * 0.07f))
   if (k == Critter.COW) clipPath(tmpPath().apply { addOval(Rect(c, r)) }) {
     drawCircle(Color(0xFF3A3A3A), r * 0.35f, o(0.7f, -0.55f)); drawCircle(Color(0xFF3A3A3A), r * 0.25f, o(-0.85f, 0.15f))
   }
@@ -84,6 +85,7 @@ fun DrawScope.drawCritter(k: Critter, c: Offset, r: Float, look: Offset, blink: 
   }
   // cheeks
   for (s in listOf(-1f, 1f)) drawCircle(Color(0xFFFF6F91).copy(alpha = 0.35f), r * 0.15f, o(s * 0.62f, 0.25f))
+  if (bare) return   // Build a face: she puts the eyes, nose and mouth on
   // eyes
   val eyeY = if (k == Critter.FROG) -0.75f else -0.15f; val er = r * (if (k == Critter.FROG) 0.24f else 0.2f) * (if (baby) 1.3f else 1f)
   for (s in listOf(-1f, 1f)) {

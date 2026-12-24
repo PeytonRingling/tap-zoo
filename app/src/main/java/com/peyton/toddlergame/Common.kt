@@ -39,6 +39,8 @@ enum class Mode(val tile: Boolean = true) {
   WORDS, TOGETHER, COUNT, DRESS, BARN, NOSE,
   // v15
   PHONE, PUZZLE, CARE, PARROT, TEA,
+  // v16
+  MEMORY, FACES, PLANTS, POST, BAND, WORDBOOK,
   /** v14 sticker book: not a tile; opened from the world's book or the tile menu's book button. */
   BOOK(tile = false),
   /** v15 birthday cake: only there on a family birthday ([Birthdays]). */
@@ -114,7 +116,7 @@ object Prefs {
   fun resetFavorites() { sp?.edit()?.remove("plays")?.apply() }
   /** Parent switch: menu ordered by most played (default) or always in the default order. */
   var favoritesFirst: Boolean get() = try { sp?.getBoolean("favfirst", true) ?: true } catch (_: Exception) { true }; set(v) { sp?.edit()?.putBoolean("favfirst", v)?.apply() }
-  fun volumeGain(v: Int) = v / 5f * if (PlayOptions.calm) 0.55f else 1f
+  fun volumeGain(v: Int) = v / 5f * if (PlayOptions.car) 0.32f else if (PlayOptions.calm) 0.55f else 1f
 }
 
 /** The tiles v12 had, for sets saved before `modeknown` was written. */
@@ -133,7 +135,7 @@ object Fx {
   var vib: Vibrator? = null
   var haptics = true
   fun tap(strong: Boolean = false) {
-    if (!haptics) return
+    if (!haptics || PlayOptions.car) return
     val v = vib ?: return
     try {
       if (Build.VERSION.SDK_INT >= 29) v.vibrate(VibrationEffect.createPredefined(if (strong) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK))
@@ -262,7 +264,7 @@ class Particles(private val max: Int = 450) {
   internal fun pooled() = free.size
   var gravity = 900f
   fun burst(x: Float, y: Float, n: Int, colors: List<Color> = RAINBOW, kind: Int = 0, speed: Float = 700f, size: Float = 14f, up: Float = 250f, decay: Float = 0.9f) {
-    repeat(if (PlayOptions.calm) (n + 2) / 3 else n) {
+    repeat(if (PlayOptions.calm || PlayOptions.still) (n + 2) / 3 else n) {
       if (list.size >= max) return
       val a = Random.nextFloat() * 2 * PI.toFloat(); val s = speed * (0.3f + Random.nextFloat() * 0.7f)
       val vx = cos(a) * s; val vy = sin(a) * s - up; val col = colors.random(); val sz = size * (0.6f + Random.nextFloat() * 0.8f)

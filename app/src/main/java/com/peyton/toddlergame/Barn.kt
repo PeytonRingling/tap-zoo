@@ -83,7 +83,7 @@ internal class BarnModel(private val sink: SoundSink = GameSound, private val rn
   fun down(id: Long, p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite()) return
     lastTouch = t; lights[id] = Light(p)
-    val a = animals.firstOrNull { it.awakeAt != null && (at(it) - p).getDistance() < r * 1.4f }
+    val a = animals.firstOrNull { it.awakeAt != null && (at(it) - p).getDistance() < r * 1.4f * Ease.reach }
     if (a != null) { if (t - a.talkAt > 0.6f) { a.talkAt = t; sink.animal(a.k, 0.8f); sink.haptic() } } else sink.play(Sfx.plip, 0.2f)
   }
   fun move(id: Long, p: Offset) { if (!p.x.isFinite() || !p.y.isFinite()) return; lastTouch = t; val l = lights[id]; if (l == null) lights[id] = Light(p) else { l.p = p; l.liftedAt = null } }

@@ -49,7 +49,7 @@ internal object Kids {
 internal class ChildPrefs(private val base: SharedPreferences) : SharedPreferences {
   companion object {
     const val MARK = "kid2."
-    private val OWN = setOf("stars", "starsecs", "starday", "startoday", "stkseen", "scene", "reef", "zoo.home", "globe", "plays", "pinned", "playlog", "dayuse")
+    private val OWN = setOf("stars", "starsecs", "starday", "startoday", "stkseen", "scene", "reef", "zoo.home", "globe", "garden", "age", "contrast", "bigtaps", "lessmotion", "plays", "pinned", "playlog", "dayuse")
     fun own(key: String) = key in OWN || key.startsWith("found.")
     internal fun key(k: String?) = if (k != null && own(k)) MARK + k else k
   }

@@ -143,7 +143,7 @@ internal class AquaModel(private val sink: SoundSink = GameSound, private val rn
     lastTouch = t
     val crab = Offset(crabX * w, h * 0.9f)
     if (hypot(p.x - crab.x, p.y - crab.y) < m * 0.09f) { crabHop = t; crabDir = -crabDir; sink.play(Sfx.snap); sink.haptic(); parts.burst(crab.x, crab.y - m * 0.05f, 8, listOf(Color.White), speed = 300f, size = 8f); return }
-    val f = fish.filter { hypot(it.x - p.x, it.y - p.y) < it.s * 1.5f }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+    val f = fish.filter { hypot(it.x - p.x, it.y - p.y) < it.s * 1.5f * Ease.reach }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
     if (f != null) { f.fear = 1f; f.fleeX = p.x; f.fleeY = p.y; f.tapT = t; f.seek = null
       sink.play(Sfx.blubs[f.voice], 0.7f); sink.haptic(); blow(f, 3)
       parts.burst(f.x, f.y - f.s * 0.7f, 2, listOf(Pal.pink, Pal.coral), kind = 2, speed = 60f, size = f.s * 0.22f, up = m * 0.18f, decay = 1.1f); return }   // a little heart: "you touched me!"

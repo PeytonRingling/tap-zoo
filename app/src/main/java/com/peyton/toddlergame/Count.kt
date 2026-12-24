@@ -38,7 +38,7 @@ internal class CountModel(private val sink: SoundSink = GameSound, private val s
   private var queued = 0; private var lastHop = -10f
   private val fold = FoldWatch()
 
-  fun goal() = if (round < EASY_ROUNDS) 3 else if (round < MID_ROUNDS) 4 else MAX
+  fun goal() = Ages.steps(round, 3, EASY_ROUNDS, MID_ROUNDS)
   val m get() = min(w, h)
   val tall get() = h > w * 1.1f
   val r get() = min(m * 0.11f, w / (max(3, ducks.size) * 3f))
@@ -95,7 +95,7 @@ internal class CountModel(private val sink: SoundSink = GameSound, private val s
   fun touch(p: Offset) {
     if (!p.x.isFinite() || !p.y.isFinite() || ducks.isEmpty()) return
     lastTouch = t
-    val d = ducks.filter { it.number > 0 }.minByOrNull { (at(it) - p).getDistance() }?.takeIf { (at(it) - p).getDistance() < r * 1.5f }
+    val d = ducks.filter { it.number > 0 }.minByOrNull { (at(it) - p).getDistance() }?.takeIf { (at(it) - p).getDistance() < r * 1.5f * Ease.reach }
     if (d != null || fullAt != null) {   // a duckling on the water says its number again
       if (d != null && fullAt == null && t - d.quackAt > 0.5f) { d.quackAt = t; sink.play(Sfx.xylo[(d.number - 1).coerceIn(0, 9)], 0.4f); say(d.number); sink.haptic() }
       else if (d != null && t - d.quackAt > 0.5f) { d.quackAt = t; sink.animal(Critter.DUCK, 0.6f) }

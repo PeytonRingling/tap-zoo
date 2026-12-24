@@ -51,10 +51,13 @@ val MODE_BG = mapOf(Mode.BALLOONS to (Color(0xFFBDE3FF) to Color(0xFFFFE3EF)), M
   Mode.PAINT to (Color(0xFF3B2A7A) to Color(0xFF1A1345)), Mode.FIREWORKS to (Color(0xFF1B2470) to Color(0xFF0A0E33)), Mode.FEED to (Color(0xFFFFF1C9) to Color(0xFFFFC2DA)), Mode.WASH to (Color(0xFFC8EEFF) to Color(0xFF7CCBF5)), Mode.POND to (Color(0xFF7FD8F0) to Color(0xFF2F8FC4)), Mode.BALLPIT to (Color(0xFFFFF1DC) to Color(0xFFFFC9DC)), Mode.FLAP to (Color(0xFFA8DBFF) to Color(0xFFD8F2C4)), Mode.PIANO to (Color(0xFF3A2D7A) to Color(0xFF1B1546)), Mode.BLOCKS to (Color(0xFFFFF0D4) to Color(0xFFFFCFA8)), Mode.BEDTIME to (Color(0xFF2B2E6E) to Color(0xFF12143A)),
   Mode.PHONE to (Color(0xFFD9F7EA) to Color(0xFF9FE0C4)), Mode.PUZZLE to (Color(0xFFFFEFD6) to Color(0xFFB9D2FF)), Mode.CARE to (Color(0xFFD8F4F8) to Color(0xFF9CC9FF)),
   Mode.PARROT to (Color(0xFFCFF3E0) to Color(0xFFFFE08A)), Mode.TEA to (Color(0xFFDDF6E3) to Color(0xFFFFC9DC)), Mode.CAKE to (Color(0xFFFFE3EF) to Color(0xFFFFE08A)),
+  Mode.MEMORY to (Color(0xFFE9DFFF) to Color(0xFFFFD3C4)), Mode.FACES to (Color(0xFFFFF2CC) to Color(0xFFBFE3FF)), Mode.PLANTS to (Color(0xFFBDE7FF) to Color(0xFFDDF5BE)),
+  Mode.POST to (Color(0xFFDDF0FF) to Color(0xFFFFE2AE)), Mode.BAND to (Color(0xFF4B4090) to Color(0xFF8A5AA8)), Mode.WORDBOOK to (Color(0xFFFFF3DD) to Color(0xFFBFE5D2)),
   Mode.BOOK to (Color(0xFFFFF4E0) to Color(0xFFFFD9C7)))
 
 /** Animated picture icon for each mode (no text). */
-fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f) {
+fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, now: Float, elevation: Float = 1f) {
+  val t = if (PlayOptions.still) 1.6f else now
   val rad = rc.minDimension * 0.24f; val (c1, c2) = MODE_BG.getValue(mode)
   if (elevation > 0f) softShadow(Rect(rc.left + rad * 0.2f, rc.top + rad * 0.4f, rc.right - rad * 0.2f, rc.bottom + rad * 0.25f), rad, rad * 0.45f * elevation, Pal.shadow.copy(alpha = 0.25f))
   clipPath(tmpPath().apply { addRoundRect(RoundRect(rc, CornerRadius(rad))) }) {
@@ -158,6 +161,19 @@ fun DrawScope.drawModeIcon(mode: Mode, rc: Rect, t: Float, elevation: Float = 1f
       Mode.PARROT -> drawParrot(c + Offset(0f, s * 0.07f), s * 0.24f, t, if (t % 3f < 0.6f) 1f else 0f, 0.4f, if (t % 3f < 1.2f) abs(sin(t * 12f)) else 0f, sin(t * 1.4f) * 8f, if (t % 3.3f < 0.14f) 1f else 0f)
       Mode.TEA -> { val k = (t * 0.45f) % 1f; val pour = k in 0.25f..0.7f; drawOval(Color.White.copy(alpha = 0.6f), Offset(c.x - s * 0.42f, c.y + s * 0.16f), Size(s * 0.84f, s * 0.24f)); val cu = c + Offset(-s * 0.15f, s * 0.18f)
         if (pour) drawLine(Color(0xFFC9813F), c + Offset(-s * 0.12f, -s * 0.12f), cu, s * 0.022f, StrokeCap.Round); drawCup(cu, s * 0.3f, ((k - 0.25f) / 0.45f).coerceIn(0f, 1f), Pal.coral, t); drawTeapot(c + Offset(s * 0.13f, -s * 0.12f), s * 0.24f, if (pour) -20f else 0f) }
+      Mode.MEMORY -> { val k = (t * 0.4f) % 1f; for (i in 0..1) { val talk = if ((k * 3f).toInt() == i) 0.7f else 0f; val open = if (k > 0.67f) min(1f, (k - 0.67f) * 8f) else 0f
+          drawSoundBox(Rect(Offset(c.x + (i - 0.5f) * s * 0.42f, c.y + s * 0.09f), s * 0.2f), if (i == 0) Pal.sky else Pal.coral, Critter.CAT.takeIf { open > 0f }, open, talk, t) } }
+      Mode.FACES -> { drawCritter(Critter.PIG, c, s * 0.29f, Offset.Zero, 0f, 0f, bare = true); val k = (t * 0.35f) % 1f; val e = (k / 0.35f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+          drawFaceBit(Bit.GOGGLE, c + Offset(0f, -s * 0.05f), s * 0.29f, if (t % 3f < 0.14f) 1f else 0f, look = Offset(0.4f, 0.5f)); drawFaceBit(Bit.TONGUE, c + Offset(0f, s * 0.17f), s * 0.29f); drawFaceBit(Bit.CLOWN, c + Offset(s * 0.34f * (1 - e), s * (0.06f - 0.4f * (1 - e))), s * 0.29f) }
+      Mode.PLANTS -> { val b = Rect(c.x - s * 0.2f, c.y + s * 0.14f, c.x + s * 0.2f, c.y + s * 0.4f); val k = ((t * 0.3f) % 1.4f / 0.8f).coerceAtMost(1f); drawPot(b, Color(0xFFE58A5B), 0.5f); drawPlant(Plant.SUNFLOWER, 1f + 3f * k, Offset(b.center.x, b.top + s * 0.01f), s * 0.62f, sin(t * 2f) * 0.6f)
+          drawCan(Offset(c.x + s * 0.17f, c.y - s * 0.08f), s * 0.22f, -20f + sin(t * 3f) * 5f) }
+      Mode.POST -> { val b = Rect(c.x - s * 0.32f, c.y - s * 0.02f, c.x + s * 0.32f, c.y + s * 0.38f); clayRect(b, s * 0.05f, Color(0xFFE5484D)); for ((i, sh) in listOf(Shape.STAR, Shape.CIRCLE).withIndex()) drawPath(shapePath(tmpPath(), sh, Offset(c.x + (i - 0.5f) * s * 0.32f, c.y + s * 0.19f), s * 0.115f), Color(0xFF6A1F2B))
+          val k = ((t * 0.5f) % 1.3f).coerceAtMost(1f); val e = k * k * (3 - 2 * k); drawParcel(Shape.STAR, Offset(c.x - s * 0.16f + s * 0.12f * (1 - e), c.y - s * 0.24f + s * 0.43f * e), s * 0.12f * (1f - 0.15f * e)) }
+      Mode.BAND -> { val beat = abs(sin(t * 5f)); listOf(Critter.DOG to -0.24f, Critter.FROG to 0.24f).forEachIndexed { i, (k, dx) -> drawCritter(k, c + Offset(s * dx, -s * 0.02f - s * 0.03f * (if (i == 0) beat else 1f - beat)), s * 0.155f, Offset(0f, 0.3f), 0f, 0.4f) }
+          clayRect(Rect(c.x - s * 0.17f, c.y + s * 0.13f, c.x + s * 0.17f, c.y + s * 0.33f), s * 0.05f, Pal.coral, 0.4f); drawOval(Color(0xFFFFF1D6), Offset(c.x - s * 0.17f, c.y + s * 0.09f), Size(s * 0.34f, s * 0.1f)); for (i in 0..1) { val q = (t * 0.6f + i * 0.5f) % 1f; drawNote(c + Offset((i - 0.5f) * s * 0.3f, -s * (0.2f + 0.2f * q)), s * 0.07f, Pal.sun.copy(alpha = 1f - q)) } }
+      Mode.WORDBOOK -> { val b = Rect(c.x - s * 0.34f, c.y - s * 0.25f, c.x + s * 0.34f, c.y + s * 0.27f); clayRect(b.inflate(s * 0.02f), s * 0.05f, Color(0xFFE8826B)); drawRoundRect(Color(0xFFFFFBF1), b.topLeft, b.size, CornerRadius(s * 0.03f)); drawLine(Color(0x33000000), Offset(c.x, b.top), Offset(c.x, b.bottom), s * 0.012f)
+          drawThing(1, Offset(b.left + b.width * 0.25f, c.y), s * 0.4f); for (i in 0..1) drawRoundRect(Color(0xFFCFC6E6), Offset(c.x + s * 0.06f, c.y - s * 0.07f + i * s * 0.1f), Size(s * (0.22f - 0.07f * i), s * 0.045f), CornerRadius(s * 0.02f))
+          val k = (t * 0.45f) % 1.5f; if (k < 1f) { val x = cos(k * PI.toFloat()); scale(abs(x).coerceAtLeast(0.02f), 1f, Offset(c.x, c.y)) { val l = if (x > 0) c.x else b.left; drawRoundRect(Color(0xFFFFF3DA), Offset(l, b.top), Size(b.width / 2, b.height), CornerRadius(s * 0.03f)) } } }
       Mode.CAKE -> { val b = Rect(c.x - s * 0.3f, c.y + s * 0.06f, c.x + s * 0.3f, c.y + s * 0.34f); drawBirthdayCake(b, 3, t, { i -> Offset(c.x + (i - 1) * s * 0.16f, b.top - s * 0.17f) }) { true } }
       Mode.TRAIN -> locomotive(c, s * 0.39f, t * 2f)
       Mode.BLOCKS -> { val bs = s * 0.22f; val n = 3 + ((t * 1.2f).toInt() % 2)   // a little tower that gains a block, then loses it
@@ -199,7 +215,9 @@ internal class MenuModel {
   companion object {
     /** More tiles than this are dealt out over pages (v15), so they stay big; the last tile of each page turns it. */
     const val ONE_PAGE = 18
-    fun pages(n: Int) = if (n <= ONE_PAGE) 1 else (n + ONE_PAGE - 2) / (ONE_PAGE - 1)
+    const val BIG_PAGE = 9
+    private val most get() = if (PlayOptions.big) BIG_PAGE else ONE_PAGE
+    fun pages(n: Int) = if (n <= most) 1 else (n + most - 2) / (most - 1)
     /** The tiles of page [p]: as even as they go. */
     fun <T> onPage(all: List<T>, p: Int): List<T> { val k = pages(all.size); if (k == 1) return all; val per = (all.size + k - 1) / k; return all.drop(p.coerceIn(0, k - 1) * per).take(per) }
   }

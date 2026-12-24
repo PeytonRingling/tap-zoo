@@ -36,7 +36,6 @@ internal fun DrawScope.seasonGround(s: Season, t: Float) {
   when (s) {
     Season.WINTER -> {
       hills(SNOW, h * 0.348f, h * 0.05f, 0f); hills(Color(0xFFE6F1FB), h * 0.618f, h * 0.05f, 1f); hills(SNOW, h * 0.858f, h * 0.04f, 0f)
-      drawSnowman(Offset(w * 0.1f, h - mm * 0.075f), mm)   // in the front corner, clear of every place
     }
     Season.AUTUMN -> {
       hills(Color(0xFFF2D08A).copy(alpha = 0.75f), h * 0.35f, h * 0.05f, 0f); hills(Color(0xFFEDB76B).copy(alpha = 0.65f), h * 0.62f, h * 0.05f, 1f); hills(Color(0xFFE09A55).copy(alpha = 0.6f), h * 0.86f, h * 0.04f, 0f)
@@ -54,7 +53,7 @@ internal fun DrawScope.seasonGround(s: Season, t: Float) {
 
 /** What falls or flutters in front of everything: light and slow, and none of it in Calm mode. */
 internal fun DrawScope.seasonAir(s: Season, t: Float) {
-  if (PlayOptions.calm || s == Season.SUMMER) return
+  if (PlayOptions.calm || PlayOptions.still || s == Season.SUMMER) return
   val mm = min(size.width, size.height); val n = if (s == Season.WINTER) 34 else 14
   for (i in 0 until n) {
     val fall = (t * (0.035f + 0.02f * (i % 3)) + i * 0.618f) % 1f
