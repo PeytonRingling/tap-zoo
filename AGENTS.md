@@ -1,7 +1,7 @@
 # AGENTS.md: Tap Zoo (com.peyton.toddlergame)
 
 Kotlin + Jetpack Compose toddler game (ages ~1–3). Targets a Pixel Fold (inner and outer screens). Current
-release: **v14.6** (versionCode 23, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
+release: **v14.7** (versionCode 24, defaults in `app/build.gradle.kts`). Classic Balloons mode: BALLOONS_CLASSIC_NOTES.md; audio credits: SOUND_CREDITS.md.
 
 ## Checkout: the sounds submodule
 Animal voice clips (ElevenLabs, `animal_*.ogg`) live in the **private** repo `PeytonRingling/tap-zoo-sounds`, mounted as a git
